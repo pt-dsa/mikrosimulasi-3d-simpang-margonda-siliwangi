@@ -1,7 +1,7 @@
 /* ==========================================================================
    js/ui-dashboard.js — KAJIAN_1 (Simpang Jl. Margonda Raya - Jl. Siliwangi)
    Mini Dashboard Analitik 5 Tab Dinamis 100% dari ssot_sim_data.json:
-   1. Kinerja APILL & Merge   2. Proyeksi 2026-2041   3. Hambatan & Ruas
+   1. Kinerja APILL & Merge   2. Proyeksi 2026-2046   3. Hambatan & Ruas
    4. Ekonomi & Sensitivitas  5. MCA & PTV Vissim
    ========================================================================== */
 (() => {
@@ -57,13 +57,25 @@
     return { ctx, w, h: cssH, tc };
   }
 
-  function drawProjectionLineChart(canvas, rows, keyPrefix = "dj", maxY = 1.85, critVal = 0.85, critLabel = "Batas Ideal 0,85") {
+  function drawProjectionLineChart(canvas, rows, keyPrefix = "dj", maxY = 1.85, critVal = 0.85, critLabel = "Batas Ideal 0,85", activeYear = "2026") {
     if (!canvas || !Array.isArray(rows) || rows.length === 0) return;
     const { ctx, w, h, tc } = prepCanvas(canvas, 188);
     const pad = { l: 42, r: 18, t: 26, b: 30 };
     const pw = w - pad.l - pad.r;
     const ph = h - pad.t - pad.b;
     const years = ["2026", "2031", "2036", "2041", "2046"];
+    const activeIdx = Math.max(0, years.indexOf(String(activeYear || "2026")));
+
+    // Highlight active projection year vertical band!
+    const ax = pad.l + (activeIdx / (years.length - 1)) * pw;
+    ctx.save();
+    ctx.fillStyle = tc.isDark ? "rgba(56,189,248,0.16)" : "rgba(2,132,199,0.13)";
+    ctx.fillRect(ax - 12, pad.t, 24, ph);
+    ctx.strokeStyle = "#0284c7";
+    ctx.setLineDash([3, 3]);
+    ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(ax, pad.t); ctx.lineTo(ax, pad.t + ph); ctx.stroke();
+    ctx.restore();
 
     ctx.font = "600 10px Calibri, sans-serif";
     ctx.textAlign = "right";
@@ -89,11 +101,13 @@
     ctx.fillText(critLabel, w - pad.r - 4, yCrit - 4);
 
     ctx.textAlign = "center";
-    ctx.fillStyle = tc.text;
     years.forEach((yr, idx) => {
       const x = pad.l + (idx / (years.length - 1)) * pw;
-      ctx.fillText(yr, x, h - 10);
+      ctx.fillStyle = idx === activeIdx ? "#0284c7" : tc.text;
+      ctx.font = idx === activeIdx ? "800 11px Calibri, sans-serif" : "600 10px Calibri, sans-serif";
+      ctx.fillText(idx === activeIdx ? `[${yr}]` : yr, x, h - 10);
     });
+    ctx.font = "600 10px Calibri, sans-serif";
 
     const labels = ["Alt 0", "Alt 1", "Alt 2*", "Alt 3", "Alt 4"];
     rows.forEach((row, rIdx) => {
@@ -166,7 +180,7 @@
     });
   }
 
-  function drawHourly24Chart(canvas, hourly) {
+  function drawHourly24Chart(canvas, hourly, activeHour = 17) {
     if (!canvas || !hourly?.length) return;
     const { ctx, w, h, tc } = prepCanvas(canvas, 188);
     const pad = { l: 46, r: 16, t: 24, b: 28 };
@@ -199,14 +213,22 @@
       const bh = (row.total_kend / maxK) * ph;
       const y = pad.t + ph - bh;
       const isPeak = (i >= 6 && i < 8) || (i >= 11 && i < 14) || (i >= 16 && i < 19);
-      ctx.fillStyle = isPeak ? "#0284c7" : tc.isDark ? "#475569" : "#94a3b8";
+      const isActiveHr = i === activeHour;
+      ctx.fillStyle = isActiveHr ? "#0d9488" : isPeak ? "#0284c7" : tc.isDark ? "#475569" : "#94a3b8";
       ctx.beginPath(); ctx.roundRect(x, y, barW, bh, [3, 3, 0, 0]); ctx.fill();
-      if (i % 3 === 0) {
-        ctx.fillStyle = tc.text;
+      if (isActiveHr) {
+        ctx.strokeStyle = "#f59e0b";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x - 1, y - 1, barW + 2, bh + 1);
+      }
+      if (i % 3 === 0 || isActiveHr) {
+        ctx.fillStyle = isActiveHr ? "#0d9488" : tc.text;
+        ctx.font = isActiveHr ? "800 10px Calibri, sans-serif" : "600 10px Calibri, sans-serif";
         ctx.textAlign = "center";
         ctx.fillText(String(i).padStart(2, "0"), x + barW / 2, h - 9);
       }
     });
+    ctx.font = "600 10px Calibri, sans-serif";
 
     ctx.strokeStyle = "#f97316";
     ctx.lineWidth = 2.2;
@@ -233,6 +255,12 @@
     const ssot = window.SIM3D.SSOT.ssot;
     const meta = window.SIM3D.SSOT.meta || {};
     if (!body || !ssot) return;
+    const appCfg = window.SIM3D.App?.getConfig?.() || { year: "2026", period: "sore", volScale: 1.0 };
+    const activeYear = String(appCfg.year || "2026");
+    const dynHr = window.SIM3D.App?.getEngine?.()?.state?.dynamicHour ?? 17;
+    const activeHour = window.SIM3D.SSOT.getRepresentativeHour
+      ? window.SIM3D.SSOT.getRepresentativeHour(appCfg.period || "sore", dynHr)
+      : 17;
 
     if (activeTab === "apill_merge") {
       const apill = ssot.kinerja_apill_2026 || [];
@@ -249,7 +277,7 @@
             <div class="dash-kpi"><span>DJ Simpang 2026 (Alt 0 &rarr; Alt 2)</span><strong style="color:var(--accent-green)">${fmtId(agg0.dj, 3)} &rarr; ${fmtId(agg2.dj, 3)}</strong></div>
             <div class="dash-kpi"><span>Tundaan Simpang 2026 (Turun ${fmtId(tDrop, 2)} d)</span><strong>${fmtId(agg0.t_total_det, 2)} &rarr; ${fmtId(agg2.t_total_det, 2)} det</strong></div>
             <div class="dash-kpi"><span>Merge Underpass V/C (Alt 0 &rarr; Alt 2)</span><strong style="color:var(--accent-green)">${fmtId(m0.vc_2026, 3)} (${m0.los_2026}) &rarr; ${fmtId(m2.vc_2026, 3)} (${m2.los_2026})</strong></div>
-            <div class="dash-kpi"><span>Jarak Simpang ke Merge Nose</span><strong>${fmtId(meta.underpass_merge_m || 170.92, 2)} m (Taper ${m2.taper_m || 65} m)</strong></div>
+            <div class="dash-kpi"><span>Jarak Simpang ke Merge Nose</span><strong>${fmtId(meta.underpass_merge_m || 170.92, 2)} m (Taper ${m2.taper_m || 60} m)</strong></div>
           </div>
           <div class="dash-grid-2">
             <div class="dash-card">
@@ -319,28 +347,29 @@
       const p2 = proj[2] || {};
       const p4 = proj[4] || {};
 
+      const yrCols = ["2026", "2031", "2036", "2041", "2046"];
+      const clsYr = (y) => (y === activeYear ? "col-active-year" : "");
+
       body.innerHTML = `
         <div class="dash-pane">
           <div class="dash-kpi-strip">
-            <div class="dash-kpi"><span>DJ Simpang 2046 (Alt 0 Without)</span><strong style="color:var(--accent-red)">${fmtId(p0.dj_2046, 3)} (LOS ${p0.los_2046})</strong></div>
-            <div class="dash-kpi"><span>DJ Simpang 2046 (Alt 2 / Alt 4 FO)</span><strong style="color:var(--accent-green)">${fmtId(p2.dj_2046, 3)} / ${fmtId(p4.dj_2046, 3)}</strong></div>
+            <div class="dash-kpi"><span>DJ Simpang ${activeYear} / 2046 (Alt 0)</span><strong style="color:var(--accent-red)">${fmtId(p0[`dj_${activeYear}`], 3)} / ${fmtId(p0.dj_2046, 3)} (LOS ${p0.los_2046})</strong></div>
+            <div class="dash-kpi"><span>DJ Simpang ${activeYear} / 2046 (Alt 2*)</span><strong style="color:var(--accent-green)">${fmtId(p2[`dj_${activeYear}`], 3)} / ${fmtId(p2.dj_2046, 3)} (Alt 4: ${fmtId(p4.dj_2046, 3)})</strong></div>
             <div class="dash-kpi"><span>Panjang Antrean 2046 (Alt 0 vs Alt 2)</span><strong>${fmtId(p0.q_len_2046_m, 1)} m &rarr; ${fmtId(p2.q_len_2046_m, 1)} m</strong></div>
             <div class="dash-kpi"><span>Tundaan 2046 (Alt 0 vs Alt 2)</span><strong style="color:var(--accent-green)">${fmtId(p0.t_2046, 1)} d &rarr; ${fmtId(p2.t_2046, 2)} d</strong></div>
           </div>
           <div class="dash-grid-2">
             <div class="dash-card">
-              <h3>Proyeksi Derajat Kejenuhan (DJ) Simpang 3 (2026–2046 / +20 Thn)</h3>
+              <h3>Proyeksi Derajat Kejenuhan (DJ) Simpang 3 (2026–2046 · Aktif: ${activeYear})</h3>
               <canvas id="chartProjSimp" class="dash-canvas"></canvas>
               <div class="table-wrapper" tabindex="0" role="region" aria-label="Tabel Proyeksi Simpang 20 Tahun">
                 <table class="dash-table">
-                  <thead><tr><th>Skenario</th><th>DJ 26</th><th>DJ 31</th><th>DJ 36</th><th>DJ 41</th><th>DJ 46</th><th>LOS</th></tr></thead>
+                  <thead><tr><th>Skenario</th>${yrCols.map((y) => `<th class="${clsYr(y)}">DJ ${y.slice(-2)}</th>`).join("")}<th>LOS</th></tr></thead>
                   <tbody>
                     ${proj.map((p, i) => `
                       <tr class="${i === 2 ? "row-best" : ""}">
                         <td>${["Alt 0 (Without)", "Alt 1 (MRLL)", "Alt 2 [TERPILIH]", "Alt 3 (Pelebaran)", "Alt 4 (Flyover >2036)"][i] || p.skenario}</td>
-                        <td>${fmtId(p.dj_2026, 3)}</td><td>${fmtId(p.dj_2031, 3)}</td>
-                        <td>${fmtId(p.dj_2036, 3)}</td><td>${fmtId(p.dj_2041, 3)}</td>
-                        <td><strong>${fmtId(p.dj_2046, 3)}</strong></td>
+                        ${yrCols.map((y) => `<td class="${clsYr(y)}">${y === "2046" || y === activeYear ? `<strong>${fmtId(p[`dj_${y}`], 3)}</strong>` : fmtId(p[`dj_${y}`], 3)}</td>`).join("")}
                         <td><span class="badge-los ${losClass(p.los_2026)}">${p.los_2026}</span> &rarr; <span class="badge-los ${losClass(p.los_2046)}">${p.los_2046}</span></td>
                       </tr>`).join("")}
                   </tbody>
@@ -348,18 +377,16 @@
               </div>
             </div>
             <div class="dash-card">
-              <h3>Proyeksi Rasio V/C Zona Merge Underpass (2026–2046 / +20 Thn)</h3>
+              <h3>Proyeksi Rasio V/C Zona Merge Underpass (2026–2046 · Aktif: ${activeYear})</h3>
               <canvas id="chartProjMerge" class="dash-canvas"></canvas>
               <div class="table-wrapper" tabindex="0" role="region" aria-label="Tabel Proyeksi Merge Underpass 20 Tahun">
                 <table class="dash-table">
-                  <thead><tr><th>Skenario</th><th>V/C 26</th><th>V/C 31</th><th>V/C 36</th><th>V/C 41</th><th>V/C 46</th><th>Tundaan 26/46</th></tr></thead>
+                  <thead><tr><th>Skenario</th>${yrCols.map((y) => `<th class="${clsYr(y)}">V/C ${y.slice(-2)}</th>`).join("")}<th>Tundaan 26/46</th></tr></thead>
                   <tbody>
                     ${merge.map((m, i) => `
                       <tr class="${i === 2 ? "row-best" : ""}">
                         <td>${["Alt 0 (Tanpa Taper)", "Alt 1 (Marka 35m)", "Alt 2 [Zipper 60m]", "Alt 3 (Akselerasi)", "Alt 4 (Ramp FO)"][i] || m.skenario}</td>
-                        <td>${fmtId(m.vc_2026, 3)}</td><td>${fmtId(m.vc_2031, 3)}</td>
-                        <td>${fmtId(m.vc_2036, 3)}</td><td>${fmtId(m.vc_2041, 3)}</td>
-                        <td><strong>${fmtId(m.vc_2046, 3)}</strong></td>
+                        ${yrCols.map((y) => `<td class="${clsYr(y)}">${y === "2046" || y === activeYear ? `<strong>${fmtId(m[`vc_${y}`], 3)}</strong>` : fmtId(m[`vc_${y}`], 3)}</td>`).join("")}
                         <td>${fmtId(m.t_merge_2026_det, 2)} / ${fmtId(m.t_merge_2046_det, 2)} d</td>
                       </tr>`).join("")}
                   </tbody>
@@ -369,8 +396,8 @@
           </div>
         </div>`;
 
-      drawProjectionLineChart(document.getElementById("chartProjSimp"), proj, "dj", 1.85, 0.85, "Batas Ideal DJ = 0,85");
-      drawProjectionLineChart(document.getElementById("chartProjMerge"), merge, "vc", 1.60, 0.85, "Batas Ideal V/C = 0,85");
+      drawProjectionLineChart(document.getElementById("chartProjSimp"), proj, "dj", 1.85, 0.85, "Batas Ideal DJ = 0,85", activeYear);
+      drawProjectionLineChart(document.getElementById("chartProjMerge"), merge, "vc", 1.60, 0.85, "Batas Ideal V/C = 0,85", activeYear);
     } else if (activeTab === "hambatan_ruas") {
       const ruas = ssot.kinerja_ruas_2026 || [];
       const hamb = ssot.hambatan || [];
@@ -430,13 +457,13 @@
         ruas.map((r) => ({ label: r.segmen, val: r.vc_ratio, dec: 3, color: r.vc_ratio >= 0.75 ? "#f59e0b" : "#0284c7" })),
         0.95, "", -1, { val: 0.85, label: "Batas V/C 0,85" }
       );
-      drawHourly24Chart(document.getElementById("chartHourly24"), ssot.hourly_24h || []);
+      drawHourly24Chart(document.getElementById("chartHourly24"), ssot.hourly_24h || [], activeHour);
     } else if (activeTab === "ekonomi") {
       const ek = ssot.ekonomi || [];
       const sens = ssot.sensitivitas || [];
       const rab = ssot.rab_items || [];
       const alt2 = ek[1] || {};
-      const minBcr = sens.length ? Math.min(...sens.map((s) => s.bcr)) : 1.78;
+      const minBcr = sens.length ? Math.min(...sens.map((s) => s.bcr)) : 2.15;
 
       body.innerHTML = `
         <div class="dash-pane">

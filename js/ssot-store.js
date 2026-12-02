@@ -387,20 +387,148 @@
     };
   }
 
+  function getYearGrowthFactor(year) {
+    const yrOffset = Math.max(0, (parseInt(year, 10) || 2026) - 2026);
+    return Math.pow(1.028, yrOffset);
+  }
+
+  function getRepresentativeHour(period, dynamicHour = 17) {
+    if (period === "cycle24") return Math.max(0, Math.min(23, Math.floor(dynamicHour)));
+    if (period === "pagi") return 7;
+    if (period === "siang") return 12;
+    return 17;
+  }
+
+  function getLightingForHour(hour) {
+    const h = ((Number(hour) % 24) + 24) % 24;
+    if (h >= 19 || h < 5) return "night";
+    if ((h >= 5 && h < 7) || (h >= 17 && h < 19)) return "sunset";
+    return "day";
+  }
+
   function getPeriodHourlyDemand(period, dynamicHour = 17) {
     const h24 = store.activeBundle?.ssot?.hourly_24h;
     const peak = store.activeBundle?.ssot?.totals_24h?.peak_kend || 5460;
     if (!Array.isArray(h24) || h24.length < 24) return peak;
-    if (period === "cycle24") return h24[Math.max(0, Math.min(23, Math.floor(dynamicHour)))]?.total_kend || peak;
-    if (period === "pagi") return h24[7]?.total_kend || peak;
-    if (period === "siang") return h24[12]?.total_kend || peak;
-    return h24[17]?.total_kend || peak;
+    const h = getRepresentativeHour(period, dynamicHour);
+    return h24[h]?.total_kend || peak;
+  }
+
+  function getPeriodSnapshot(year, period, volScale = 1.0, dynamicHour = 17) {
+    const ssot = store.activeBundle?.ssot;
+    const h24 = ssot?.hourly_24h || [];
+    const peakKend = ssot?.totals_24h?.peak_kend || 5460;
+    const peakSmp = ssot?.totals_24h?.peak_smp || 3232;
+    const h = getRepresentativeHour(period, dynamicHour);
+    const row = h24[h] || { jam: `${String(h).padStart(2, "0")}:00`, periode: "Puncak Sore", total_kend: peakKend, total_smp: peakSmp };
+    const yrMul = getYearGrowthFactor(year);
+    const growthPct = (yrMul - 1) * 100;
+    const periodRatio = row.total_kend / Math.max(1, peakKend);
+    const simpKendHr = Math.round(row.total_kend * yrMul * volScale);
+    const simpSmpHr = Number((row.total_smp * yrMul * volScale).toFixed(1));
+    const upRow = (ssot?.turning || []).find((r) => String(r.simpang || "").includes("Underpass"));
+    const upPeakKend = upRow?.total_kend || 3180;
+    const upPeakSmp = upRow?.total_smp || 1882.4;
+    const upKendHr = Math.round(upPeakKend * periodRatio * yrMul * volScale);
+    const upSmpHr = Number((upPeakSmp * periodRatio * yrMul * volScale).toFixed(1));
+    const periodLabelMap = {
+      pagi: "Puncak Pagi (07:00)",
+      siang: "Siang (12:00)",
+      sore: "Puncak Sore (17:00)",
+      cycle24: `Dinamis 24J (${String(h).padStart(2, "0")}:00 · ${row.periode || "Normal"})`,
+    };
+    return {
+      year: String(year || "2026"),
+      yrMul,
+      growthPct,
+      period,
+      hour: h,
+      hourLabel: `${String(h).padStart(2, "0")}:00`,
+      periodLabel: periodLabelMap[period] || periodLabelMap.sore,
+      periodRatio,
+      totalFactor: periodRatio * yrMul * volScale,
+      simpKendHr,
+      simpSmpHr,
+      upKendHr,
+      upSmpHr,
+      corridorKendHr: simpKendHr + upKendHr,
+      corridorSmpHr: Number((simpSmpHr + upSmpHr).toFixed(1)),
+      autoLight: getLightingForHour(period === "cycle24" ? dynamicHour : h),
+    };
+  }
+
+  function classifyLosFromDelay(d) {
+    if (d <= 5) return "A";
+    if (d <= 15) return "B";
+    if (d <= 25) return "C";
+    if (d <= 40) return "D";
+    if (d <= 60) return "E";
+    return "F";
+  }
+
+  function classifyLosFromVc(vc) {
+    if (vc <= 0.45) return "B";
+    if (vc <= 0.70) return "C";
+    if (vc <= 0.85) return "D";
+    if (vc <= 1.00) return "E";
+    return "F";
+  }
+
+  function getScenarioMetricsForYear(scenario, year = "2026", period = "sore", dynamicHour = 17, volScale = 1.0) {
+    const ssot = store.activeBundle?.ssot || {};
+    const idxMap = { alt0: 0, alt1: 1, alt2: 2, alt3: 3, alt4: 4 };
+    const sIdx = idxMap[scenario] ?? 2;
+    const pr = ssot.proyeksi?.[sIdx] || {};
+    const mg = ssot.kinerja_merge_underpass?.[sIdx] || {};
+    const yrKey = ["2026", "2031", "2036", "2041", "2046"].includes(String(year)) ? String(year) : "2026";
+    const snap = getPeriodSnapshot(yrKey, period, volScale, dynamicHour);
+    const scalePeriod = Math.max(0.12, snap.periodRatio * volScale);
+
+    const djPeak = Number(pr[`dj_${yrKey}`] ?? pr.dj_2026 ?? 0.659);
+    const vcPeak = Number(mg[`vc_${yrKey}`] ?? mg.vc_2026 ?? 0.680);
+    // Interpolate exact SSOT peak delay & queue for intermediate years (2031, 2036, 2041) from 2026 & 2046 SSOT bounds
+    const dj26 = Number(pr.dj_2026 ?? djPeak);
+    const dj46 = Number(pr.dj_2046 ?? djPeak);
+    const t26 = Number(pr.t_2026 ?? 31.46);
+    const t46 = Number(pr.t_2046 ?? t26);
+    const q26 = Number(pr.q_len_2026_m ?? 70);
+    const q46 = Number(pr.q_len_2046_m ?? q26);
+    const frac = dj46 > dj26 + 1e-4 ? Math.max(0, Math.min(1, (djPeak - dj26) / (dj46 - dj26))) : 0;
+    const curveFrac = Math.pow(frac, 1.45);
+    const tPeak = yrKey === "2026" ? t26 : yrKey === "2046" ? t46 : t26 + (t46 - t26) * curveFrac;
+    const qPeak = yrKey === "2026" ? q26 : yrKey === "2046" ? q46 : q26 + (q46 - q26) * curveFrac;
+
+    const djEff = Number((djPeak * scalePeriod).toFixed(3));
+    const vcEff = Number((vcPeak * scalePeriod).toFixed(3));
+    const delayScale = scalePeriod < 0.99 ? Math.pow(scalePeriod, 1.25) : Math.pow(scalePeriod, 1.5);
+    const tEff = Number(Math.max(6.5, tPeak * delayScale).toFixed(2));
+    const qEff = Number(Math.max(8, qPeak * delayScale).toFixed(1));
+    const losPeak = yrKey === "2026" ? (pr.los_2026 || classifyLosFromDelay(tPeak)) : yrKey === "2046" ? (pr.los_2046 || classifyLosFromDelay(tPeak)) : classifyLosFromDelay(tPeak);
+    const losEff = (period === "sore" && Math.abs(volScale - 1.0) < 0.01) ? losPeak : classifyLosFromDelay(tEff);
+    const mergeLosEff = (period === "sore" && Math.abs(volScale - 1.0) < 0.01 && (yrKey === "2026" || yrKey === "2046"))
+      ? (mg[`los_${yrKey}`] || classifyLosFromVc(vcEff))
+      : classifyLosFromVc(vcEff);
+
+    return {
+      year: yrKey,
+      djPeak,
+      djEff,
+      tPeak: Number(tPeak.toFixed(2)),
+      tEff,
+      qPeak: Number(qPeak.toFixed(1)),
+      qEff,
+      losPeak,
+      losEff,
+      vcPeak,
+      vcEff,
+      mergeLosEff,
+      snapshot: snap,
+    };
   }
 
   function getEffectiveDemandRate(year, period, volScale, dynamicHour = 17) {
     const basePeriod = getPeriodHourlyDemand(period, dynamicHour);
-    const yrOffset = parseInt(year, 10) - 2026;
-    const yrMul = Math.pow(1.028, yrOffset);
+    const yrMul = getYearGrowthFactor(year);
     return basePeriod * yrMul * volScale;
   }
 
@@ -410,8 +538,7 @@
     const peakSimpang = ssot?.totals_24h?.peak_kend || 5460;
     const upPeakKend = upRow?.total_kend || 3180;
     const periodRatio = getPeriodHourlyDemand(period, dynamicHour) / Math.max(1, peakSimpang);
-    const yrOffset = parseInt(year, 10) - 2026;
-    const yrMul = Math.pow(1.028, yrOffset);
+    const yrMul = getYearGrowthFactor(year);
     return upPeakKend * periodRatio * yrMul * volScale;
   }
 
@@ -465,7 +592,12 @@
     generateSampleTrafficCountingCsv,
     getExpansionFactor,
     getComposition,
+    getYearGrowthFactor,
+    getRepresentativeHour,
+    getLightingForHour,
     getPeriodHourlyDemand,
+    getPeriodSnapshot,
+    getScenarioMetricsForYear,
     getEffectiveDemandRate,
     getUnderpassDemandRate,
     getScenarioSignalDesign,

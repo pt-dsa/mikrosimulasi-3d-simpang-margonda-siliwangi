@@ -459,7 +459,7 @@
       return u * u * (3 - 2 * u);
     };
 
-    // 1A & 1B. UTARA LURUS (Jl. Margonda SB 2 straight lanes -> Jl. Raya Kartini SB 2 lanes; at-grade for Alt 0-3!)
+    // 1A & 1B. UTARA LURUS (Jl. Margonda SB 2 straight lanes -> Jl. Raya Kartini SB 2 lanes; at-grade for Alt 0-3, elevated in Alt 4!)
     const utaraLurusBase = [
       ...sliceHelper(h.margondaSB, 0, h.margondaSB.totalLen, 12),
       ...sliceHelper(h.kartiniSB, 6, h.kartiniSB.totalLen, 12),
@@ -846,11 +846,11 @@
       followVehicle: null,
     };
 
-    function reset() {
+    function reset(initialHour = 17.0) {
       state.vehicles.forEach((v) => vehicleGroup.remove(v.mesh));
       state.vehicles = [];
       state.simTime = 0;
-      state.dynamicHour = 17.0;
+      state.dynamicHour = Number.isFinite(initialHour) ? initialHour : 17.0;
       state.lastSpawn = {};
       state.throughputCount = 0;
       state.totalDelayAccum = 0;
@@ -868,6 +868,15 @@
       });
     }
 
+    function reseedForContext(cfg, wRefs, targetHour, warmupSteps = 56) {
+      reset(targetHour);
+      let lastStats = null;
+      for (let i = 0; i < warmupSteps; i++) {
+        lastStats = step(0.25, cfg, wRefs);
+      }
+      return lastStats;
+    }
+
     function pickVehicleType() {
       const comp = window.SIM3D.SSOT.getComposition();
       const r = Math.random();
@@ -878,10 +887,20 @@
       return "bus";
     }
 
+    function getDemandIntensity(cfg) {
+      const snap = window.SIM3D.SSOT.getPeriodSnapshot
+        ? window.SIM3D.SSOT.getPeriodSnapshot(cfg.year, cfg.period, cfg.volScale, state.dynamicHour)
+        : { totalFactor: 1.0 };
+      return Math.max(0.08, Number(snap.totalFactor || 1.0));
+    }
+
     function spawnVehicles(cfg) {
       const demandSimp = window.SIM3D.SSOT.getEffectiveDemandRate(cfg.year, cfg.period, cfg.volScale, state.dynamicHour);
       const demandUp = window.SIM3D.SSOT.getUnderpassDemandRate(cfg.year, cfg.period, cfg.volScale, state.dynamicHour);
-      const maxActive = 260;
+      const intensity = getDemandIntensity(cfg);
+      // Scale active vehicle ceiling dynamically with Year (2026->2046 +73.7%) & Period (dini hari/siang/pagi/sore)
+      // so 2026 vs 2046 and Siang vs Puncak Sore exhibit unmistakable visual density & queue differentiation!
+      const maxActive = Math.round(Math.max(40, Math.min(390, 215 * Math.pow(intensity, 0.92))));
       if (state.vehicles.length >= maxActive) return;
 
       // Count active vehicles per route so NO approach can ever starve another leg!
@@ -891,22 +910,27 @@
       }
 
       const isFlyover = cfg.scenario === "alt4";
+      const routeCapMul = Math.max(0.32, Math.min(1.85, Math.pow(intensity, 0.95)));
+      const minSpawnClear = Math.max(6.2, 10.2 - Math.max(0, intensity - 1.0) * 3.8);
+
       for (const route of routes) {
         if (route.onlyMode === "flyover" && !isFlyover) continue;
         if (route.onlyMode === "atgrade" && isFlyover) continue;
-        if ((routeCounts[route.id] || 0) >= (route.maxVeh || 24)) continue;
+        const dynMaxVeh = Math.max(3, Math.round((route.maxVeh || 24) * routeCapMul));
+        if ((routeCounts[route.id] || 0) >= dynMaxVeh) continue;
 
         const baseDemand = route.group === "underpass" ? demandUp : demandSimp;
-        const ratePerSec = (baseDemand * route.rateShare) / 3600.0;
-        const minGapTime = 1.0 / Math.max(0.09, ratePerSec);
+        // Modulate visual arrival rate cleanly around 2026 peak (intensity=1.0 -> ~0.82x visual base) so 2046 (+73.7%) clearly packs queues!
+        const ratePerSec = (baseDemand * route.rateShare * 0.88) / 3600.0;
+        const minGapTime = 1.0 / Math.max(0.03, ratePerSec);
         const last = state.lastSpawn[route.id] || -10;
         if (state.simTime - last >= minGapTime * (0.76 + Math.random() * 0.48)) {
           const spawnPos = sampleRoute(route.poly, 1.0, 0).pos;
           const blocked = state.vehicles.some((v) => {
-            if (v.route.id === route.id && v.s < 14.0) return true;
+            if (v.route.id === route.id && v.s < minSpawnClear + 2.2) return true;
             if (Math.abs(v.mesh.position.y - spawnPos.y) > 2.0) return false;
             const d2 = v.mesh.position.distanceTo(spawnPos);
-            return d2 < 9.5;
+            return d2 < minSpawnClear;
           });
           if (!blocked) {
             const vType = pickVehicleType();
@@ -1102,7 +1126,10 @@
       const frictionFactor = cfg.frictionPct / 100.0;
       const hasLayby = cfg.scenario === "alt2" || cfg.scenario === "alt3" || cfg.scenario === "alt4";
       const hasZipperMerge = cfg.scenario === "alt2" || cfg.scenario === "alt3" || cfg.scenario === "alt4";
-      const capacityBonus = cfg.scenario === "alt4" ? 1.24 : cfg.scenario === "alt3" ? 1.18 : cfg.scenario === "alt2" ? 1.14 : cfg.scenario === "alt1" ? 0.96 : 0.80;
+      const intensity = getDemandIntensity(cfg);
+      // Reflect real PKJI 2023 congestion moderation under horizon demand growth (2031-2046) vs free-flow off-peak (Siang/Dini Hari)
+      const overloadPenalty = intensity > 1.05 ? Math.max(0.68, 1.0 - (intensity - 1.05) * 0.34) : Math.min(1.12, 1.0 + (1.0 - intensity) * 0.14);
+      const capacityBonus = (cfg.scenario === "alt4" ? 1.24 : cfg.scenario === "alt3" ? 1.18 : cfg.scenario === "alt2" ? 1.14 : cfg.scenario === "alt1" ? 0.96 : 0.80) * overloadPenalty;
       const blinkOn = Math.floor(state.simTime * 3.2) % 2 === 0;
 
       // Pre-cache world position & heading + which signal phase groups currently occupy the Simpang 3 conflict box!
@@ -1405,6 +1432,7 @@
       state,
       routes,
       reset,
+      reseedForContext,
       step,
       getSignalState: (cfg, leg) => getSignalState(state.simTime, cfg, leg),
       computePhaseDurations,

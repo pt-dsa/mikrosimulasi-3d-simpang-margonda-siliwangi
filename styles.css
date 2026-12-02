@@ -671,6 +671,46 @@ abbr.abbr-term:focus-visible {
 }
 
 .hud-lbl { color: var(--text-muted); }
+.hud-time-ctx {
+  border-color: light-dark(rgba(2, 132, 199, 0.42), rgba(56, 189, 248, 0.45));
+  background: light-dark(rgba(240, 249, 255, 0.94), rgba(15, 23, 42, 0.92));
+}
+.time-year-pill {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #0284c7, #0d9488);
+  color: #ffffff;
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+.time-vol-txt {
+  font-size: 0.69rem;
+  font-weight: 700;
+  color: var(--accent-strong);
+}
+.col-active-year {
+  background: light-dark(rgba(2, 132, 199, 0.14), rgba(56, 189, 248, 0.18));
+  color: var(--accent-strong);
+  font-weight: 800;
+}
+.sc-context-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.32rem;
+  margin-bottom: 0.36rem;
+  font-size: 0.66rem;
+  font-weight: 700;
+  color: var(--accent-strong);
+}
+.sc-context-tag {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--bg-inset);
+  border: 1px solid var(--border-subtle);
+}
 .sig-node-lbl { font-weight: 800; color: var(--accent-strong); }
 .sig-sep { color: var(--divider); font-weight: 700; }
 .sig-dot { inline-size: 9px; block-size: 9px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 6px currentColor; flex-shrink: 0; }

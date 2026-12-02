@@ -295,11 +295,18 @@
           </div>
         </div>
 
-        <!-- Floating HUD bottom-left: Explicit 3-Leg APILL + Pelican + Merge Status -->
+        <!-- Floating HUD bottom-left: Explicit Time/Year/Period Context + 3-Leg APILL + Pelican + Merge Status -->
         <div class="hud-bottom" id="tourTargetHud">
           <div class="hud-chip">
             <span class="hud-lbl">Waktu</span>
             <strong id="lblSimTime">00:00:00</strong>
+          </div>
+          <div class="hud-chip hud-time-ctx" id="hudTimeContext" aria-live="polite" aria-atomic="true">
+            <span class="time-year-pill" id="lblTimeYear">2026 (Dasar)</span>
+            <span class="sig-sep">&middot;</span>
+            <strong id="lblTimePeriod">Puncak Sore (17:00)</strong>
+            <span class="sig-sep">|</span>
+            <span class="time-vol-txt" id="lblTimeVolume">5.460 kend/j (3.232 smp/j)</span>
           </div>
           <div class="hud-chip sig-dual">
             <span class="sig-node-lbl">APILL 3 Kaki:</span>
