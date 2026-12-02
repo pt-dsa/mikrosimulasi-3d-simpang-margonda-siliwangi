@@ -38,13 +38,14 @@
         <div class="ctrl-group">
           <span class="ctrl-lbl">
             Skenario
-            <button type="button" class="info-btn" data-tip-title="Pemilihan Skenario Penanganan" data-tip="Bandingkan Alt 0 Eksisting (APILL 115d non-adaptif), Alt 1 (MRLL + re-timing 100d), Alt 2 Terpilih (Rumija 0 m2 + ATCS Overlap 95d + Pelican 5d + Zipper Merge 1:15), dan Alt 3 (Paket Alt 2 + pelebaran Siliwangi 4/2-T)." aria-label="Informasi Skenario">i</button>
+            <button type="button" class="info-btn" data-tip-title="Pemilihan Skenario Penanganan (Alt 0 - Alt 4)" data-tip="Bandingkan 5 skenario khas Simpang Margonda-Siliwangi: Alt 0 Eksisting (115d), Alt 1 (MRLL 100d), Alt 2 Terpilih 2026-2036 (Rumija 0 m2 + Pulau Tugu Jam + ATCS Overlap 95d + Pelican 5d + Zipper Merge 60m), Alt 3 (Pelebaran Siliwangi 4/2-T + Lahan), dan Alt 4 (Flyover Utara-Selatan 550m, Roadmap >2036 APBN/KPBU)." aria-label="Informasi Skenario">i</button>
           </span>
           <select id="scenarioSelect" aria-label="Pilih Skenario">
             <option value="alt0">Alt 0: Eksisting (Without Project, S=115d)</option>
             <option value="alt1">Alt 1: MRLL + Re-timing 3 Fase (S=100d)</option>
-            <option value="alt2" selected>Alt 2: ATCS Overlap + Pelican + Merge [Terpilih]</option>
-            <option value="alt3">Alt 3: Paket Alt 2 + Pelebaran Siliwangi 4/2-T</option>
+            <option value="alt2" selected>Alt 2: Rumija + Tugu Jam + ATCS Overlap + Merge [Terpilih]</option>
+            <option value="alt3">Alt 3: Paket Alt 2 + Pelebaran Siliwangi 4/2-T (+Lahan)</option>
+            <option value="alt4">Alt 4: Flyover Utara-Selatan 550m (Roadmap &gt;2036)</option>
           </select>
         </div>
 
@@ -157,14 +158,14 @@
               <span>Waktu Siklus (S): <strong id="lblCycle">95 det</strong></span>
               <button type="button" class="info-btn info-sm" data-tip-title="Waktu Siklus APILL (S)" data-tip="Alt 0: 115 det (3 fase murni); Alt 1: 100 det; Alt 2 Terpilih: 95 det (Overlap + Pelican 5d); Alt 3: 90 det." aria-label="Info Waktu Siklus">i</button>
             </span>
-            <input type="range" id="rngCycle" min="75" max="125" step="5" value="95" />
+            <input type="range" id="rngCycle" min="70" max="125" step="5" value="95" />
           </label>
           <label class="slider-row">
             <span class="slider-head">
               <span>Hijau F1 Utara Margonda: <strong id="lblGreenNorth">35 det</strong></span>
               <button type="button" class="info-btn info-sm" data-tip-title="Waktu Hijau Fase 1 (Utara)" data-tip="Durasi lampu hijau pendekat Jl. Margonda Raya (arah Selatan + BKi Siliwangi). Pada mode Overlap, arus Lurus Selatan (Kartini -> Margonda) bergerak simultan tanpa konflik silang." aria-label="Info Hijau Utara">i</button>
             </span>
-            <input type="range" id="rngGreenNorth" min="25" max="50" step="1" value="35" />
+            <input type="range" id="rngGreenNorth" min="18" max="50" step="1" value="35" />
           </label>
           <label class="slider-row">
             <span class="slider-head">
@@ -201,6 +202,7 @@
             <h2>Toponimi, Lapisan &amp; Golongan</h2>
             <button type="button" class="info-btn" data-tip-title="Lapisan Toponimi, KRL & 5 Golongan" data-tip="Atur toponimi utama/detail, bangunan 3D OSM bebas tabrak jalan, animasi KRL Commuter Line lintas Jakarta Kota-Bogor, serta peta panas antrean & merge." aria-label="Informasi Overlay">i</button>
           </div>
+          <label class="toggle-row"><input type="checkbox" id="chkSatellite" checked /><span>Citra Satelit 1:1 (Gmaps / Esri)</span></label>
           <label class="toggle-row"><input type="checkbox" id="chkLabelsMain" checked /><span>Toponimi Utama (Jalan &amp; Landmark)</span></label>
           <label class="toggle-row"><input type="checkbox" id="chkLabelsDetail" /><span>Toponimi Detail (Halte, Ruko &amp; Gang)</span></label>
           <label class="toggle-row"><input type="checkbox" id="chkBuildings" checked /><span>Massa Bangunan 3D OSM Real</span></label>

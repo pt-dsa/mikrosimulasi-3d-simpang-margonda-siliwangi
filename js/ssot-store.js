@@ -421,6 +421,9 @@
     const s2 = meta.signal_alt2 || {
       cycle_s: 95, phase1_utara_selatan_lurus_green_s: 35, phase2_selatan_penuh_green_s: 15, phase3_timur_green_s: 25, amber_s: 3, all_red_s: 2, pedestrian_protect_s: 5,
     };
+    const s4 = meta.signal_alt4 || {
+      cycle_s: 75, phase1_utara_selatan_lurus_green_s: 20, phase2_selatan_penuh_green_s: 14, phase3_timur_green_s: 21, amber_s: 3, all_red_s: 2, pedestrian_protect_s: 5,
+    };
     if (scenario === "alt0") {
       return { cycle_s: s0.cycle_s, gNorth: s0.phase1_utara_green_s, gSouth: s0.phase2_selatan_green_s, gEast: s0.phase3_timur_green_s, amber: s0.amber_s, allRed: s0.all_red_s, pelican: 0, overlap: false };
     }
@@ -429,6 +432,9 @@
     }
     if (scenario === "alt3") {
       return { cycle_s: 90, gNorth: 34, gSouth: 15, gEast: 21, amber: 3, allRed: 2, pelican: 5, overlap: true };
+    }
+    if (scenario === "alt4") {
+      return { cycle_s: s4.cycle_s, gNorth: s4.phase1_utara_selatan_lurus_green_s, gSouth: s4.phase2_selatan_penuh_green_s, gEast: s4.phase3_timur_green_s, amber: s4.amber_s, allRed: s4.all_red_s, pelican: s4.pedestrian_protect_s, overlap: true };
     }
     return {
       cycle_s: s2.cycle_s,

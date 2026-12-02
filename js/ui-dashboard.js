@@ -39,7 +39,7 @@
       grid: isDark ? "rgba(148,163,184,0.18)" : "rgba(51,78,104,0.15)",
       text: isDark ? "#e2e8f0" : "#1e3a5f",
       muted: isDark ? "#94a3b8" : "#56708a",
-      altCols: ["#ef4444", "#f59e0b", "#0d9488", "#3b82f6"],
+      altCols: ["#ef4444", "#f59e0b", "#0d9488", "#3b82f6", "#8b5cf6"],
     };
   }
 
@@ -95,7 +95,7 @@
       ctx.fillText(yr, x, h - 10);
     });
 
-    const labels = ["Alt 0", "Alt 1", "Alt 2*", "Alt 3"];
+    const labels = ["Alt 0", "Alt 1", "Alt 2*", "Alt 3", "Alt 4"];
     rows.forEach((row, rIdx) => {
       const vals = years.map((yr) => Number(row[`${keyPrefix}_${yr}`] || 0));
       const col = tc.altCols[rIdx % tc.altCols.length];
@@ -116,12 +116,12 @@
         ctx.beginPath(); ctx.arc(x, y, rIdx === 2 ? 4 : 3, 0, Math.PI * 2); ctx.fill();
       });
 
-      const lx = pad.l + rIdx * 66;
+      const lx = pad.l + rIdx * 54;
       ctx.fillStyle = col;
-      ctx.fillRect(lx, 8, 12, 6);
+      ctx.fillRect(lx, 8, 10, 6);
       ctx.fillStyle = tc.text;
       ctx.textAlign = "left";
-      ctx.fillText(labels[rIdx], lx + 16, 14);
+      ctx.fillText(labels[rIdx] || `Alt ${rIdx}`, lx + 13, 14);
     });
   }
 
@@ -295,20 +295,20 @@
           </div>
         </div>`;
 
-      const aggRows = [apill[3], apill[7], apill[11], apill[15]].filter(Boolean);
+      const aggRows = [apill[3], apill[7], apill[11], apill[15], apill[19]].filter(Boolean);
       drawHorizontalBars(
         document.getElementById("chartApill2026"),
         aggRows.map((r, idx) => ({
-          label: ["Alt 0 (S=115d)", "Alt 1 (S=100d)", "Alt 2* (S=95d)", "Alt 3 (S=90d)"][idx],
-          val: r.dj, dec: 3, color: ["#ef4444", "#f59e0b", "#0d9488", "#3b82f6"][idx],
+          label: ["Alt 0 (S=115d)", "Alt 1 (S=100d)", "Alt 2* (S=95d)", "Alt 3 (S=90d)", "Alt 4 Flyover"][idx] || `Alt ${idx}`,
+          val: r.dj, dec: 3, color: ["#ef4444", "#f59e0b", "#0d9488", "#3b82f6", "#8b5cf6"][idx],
         })),
         1.1, "", 2, { val: 0.85, label: "Batas DJ 0,85" }
       );
       drawHorizontalBars(
         document.getElementById("chartMerge2026"),
         merge.map((m, idx) => ({
-          label: ["Alt 0 (Tanpa Taper)", "Alt 1 (Taper 35m)", "Alt 2* (Zipper 65m)", "Alt 3 (Taper 70m)"][idx],
-          val: m.vc_2026, dec: 3, color: ["#ef4444", "#f59e0b", "#0d9488", "#3b82f6"][idx],
+          label: ["Alt 0 (Tanpa Taper)", "Alt 1 (Taper 35m)", "Alt 2* (Zipper 60m)", "Alt 3 (Taper 70m)", "Alt 4 (Ramp FO)"][idx] || `Alt ${idx}`,
+          val: m.vc_2026, dec: 3, color: ["#ef4444", "#f59e0b", "#0d9488", "#3b82f6", "#8b5cf6"][idx],
         })),
         1.0, "", 2, { val: 0.85, label: "Batas V/C 0,85" }
       );
@@ -336,7 +336,7 @@
                   <tbody>
                     ${proj.map((p, i) => `
                       <tr class="${i === 2 ? "row-best" : ""}">
-                        <td>${["Alt 0 (Without)", "Alt 1 (MRLL)", "Alt 2 [TERPILIH]", "Alt 3 (Pelebaran)"][i]}</td>
+                        <td>${["Alt 0 (Without)", "Alt 1 (MRLL)", "Alt 2 [TERPILIH]", "Alt 3 (Pelebaran)", "Alt 4 (Flyover >2036)"][i] || p.skenario}</td>
                         <td>${fmtId(p.dj_2026, 3)}</td><td>${fmtId(p.dj_2031, 3)}</td>
                         <td>${fmtId(p.dj_2036, 3)}</td><td><strong>${fmtId(p.dj_2041, 3)}</strong></td>
                         <td>${fmtId(p.q_len_2026_m, 1)} / ${fmtId(p.q_len_2041_m, 1)} m</td>
@@ -355,7 +355,7 @@
                   <tbody>
                     ${merge.map((m, i) => `
                       <tr class="${i === 2 ? "row-best" : ""}">
-                        <td>${["Alt 0 (Tanpa Taper)", "Alt 1 (Marka 35m)", "Alt 2 [Zipper 65m]", "Alt 3 (Akselerasi)"][i]}</td>
+                        <td>${["Alt 0 (Tanpa Taper)", "Alt 1 (Marka 35m)", "Alt 2 [Zipper 60m]", "Alt 3 (Akselerasi)", "Alt 4 (Ramp FO)"][i] || m.skenario}</td>
                         <td>${fmtId(m.vc_2026, 3)}</td><td>${fmtId(m.vc_2031, 3)}</td>
                         <td>${fmtId(m.vc_2036, 3)}</td><td><strong>${fmtId(m.vc_2041, 3)}</strong></td>
                         <td>${fmtId(m.t_merge_2026_det, 2)} / ${fmtId(m.t_merge_2041_det, 2)} d</td>
@@ -484,8 +484,8 @@
       drawHorizontalBars(
         document.getElementById("chartEkonomiBcr"),
         ek.map((e, i) => ({
-          label: ["Alt 1 (MRLL)", "Alt 2* [Terpilih]", "Alt 3 (+Lahan 1.650m2)"][i],
-          val: e.bcr, dec: 2, color: ["#f59e0b", "#0d9488", "#dc2626"][i],
+          label: ["Alt 1 (MRLL)", "Alt 2* [Terpilih]", "Alt 3 (+Lahan 1.650m2)", "Alt 4 (Flyover 550m)"][i] || e.alternatif,
+          val: e.bcr, dec: 2, color: ["#f59e0b", "#0d9488", "#dc2626", "#8b5cf6"][i],
         })),
         3.0, "", 1, { val: 1.0, label: "Batas Layak BCR = 1,0" }
       );
@@ -504,7 +504,7 @@
         <div class="dash-pane">
           <div class="dash-kpi-strip">
             <div class="dash-kpi"><span>Skor MCA Alt 2 [Peringkat 1]</span><strong style="color:var(--accent-green)">${fmtId(mt.alt2, 2)} / 5,00</strong></div>
-            <div class="dash-kpi"><span>Skor MCA Alt 1 vs Alt 3</span><strong>Alt 1: ${fmtId(mt.alt1, 2)} | Alt 3: ${fmtId(mt.alt3, 2)}</strong></div>
+            <div class="dash-kpi"><span>Skor Alt 1 / Alt 3 / Alt 4</span><strong>${fmtId(mt.alt1, 2)} / ${fmtId(mt.alt3, 2)} / ${fmtId(mt.alt4, 2)}</strong></div>
             <div class="dash-kpi"><span>Parameter PTV VISSIM</span><strong>Wiedemann-74 | 5 Seed | GEH &lt; 5</strong></div>
             <div class="dash-kpi"><span>Siklus ATCS Terpilih</span><strong>S = ${s2.cycle_s || 95}d (Pelican ${s2.pedestrian_protect_s || 5}d)</strong></div>
           </div>
@@ -514,14 +514,14 @@
               <canvas id="chartMcaBars" class="dash-canvas"></canvas>
               <div class="table-wrapper" tabindex="0" role="region" aria-label="Tabel MCA 7 Kriteria">
                 <table class="dash-table">
-                  <thead><tr><th>Kriteria Evaluasi</th><th>Bobot</th><th>Alt 0</th><th>Alt 1</th><th>Alt 2*</th><th>Alt 3</th></tr></thead>
+                  <thead><tr><th>Kriteria Evaluasi</th><th>Bobot</th><th>Alt 0</th><th>Alt 1</th><th>Alt 2*</th><th>Alt 3</th><th>Alt 4</th></tr></thead>
                   <tbody>
                     ${mca.map((c) => `
                       <tr>
                         <td>${c.kriteria}</td><td>${Math.round(c.bobot * 100)}%</td>
                         <td>${fmtId(c.alt0, 1)}</td><td>${fmtId(c.alt1, 1)}</td>
                         <td style="color:var(--accent-green);font-weight:800">${fmtId(c.alt2, 1)}</td>
-                        <td>${fmtId(c.alt3, 1)}</td>
+                        <td>${fmtId(c.alt3, 1)}</td><td>${fmtId(c.alt4, 1)}</td>
                       </tr>`).join("")}
                   </tbody>
                 </table>
@@ -552,9 +552,10 @@
       drawHorizontalBars(
         document.getElementById("chartMcaBars"),
         [
-          { label: "Alt 1: MRLL + Re-timing", val: mt.alt1 || 3.63, dec: 2, color: "#f59e0b" },
-          { label: "Alt 2*: ATCS Overlap + Merge", val: mt.alt2 || 4.59, dec: 2, color: "#0d9488" },
-          { label: "Alt 3: + Pelebaran Siliwangi", val: mt.alt3 || 3.6, dec: 2, color: "#3b82f6" },
+          { label: "Alt 1: MRLL + Re-timing", val: mt.alt1 || 3.6, dec: 2, color: "#f59e0b" },
+          { label: "Alt 2*: Rumija + Tugu Jam + Merge", val: mt.alt2 || 4.58, dec: 2, color: "#0d9488" },
+          { label: "Alt 3: + Pelebaran Siliwangi", val: mt.alt3 || 3.5, dec: 2, color: "#3b82f6" },
+          { label: "Alt 4: Flyover 550m (>2036)", val: mt.alt4 || 3.1, dec: 2, color: "#8b5cf6" },
         ],
         5.0, "", 1
       );

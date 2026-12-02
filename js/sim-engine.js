@@ -421,7 +421,7 @@
 
     const routes = [];
 
-    // 1A & 1B. UTARA LURUS (Jl. Margonda SB 2 inner lanes -> Jl. Raya Kartini SB)
+    // 1A & 1B. UTARA LURUS (Jl. Margonda SB 2 inner lanes -> Jl. Raya Kartini SB; at-grade for Alt 0-3!)
     const utaraLurusBase = [
       ...sliceHelper(h.margondaSB, 0, h.margondaSB.totalLen, 12),
       ...sliceHelper(h.kartiniSB, 4, h.kartiniSB.totalLen, 12),
@@ -430,7 +430,7 @@
       const poly = buildOffsetPolyline3D(utaraLurusBase, latOff);
       const stopS = findClosestS(poly, northStopPt) - 1.2;
       routes.push({
-        id: lid, group: "simpang", rateShare: share, poly, turnType: null,
+        id: lid, group: "simpang", onlyMode: "atgrade", rateShare: share, poly, turnType: null,
         stops: [{ s: stopS, leg: "north" }],
         frictionZone: [stopS - 115, stopS - 28],
         mergeS: null,
@@ -443,7 +443,7 @@
       const pP = arr[Math.max(0, idx - 1)];
       const d = new THREE.Vector3().subVectors(pN, pP).setY(0).normalize();
       const leftV = new THREE.Vector3(d.z, 0, -d.x); // North side of Siliwangi EB (LHT!)
-      return p.clone().addScaledVector(leftV, 1.9);
+      return p.clone().addScaledVector(leftV, 1.85);
     });
     const utaraBkiPts = [
       ...sliceHelper(h.margondaSB, 0, h.margondaSB.totalLen - 20, 12).map((p, idx, arr) => {
@@ -451,7 +451,7 @@
         const d = new THREE.Vector3().subVectors(pN, p).setY(0);
         if (d.lengthSq() > 1e-6) {
           d.normalize();
-          return p.clone().addScaledVector(new THREE.Vector3(d.z, 0, -d.x), 3.3);
+          return p.clone().addScaledVector(new THREE.Vector3(d.z, 0, -d.x), 3.1);
         }
         return p.clone();
       }),
@@ -462,23 +462,23 @@
     const polyUBki = buildOffsetPolyline3D(utaraBkiPts, 0);
     const stopUBki = findClosestS(polyUBki, northStopPt) - 1.5;
     routes.push({
-      id: "UTARA_BKI", group: "simpang", rateShare: 0.14, poly: polyUBki,
+      id: "UTARA_BKI", group: "simpang", onlyMode: "all", rateShare: 0.14, poly: polyUBki,
       turnType: "left", turnWindow: [stopUBki - 22, stopUBki + 36],
       stops: [{ s: stopUBki, leg: "north" }],
       frictionZone: [stopUBki + 45, stopUBki + 150],
       mergeS: null,
     });
 
-    // 2A. SELATAN LURUS (Jl. Raya Kartini NB left lane -> Jl. Margonda NB -> passes Merge Nose!)
+    // 2A. SELATAN LURUS (Jl. Raya Kartini NB -> Jl. Margonda NB -> passes Merge Nose; at-grade for Alt 0-3!)
     const selLurusPts = [
       ...sliceHelper(h.kartiniNB, 0, h.kartiniNB.totalLen, 12),
       ...sliceHelper(h.margondaNB, 4, h.margondaNB.totalLen, 12),
     ];
-    const polySelLurus = buildOffsetPolyline3D(selLurusPts, -1.55); // Right side of NB carriageway (away from Underpass merge!)
+    const polySelLurus = buildOffsetPolyline3D(selLurusPts, -1.45);
     const stopSelL = findClosestS(polySelLurus, southStopPt) - 1.2;
     const mergeSelL = findClosestS(polySelLurus, mergePt);
     routes.push({
-      id: "SELATAN_LURUS", group: "simpang", rateShare: 0.2, poly: polySelLurus, turnType: null,
+      id: "SELATAN_LURUS", group: "simpang", onlyMode: "atgrade", rateShare: 0.2, poly: polySelLurus, turnType: null,
       stops: [{ s: stopSelL, leg: "southStraight" }],
       frictionZone: null,
       mergeS: mergeSelL,
@@ -491,80 +491,93 @@
         const d = new THREE.Vector3().subVectors(pN, p).setY(0);
         if (d.lengthSq() > 1e-6) {
           d.normalize();
-          return p.clone().addScaledVector(new THREE.Vector3(d.z, 0, -d.x), -1.6);
+          return p.clone().addScaledVector(new THREE.Vector3(d.z, 0, -d.x), -1.55);
         }
         return p.clone();
       }),
-      pt(worldRefs.juncXY[0] + 4, worldRefs.juncXY[1] - 6, 0.08),
+      pt(worldRefs.juncXY[0] + 4, worldRefs.juncXY[1] - 4, 0.08),
       ...sliceHelper(h.siliwangiMouthEB, 0, h.siliwangiMouthEB.totalLen, 8),
       ...silEBpts,
     ];
     const polySelBka = buildOffsetPolyline3D(selBkaPts, 0);
     const stopSelR = findClosestS(polySelBka, southStopPt) - 1.2;
     routes.push({
-      id: "SELATAN_BKA", group: "simpang", rateShare: 0.09, poly: polySelBka,
+      id: "SELATAN_BKA", group: "simpang", onlyMode: "all", rateShare: 0.09, poly: polySelBka,
       turnType: "right", turnWindow: [stopSelR - 20, stopSelR + 38],
       stops: [{ s: stopSelR, leg: "southRight" }],
       frictionZone: null,
       mergeS: null,
     });
 
-    // 3A. TIMUR BKi (Jl. Siliwangi WB 2/2-TT South/Left lane -> BKi to Jl. Raya Kartini SB!)
-    const silWBpts = sliceHelper(h.siliwangiEast, h.siliwangiEast.totalLen, 4, 12).map((p, idx, arr) => {
+    // 3A. TIMUR BKi — FREE LEFT SLIP LANE (Siliwangi WB South/Left lane -> curves south of Pulau Tugu Jam -> Kartini SB!)
+    const silWBpts = sliceHelper(h.siliwangiEast, h.siliwangiEast.totalLen, 6, 12).map((p, idx, arr) => {
       const pN = arr[Math.min(arr.length - 1, idx + 1)];
       const pP = arr[Math.max(0, idx - 1)];
       const d = new THREE.Vector3().subVectors(pN, pP).setY(0).normalize();
       const leftV = new THREE.Vector3(d.z, 0, -d.x); // South side of Siliwangi WB (LHT!)
-      return p.clone().addScaledVector(leftV, 1.9);
+      return p.clone().addScaledVector(leftV, 1.85);
     });
     const timurBkiPts = [
       ...silWBpts,
-      ...sliceHelper(h.siliwangiMouthWB, 0, 28, 8),
-      ...sliceHelper(h.siliwangiBKi, 2, h.siliwangiBKi.totalLen, 8),
+      pt(46.0, -21.8, 0.08),
+      ...sliceHelper(h.siliwangiBKi, 0, h.siliwangiBKi.totalLen, 5),
       ...sliceHelper(h.kartiniSB, 32, h.kartiniSB.totalLen, 12),
     ];
-    const polyTBki = buildOffsetPolyline3D(timurBkiPts, 0.9);
-    const stopTBki = findClosestS(polyTBki, eastStopPt) - 1.5;
+    const polyTBki = buildOffsetPolyline3D(timurBkiPts, 0.25);
+    const stopTBki = findClosestS(polyTBki, pt(24.0, -22.5, 0.08));
     routes.push({
-      id: "TIMUR_BKI", group: "simpang", rateShare: 0.1, poly: polyTBki,
-      turnType: "left", turnWindow: [stopTBki - 22, stopTBki + 36],
-      stops: [{ s: stopTBki, leg: "east" }],
-      frictionZone: [stopTBki - 110, stopTBki - 25],
+      id: "TIMUR_BKI", group: "simpang", onlyMode: "all", rateShare: 0.1, poly: polyTBki,
+      turnType: "left", turnWindow: [stopTBki - 18, stopTBki + 32],
+      stops: [], // Free Left Channelized Slip Lane south of Pulau Tugu Jam!
+      frictionZone: [stopTBki - 110, stopTBki - 30],
       mergeS: null,
     });
 
-    // 3B. TIMUR BKa (Jl. Siliwangi WB -> BKa to Jl. Margonda NB -> passes Merge Nose!)
+    // 3B. TIMUR BKa (Jl. Siliwangi WB -> RHK Box -> BKa to Jl. Margonda NB -> passes Merge Nose!)
     const timurBkaPts = [
       ...silWBpts,
-      ...sliceHelper(h.siliwangiMouthWB, 0, h.siliwangiMouthWB.totalLen, 8),
+      ...sliceHelper(h.siliwangiMouthWB, 6, h.siliwangiMouthWB.totalLen, 8),
       ...sliceHelper(h.margondaNB, 4, h.margondaNB.totalLen, 12),
     ];
-    const polyTBka = buildOffsetPolyline3D(timurBkaPts, -0.6);
-    const stopTBka = findClosestS(polyTBka, eastStopPt) - 1.5;
+    const polyTBka = buildOffsetPolyline3D(timurBkaPts, -0.35);
+    const stopTBka = findClosestS(polyTBka, pt(28.0, -19.2, 0.08)) - 1.2;
     const mergeTBka = findClosestS(polyTBka, mergePt);
     routes.push({
-      id: "TIMUR_BKA", group: "simpang", rateShare: 0.13, poly: polyTBka,
+      id: "TIMUR_BKA", group: "simpang", onlyMode: "all", rateShare: 0.13, poly: polyTBka,
       turnType: "right", turnWindow: [stopTBka - 20, stopTBka + 42],
       stops: [{ s: stopTBka, leg: "east" }],
       frictionZone: [stopTBka - 110, stopTBka - 25],
       mergeS: mergeTBka,
     });
 
-    // 4A & 4B. UNDERPASS DEWI SARTIKA 1-ARAH (2 Motor Lanes climbing Open U-Trough -> Zipper Merge at INTERAKSI SPACE!)
+    // 4A & 4B. UNDERPASS DEWI SARTIKA 1-ARAH (2 Dark Asphalt Motor Lanes -> Zipper Merge at INTERAKSI SPACE!)
     const margPostMergePts = sliceHelper(h.margondaNB, worldRefs.sMergeOnMargondaNB + 6, h.margondaNB.totalLen, 12);
     const upFullBase = [
       ...sliceHelper(h.upRamp, 2, h.upRamp.totalLen, 8),
       ...margPostMergePts,
     ];
-    // Lane 1 (outer/left motor lane next to green bike lane) & Lane 2 (inner/right motor lane)
-    for (const [uid, latOff, share] of [["UNDERPASS_L1", 0.55, 0.52], ["UNDERPASS_L2", -2.05, 0.48]]) {
+    for (const [uid, latOff, share] of [["UNDERPASS_L1", 1.55, 0.52], ["UNDERPASS_L2", -1.55, 0.48]]) {
       const poly = buildOffsetPolyline3D(upFullBase, latOff);
       const mergeS = findClosestS(poly, mergePt);
       routes.push({
-        id: uid, group: "underpass", rateShare: share, poly, turnType: null,
+        id: uid, group: "underpass", onlyMode: "all", rateShare: share, poly, turnType: null,
         stops: [],
         frictionZone: null,
         mergeS,
+      });
+    }
+
+    // 5A & 5B. ALT 4 FLYOVER UTARA-SELATAN (Elevasi +6.8m Bebas Hambatan APILL, aktif hanya saat scenario === "alt4"!)
+    if (h.flyoverCenter) {
+      const foPtsSB = sliceHelper(h.flyoverCenter, 0, h.flyoverCenter.totalLen, 10);
+      const foPtsNB = sliceHelper(h.flyoverCenter, h.flyoverCenter.totalLen, 0, 10);
+      routes.push({
+        id: "FLYOVER_SB", group: "simpang", onlyMode: "flyover", rateShare: 0.34,
+        poly: buildOffsetPolyline3D(foPtsSB, 3.1), turnType: null, stops: [], frictionZone: null, mergeS: null,
+      });
+      routes.push({
+        id: "FLYOVER_NB", group: "simpang", onlyMode: "flyover", rateShare: 0.22,
+        poly: buildOffsetPolyline3D(foPtsNB, 3.1), turnType: null, stops: [], frictionZone: null, mergeS: null,
       });
     }
 
@@ -729,13 +742,21 @@
       const maxActive = 225;
       if (state.vehicles.length >= maxActive) return;
 
+      const isFlyover = cfg.scenario === "alt4";
       for (const route of routes) {
+        if (route.onlyMode === "flyover" && !isFlyover) continue;
+        if (route.onlyMode === "atgrade" && isFlyover) continue;
         const baseDemand = route.group === "underpass" ? demandUp : demandSimp;
         const ratePerSec = (baseDemand * route.rateShare) / 3600.0;
         const minGapTime = 1.0 / Math.max(0.08, ratePerSec);
         const last = state.lastSpawn[route.id] || -10;
         if (state.simTime - last >= minGapTime * (0.72 + Math.random() * 0.56)) {
-          const blocked = state.vehicles.some((v) => v.route.id === route.id && v.s < 11.5);
+          const spawnPos = sampleRoute(route.poly, 1.0, 0).pos;
+          const blocked = state.vehicles.some((v) => {
+            if (v.route.id === route.id && v.s < 12.5) return true;
+            const d2 = v.mesh.position.distanceTo(spawnPos);
+            return d2 < 10.5;
+          });
           if (!blocked) {
             const vType = pickVehicleType();
             const mesh = createVehicleMesh(vType);
@@ -843,10 +864,17 @@
       const juncXY = wRefs.juncXY || [8.5, -6.0];
       const mergeXY = wRefs.mergeXY || [109.83, 178.96];
       const frictionFactor = cfg.frictionPct / 100.0;
-      const hasLayby = cfg.scenario === "alt2" || cfg.scenario === "alt3";
-      const hasZipperMerge = cfg.scenario === "alt2" || cfg.scenario === "alt3";
-      const capacityBonus = cfg.scenario === "alt3" ? 1.16 : cfg.scenario === "alt2" ? 1.12 : cfg.scenario === "alt1" ? 1.04 : 1.0;
+      const hasLayby = cfg.scenario === "alt2" || cfg.scenario === "alt3" || cfg.scenario === "alt4";
+      const hasZipperMerge = cfg.scenario === "alt2" || cfg.scenario === "alt3" || cfg.scenario === "alt4";
+      const capacityBonus = cfg.scenario === "alt4" ? 1.22 : cfg.scenario === "alt3" ? 1.16 : cfg.scenario === "alt2" ? 1.12 : cfg.scenario === "alt1" ? 1.04 : 1.0;
       const blinkOn = Math.floor(state.simTime * 3.2) % 2 === 0;
+
+      // Pre-cache world position & heading for cross-route anti-pileup check (Siliwangi 2/2-TT & Merge!)
+      for (const v of state.vehicles) {
+        const cur = sampleRoute(v.route.poly, v.s, v.lateralOffset);
+        v._pos = cur.pos;
+        v._dir = cur.dir;
+      }
 
       const byRoute = {};
       for (const v of state.vehicles) {
@@ -894,6 +922,27 @@
             if (lead) {
               gap = Math.max(0.25, lead.s - v.s - (lead.len * 0.5 + v.len * 0.5));
               dv = v.v - lead.v;
+            }
+            // Cross-route spatial proximity check (prevents any pile-up on shared 2/2-TT Siliwangi & Merge!)
+            if (v._pos && v._dir) {
+              for (const ov of state.vehicles) {
+                if (ov === v || ov.route.id === v.route.id || !ov._pos || !ov._dir) continue;
+                if (Math.abs(ov._pos.y - v._pos.y) > 2.0) continue;
+                const dot = v._dir.x * ov._dir.x + v._dir.z * ov._dir.z;
+                if (dot < 0.84) continue;
+                const dx = ov._pos.x - v._pos.x;
+                const dz = ov._pos.z - v._pos.z;
+                const fwd = dx * v._dir.x + dz * v._dir.z;
+                if (fwd <= 0.1 || fwd > 20.0) continue;
+                const lat = Math.abs(dx * v._dir.z - dz * v._dir.x);
+                if (lat < 2.05) {
+                  const crossGap = Math.max(0.2, fwd - (ov.len * 0.5 + v.len * 0.5));
+                  if (crossGap < gap) {
+                    gap = crossGap;
+                    dv = v.v - ov.v;
+                  }
+                }
+              }
             }
 
             // 2. STRICT 3-LEG APILL SIGNAL COMPLIANCE (ZERO RED-LIGHT VIOLATIONS!)

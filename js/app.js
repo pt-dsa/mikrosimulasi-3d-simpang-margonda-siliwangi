@@ -22,6 +22,7 @@
     volScale: 1.0,
     frictionPct: 25,
     lighting: "day",
+    showSatellite: true,
     showLabelsMain: true,
     showLabelsDetail: false,
     showBuildings: true,
@@ -310,7 +311,7 @@
     if (CFG.ssotMiniTab === "merge") {
       const rows = (ssot.kinerja_merge_underpass || [])
         .map((m, idx) => {
-          const tag = ["Alt 0", "Alt 1", "Alt 2*", "Alt 3"][idx];
+          const tag = ["Alt 0", "Alt 1", "Alt 2*", "Alt 3", "Alt 4"][idx] || `Alt ${idx}`;
           const hl = idx === 2 ? ' style="font-weight:800;color:var(--accent-green)"' : "";
           return `<tr${hl}><td>${tag}</td><td>${m.vc_2026.toFixed(3).replace(".", ",")}</td><td>${m.taper_m}m</td><td>${m.los_2026}</td></tr>`;
         })
@@ -321,14 +322,14 @@
           <tbody>${rows}</tbody>
         </table>
         <div class="ssot-highlight-pill">
-          Zipper Taper 1:15 (65 m) di INTERAKSI SPACE menurunkan V/C Merge ke ${(ssot.kinerja_merge_underpass?.[2]?.vc_2026 || 0.68).toFixed(3).replace(".", ",")} (LOS C).
+          Zipper Taper 1:15 (${ssot.kinerja_merge_underpass?.[2]?.taper_m || 60} m) di INTERAKSI SPACE menurunkan V/C Merge ke ${(ssot.kinerja_merge_underpass?.[2]?.vc_2026 || 0.68).toFixed(3).replace(".", ",")} (LOS C).
         </div>`;
       return;
     }
 
     const rows = (ssot.proyeksi || [])
       .map((p, idx) => {
-        const tag = ["Alt 0", "Alt 1", "Alt 2*", "Alt 3"][idx];
+        const tag = ["Alt 0", "Alt 1", "Alt 2*", "Alt 3", "Alt 4"][idx] || `Alt ${idx}`;
         const hl = idx === 2 ? ' style="font-weight:800;color:var(--accent-green)"' : "";
         return `<tr${hl}><td>${tag}</td><td>${p.dj_2026.toFixed(3).replace(".", ",")}</td><td>${p.dj_2041.toFixed(3).replace(".", ",")}</td><td>${p.los_2026}/${p.los_2041}</td></tr>`;
       })
@@ -431,6 +432,8 @@
      Scenario & Camera Presets (4 Scenarios + 6 Camera Presets)
      ------------------------------------------------------------------------ */
   function applyScenarioSettings(sc) {
+    const prevWasFlyover = CFG.scenario === "alt4";
+    const nextIsFlyover = sc === "alt4";
     CFG.scenario = sc;
     const sig = window.SIM3D.SSOT.getScenarioSignalDesign(sc);
     CFG.cycleLen = sig.cycle_s;
@@ -445,6 +448,7 @@
       worldRefs.mergeTaperGroup.visible = false;
       worldRefs.laybyGroup.visible = false;
       worldRefs.wideningGroup.visible = false;
+      worldRefs.flyoverGroup.visible = false;
     } else if (sc === "alt1") {
       CFG.frictionPct = 40;
       worldRefs.waterBarrierGroup.visible = true;
@@ -452,6 +456,7 @@
       worldRefs.mergeTaperGroup.visible = false;
       worldRefs.laybyGroup.visible = false;
       worldRefs.wideningGroup.visible = false;
+      worldRefs.flyoverGroup.visible = false;
     } else if (sc === "alt2") {
       CFG.frictionPct = 25;
       worldRefs.waterBarrierGroup.visible = false;
@@ -459,16 +464,32 @@
       worldRefs.mergeTaperGroup.visible = true;
       worldRefs.laybyGroup.visible = true;
       worldRefs.wideningGroup.visible = false;
-    } else {
+      worldRefs.flyoverGroup.visible = false;
+    } else if (sc === "alt3") {
       CFG.frictionPct = 20;
       worldRefs.waterBarrierGroup.visible = false;
       worldRefs.permanentMedianGroup.visible = true;
       worldRefs.mergeTaperGroup.visible = true;
       worldRefs.laybyGroup.visible = true;
       worldRefs.wideningGroup.visible = true;
+      worldRefs.flyoverGroup.visible = false;
+    } else {
+      // Alt 4: Flyover Utara-Selatan 550m 4/2-T (Roadmap >2036)
+      CFG.frictionPct = 18;
+      worldRefs.waterBarrierGroup.visible = false;
+      worldRefs.permanentMedianGroup.visible = true;
+      worldRefs.mergeTaperGroup.visible = true;
+      worldRefs.laybyGroup.visible = true;
+      worldRefs.wideningGroup.visible = false;
+      worldRefs.flyoverGroup.visible = true;
     }
 
     window.SIM3D.World.updateRoadMarkingStyle(worldRefs, sc);
+    if (engine && prevWasFlyover !== nextIsFlyover) {
+      engine.reset();
+      for (let i = 0; i < 45; i++) engine.step(0.2, CFG, worldRefs);
+    }
+    renderer.shadowMap.needsUpdate = true;
 
     document.getElementById("chkOverlap").checked = CFG.overlapEnabled;
     document.getElementById("rngCycle").value = CFG.cycleLen;
@@ -501,9 +522,9 @@
       camera.position.set(jx + 52, 54, -jy + 78);
       controls.target.set(jx + 6, 0, -jy - 4);
     } else if (preset === "merge") {
-      // Focus on Merge Nose Underpass (INTERAKSI SPACE / Bendung 1 Kalibaru) + Zipper Taper 1:15!
-      camera.position.set(mx + 62, 52, -my + 74);
-      controls.target.set(mx - 6, 0, -my + 6);
+      // Unobstructed overview of INTERAKSI SPACE Zebra + Chevron Gore + Zipper Taper 60m + Bendung 1 Kalibaru!
+      camera.position.set(mx + 34, 58, -my + 102);
+      controls.target.set(mx - 14, 0, -my + 26);
     } else if (preset === "siliwangi") {
       // Focus on Jl. Siliwangi bottleneck transition (4-lane mouth -> 2/2-TT toward Shell & Mardi Yuana)
       camera.position.set(145, 58, 120);
@@ -618,6 +639,10 @@
     document.getElementById("rngVolScale").addEventListener("input", (e) => { CFG.volScale = parseFloat(e.target.value); document.getElementById("lblVolScale").textContent = `${CFG.volScale.toFixed(2).replace(".", ",")}x`; });
     document.getElementById("rngFriction").addEventListener("input", (e) => { CFG.frictionPct = parseInt(e.target.value, 10); document.getElementById("lblFriction").textContent = `${CFG.frictionPct}%`; });
 
+    document.getElementById("chkSatellite").addEventListener("change", (e) => {
+      CFG.showSatellite = e.target.checked;
+      window.SIM3D.World.setSatelliteVisible(worldRefs, CFG.showSatellite);
+    });
     document.getElementById("chkLabelsMain").addEventListener("change", (e) => (CFG.showLabelsMain = e.target.checked));
     document.getElementById("chkLabelsDetail").addEventListener("change", (e) => (CFG.showLabelsDetail = e.target.checked));
     document.getElementById("chkBuildings").addEventListener("change", (e) => {
@@ -755,6 +780,7 @@
 
     worldRefs.heatmapGroup.visible = CFG.showHeatmap;
     worldRefs.krlTrainGroup.visible = CFG.showKrl;
+    window.SIM3D.World.setSatelliteVisible(worldRefs, CFG.showSatellite);
     applyScenarioSettings(CFG.scenario);
     applyTheme(getActiveTheme(), true);
     setNavMode("orbit");
@@ -781,6 +807,11 @@
       getEngine: () => engine,
       getWorldRefs: () => worldRefs,
       setCameraPreset,
+      setCustomCamera: (pos, tgt) => {
+        camera.position.set(pos[0], pos[1], pos[2]);
+        controls.target.set(tgt[0], tgt[1], tgt[2]);
+        controls.update();
+      },
       applyScenarioSettings,
       renderOnce: (stats) => {
         updateSignalVisuals();

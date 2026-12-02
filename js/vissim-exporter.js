@@ -233,7 +233,23 @@
         </points3D>
       </geometry>
       <lanes><lane width="3.50" /><lane width="3.50" /></lanes>
-    </link>
+    </link>${
+      cfg.scenario === "alt4"
+        ? `
+    <link no="8" name="Flyover Utara-Selatan Jl. Margonda - Jl. Kartini (550m 4/2-T Elevasi +6.8m, Alt 4)" linkBehavType="1">
+      <geometry>
+        <points3D>
+          <point3D x="155.00" y="218.00" zOffset="0" />
+          <point3D x="65.00" y="75.00" zOffset="6.80" />
+          <point3D x="5.00" y="-5.50" zOffset="6.80" />
+          <point3D x="-62.00" y="-110.00" zOffset="6.80" />
+          <point3D x="-80.00" y="-235.00" zOffset="0" />
+        </points3D>
+      </geometry>
+      <lanes><lane width="3.50" /><lane width="3.50" /><lane width="3.50" /><lane width="3.50" /></lanes>
+    </link>`
+        : ""
+    }
     <!-- Connectors Simpang 3 & Titik Merge Underpass -->
     <link no="101" name="Connector Utara Lurus (Margonda SB -> Kartini SB)" linkBehavType="1"><fromLinkEndSpec lane="1 1" pos="485.0" /><toLinkEndSpec lane="4 1" pos="15.0" /></link>
     <link no="102" name="Connector Utara BKi (Margonda SB -> Siliwangi EB)" linkBehavType="1"><fromLinkEndSpec lane="1 3" pos="470.0" /><toLinkEndSpec lane="6 1" pos="10.0" /></link>

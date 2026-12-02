@@ -1,13 +1,14 @@
 /* ==========================================================================
    js/scene-world.js — KAJIAN_1 (Simpang Jl. Margonda Raya - Jl. Siliwangi)
-   - Geometri Real OSM EPSG:32748: Simpang 3 Bersinyal (Utara Margonda, Selatan
-     Kartini 4/2-T, Timur Siliwangi 4->2/2-TT) + Underpass Dewi Sartika 1-Arah
-     (Terowongan + Open U-Trough Ramp 2 Lajur + Jalur Sepeda Hijau + Merge Nose)
-   - Rel Ganda KRL Jakarta Kota-Bogor (Ballast, Bantalan Beton, Rel Baja, Tiang
-     & Kawat LAA Catenary, Jembatan di atas Underpass) + Kali Baru
-   - Landmark Real: Tugu Jam Margonda, Pos Polisi & ATCS, Taman Ra. Tribhuana,
-     INTERAKSI SPACE & Bendung 1 Kalibaru, KPP Pratama, Shell, Mardi Yuana
-   - Ekstrusi 1.300+ Bangunan OSM (ZERO overlap badan jalan)
+   REVISI V2: 1:1 IDENTIK GOOGLE MAPS SATELIT & STREET VIEW (5 SKENARIO ALT 0-4)
+   - Citra Satelit 1:1 UTM EPSG:32748 (Esri World Imagery Z19, toggleable)
+   - Poligon Aspal Menyatu (Shapely unary_union) — ZERO celah & ZERO YBJ palsu!
+   - Pulau Segitiga Tugu Jam Margonda + Menara 4-Pilar Berongga + Free Left Slip
+   - RHK Merah Non-Mirrored (100% terbaca) + 5 Zebra Cross Steril (0 di median)
+   - Underpass Dewi Sartika (Aspal 2-Lajur Gelap + 18 Kisi Beton Melengkung SW
+     + Parapet + Chevron Gore + Zebra INTERAKSI SPACE + Zipper Taper 60m)
+   - Taman Ra. Tribhuana Linear + Kali Baru Barat & Bendung 1 + Rel Ganda KRL
+   - Alt 4 Flyover Utara-Selatan 550m 4/2-T (+6.8m) sebagai pembanding >2036
    ========================================================================== */
 (() => {
   "use strict";
@@ -22,63 +23,72 @@
     return Math.atan2(-dirZ, dirX);
   }
 
+  function makeReadablePlaneRotZ(dirX, dirZ) {
+    // Normalizes plane rotationZ (after rotation.x = -PI/2) so text is NEVER upside-down from North-Up view!
+    let a = Math.atan2(-dirZ, dirX);
+    while (a > Math.PI * 0.5) a -= Math.PI;
+    while (a <= -Math.PI * 0.5) a += Math.PI;
+    return a;
+  }
+
   /* ------------------------------------------------------------------------
-     Procedural Street-View Accurate Textures
+     Procedural High-Fidelity Surface & Landmark Textures
      ------------------------------------------------------------------------ */
-  function makeMultiLaneOneWayTexture(numLanes = 2, hasBikeLane = false) {
+  function makeAsphaltSeamlessTexture() {
+    const cvs = document.createElement("canvas");
+    cvs.width = 512;
+    cvs.height = 512;
+    const ctx = cvs.getContext("2d");
+    ctx.fillStyle = "#363c44";
+    ctx.fillRect(0, 0, 512, 512);
+    for (let i = 0; i < 9000; i++) {
+      const x = Math.random() * 512;
+      const y = Math.random() * 512;
+      const v = 42 + Math.floor(Math.random() * 28);
+      ctx.fillStyle = `rgb(${v},${v + 3},${v + 7})`;
+      ctx.fillRect(x, y, 2, 2);
+    }
+    const tex = new THREE.CanvasTexture(cvs);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.anisotropy = 4;
+    return tex;
+  }
+
+  function makeMultiLaneOneWayTexture(numLanes = 2) {
     const cvs = document.createElement("canvas");
     cvs.width = 512;
     cvs.height = 512;
     const ctx = cvs.getContext("2d");
 
-    ctx.fillStyle = "#2d343e";
+    ctx.fillStyle = "#323842";
     ctx.fillRect(0, 0, 512, 512);
-
-    for (let i = 0; i < 4800; i++) {
+    for (let i = 0; i < 5200; i++) {
       const x = Math.random() * 512;
       const y = Math.random() * 512;
-      const v = 36 + Math.floor(Math.random() * 28);
-      ctx.fillStyle = `rgb(${v},${v + 4},${v + 8})`;
+      const v = 38 + Math.floor(Math.random() * 26);
+      ctx.fillStyle = `rgb(${v},${v + 3},${v + 7})`;
       ctx.fillRect(x, y, 2, 2);
     }
 
-    let leftStart = 0;
-    if (hasBikeLane) {
-      // Emerald green bicycle lane on outer left (West) side of Underpass Dewi Sartika
-      leftStart = 112;
-      ctx.fillStyle = "#15803d";
-      ctx.fillRect(14, 0, leftStart - 18, 512);
-      ctx.fillStyle = "rgba(248, 250, 252, 0.9)";
-      ctx.fillRect(leftStart - 4, 0, 8, 512);
-      // Subtle bike symbol ticks
-      ctx.fillStyle = "rgba(240, 253, 244, 0.72)";
-      ctx.fillRect(54, 180, 12, 62);
-      ctx.fillRect(46, 200, 28, 8);
-    }
-
-    const usableW = 512 - leftStart - 16;
+    const usableW = 480;
     const laneW = usableW / numLanes;
 
-    // Tire wear tracks
     ctx.fillStyle = "rgba(15, 20, 28, 0.22)";
     for (let l = 0; l < numLanes; l++) {
-      const cx = leftStart + (l + 0.5) * laneW;
+      const cx = 16 + (l + 0.5) * laneW;
       ctx.fillRect(cx - laneW * 0.24, 0, laneW * 0.14, 512);
       ctx.fillRect(cx + laneW * 0.1, 0, laneW * 0.14, 512);
     }
 
-    // Solid white edge lines
     ctx.fillStyle = "rgba(241, 245, 249, 0.9)";
     ctx.fillRect(10, 0, 9, 512);
     ctx.fillRect(493, 0, 9, 512);
 
-    // Dashed lane dividers
-    ctx.fillStyle = "rgba(248, 250, 252, 0.9)";
+    ctx.fillStyle = "rgba(248, 250, 252, 0.88)";
     for (let l = 1; l < numLanes; l++) {
-      const lx = leftStart + l * laneW - 4;
-      for (let y = 18; y < 512; y += 116) {
-        ctx.fillRect(lx, y, 8, 56);
-      }
+      const lx = 16 + l * laneW - 4;
+      for (let y = 18; y < 512; y += 116) ctx.fillRect(lx, y, 8, 56);
     }
 
     const tex = new THREE.CanvasTexture(cvs);
@@ -88,96 +98,28 @@
     return tex;
   }
 
-  function makeAsphalt2TTTexture(centerStyle = "single_white") {
+  function makeFlyover4LaneTexture() {
     const cvs = document.createElement("canvas");
     cvs.width = 512;
     cvs.height = 512;
     const ctx = cvs.getContext("2d");
-
-    ctx.fillStyle = "#2f3640";
+    ctx.fillStyle = "#343b46";
     ctx.fillRect(0, 0, 512, 512);
-
-    for (let i = 0; i < 4800; i++) {
-      const x = Math.random() * 512;
-      const y = Math.random() * 512;
-      const v = 38 + Math.floor(Math.random() * 28);
-      ctx.fillStyle = `rgb(${v},${v + 4},${v + 9})`;
-      ctx.fillRect(x, y, 2, 2);
+    // Double yellow median line down center
+    ctx.fillStyle = "#facc15";
+    ctx.fillRect(246, 0, 7, 512);
+    ctx.fillRect(259, 0, 7, 512);
+    // White edge lines
+    ctx.fillStyle = "#f8fafc";
+    ctx.fillRect(14, 0, 8, 512);
+    ctx.fillRect(490, 0, 8, 512);
+    // Dashed lane splits for 2+2 lanes
+    for (const lx of [130, 382]) {
+      for (let y = 18; y < 512; y += 112) ctx.fillRect(lx - 3, y, 6, 54);
     }
-
-    ctx.fillStyle = "rgba(15, 20, 28, 0.2)";
-    [138, 374].forEach((cx) => {
-      ctx.fillRect(cx - 32, 0, 18, 512);
-      ctx.fillRect(cx + 14, 0, 18, 512);
-    });
-
-    ctx.fillStyle = "rgba(241, 245, 249, 0.9)";
-    ctx.fillRect(16, 0, 10, 512);
-    ctx.fillRect(486, 0, 10, 512);
-
-    if (centerStyle === "double_yellow") {
-      ctx.fillStyle = "#fbbf24";
-      ctx.fillRect(243, 0, 9, 512);
-      ctx.fillRect(260, 0, 9, 512);
-    } else {
-      ctx.fillStyle = "rgba(248, 250, 252, 0.92)";
-      ctx.fillRect(250, 0, 12, 512);
-    }
-
     const tex = new THREE.CanvasTexture(cvs);
     tex.wrapS = THREE.ClampToEdgeWrapping;
     tex.wrapT = THREE.RepeatWrapping;
-    tex.anisotropy = 4;
-    return tex;
-  }
-
-  function makeSidewalkTexture() {
-    const cvs = document.createElement("canvas");
-    cvs.width = 256;
-    cvs.height = 256;
-    const ctx = cvs.getContext("2d");
-
-    ctx.fillStyle = "#9aa6b5";
-    ctx.fillRect(0, 0, 256, 256);
-
-    // Yellow guiding block strip (real Jl. Margonda Raya!)
-    ctx.fillStyle = "#eab308";
-    ctx.fillRect(120, 0, 16, 256);
-
-    ctx.strokeStyle = "rgba(51, 65, 85, 0.22)";
-    ctx.lineWidth = 2;
-    for (let y = 0; y < 256; y += 32) {
-      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(256, y); ctx.stroke();
-    }
-    for (let y = 0; y < 256; y += 32) {
-      const col = (y / 32) % 2 === 0 ? "#f8fafc" : "#1e293b";
-      ctx.fillStyle = col;
-      ctx.fillRect(0, y, 14, 32);
-      ctx.fillRect(242, y, 14, 32);
-    }
-
-    const tex = new THREE.CanvasTexture(cvs);
-    tex.wrapS = THREE.ClampToEdgeWrapping;
-    tex.wrapT = THREE.RepeatWrapping;
-    tex.anisotropy = 4;
-    return tex;
-  }
-
-  function makeYellowBoxTexture() {
-    const cvs = document.createElement("canvas");
-    cvs.width = 256;
-    cvs.height = 256;
-    const ctx = cvs.getContext("2d");
-    ctx.clearRect(0, 0, 256, 256);
-    ctx.strokeStyle = "#facc15";
-    ctx.lineWidth = 10;
-    ctx.strokeRect(8, 8, 240, 240);
-    ctx.lineWidth = 6;
-    for (let i = -256; i < 512; i += 44) {
-      ctx.beginPath(); ctx.moveTo(i, 8); ctx.lineTo(i + 240, 248); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(i + 240, 8); ctx.lineTo(i, 248); ctx.stroke();
-    }
-    const tex = new THREE.CanvasTexture(cvs);
     tex.anisotropy = 4;
     return tex;
   }
@@ -190,10 +132,10 @@
     ctx.fillStyle = "#b91c1c";
     ctx.fillRect(0, 0, 256, 128);
     ctx.strokeStyle = "#f8fafc";
-    ctx.lineWidth = 8;
+    ctx.lineWidth = 7;
     ctx.strokeRect(5, 5, 246, 118);
     ctx.fillStyle = "#ffffff";
-    ctx.font = "900 34px Calibri, Segoe UI, sans-serif";
+    ctx.font = "900 32px Calibri, Segoe UI, sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText("RHK MOTOR", 128, 64);
@@ -215,7 +157,7 @@
     ctx.fillStyle = textHex;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.font = "900 40px Calibri, Segoe UI, sans-serif";
+    ctx.font = "900 38px Calibri, Segoe UI, sans-serif";
     ctx.fillText(title, 256, subtitle ? 46 : 64);
     if (subtitle) {
       ctx.font = "700 22px Calibri, Segoe UI, sans-serif";
@@ -229,21 +171,20 @@
     cvs.width = 256;
     cvs.height = 256;
     const ctx = cvs.getContext("2d");
-    ctx.fillStyle = "#fefce8";
+    ctx.fillStyle = "#ffffff";
     ctx.beginPath(); ctx.arc(128, 128, 120, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = "#7c2d12";
+    ctx.strokeStyle = "#475569";
     ctx.lineWidth = 10;
     ctx.stroke();
-    ctx.strokeStyle = "#1e293b";
+    ctx.strokeStyle = "#0f172a";
     for (let i = 0; i < 12; i++) {
       const a = (i / 12) * Math.PI * 2;
-      ctx.lineWidth = i % 3 === 0 ? 6 : 3;
+      ctx.lineWidth = i % 3 === 0 ? 7 : 3;
       ctx.beginPath();
-      ctx.moveTo(128 + Math.cos(a) * 90, 128 + Math.sin(a) * 90);
-      ctx.lineTo(128 + Math.cos(a) * 108, 128 + Math.sin(a) * 108);
+      ctx.moveTo(128 + Math.cos(a) * 86, 128 + Math.sin(a) * 86);
+      ctx.lineTo(128 + Math.cos(a) * 106, 128 + Math.sin(a) * 106);
       ctx.stroke();
     }
-    // Clock hands at 17:00 peak hour
     ctx.lineWidth = 8;
     ctx.beginPath(); ctx.moveTo(128, 128); ctx.lineTo(128, 52); ctx.stroke();
     ctx.lineWidth = 10;
@@ -251,8 +192,30 @@
     return new THREE.CanvasTexture(cvs);
   }
 
+  function makeDepokEmblemTexture() {
+    const cvs = document.createElement("canvas");
+    cvs.width = 256;
+    cvs.height = 256;
+    const ctx = cvs.getContext("2d");
+    ctx.fillStyle = "#e2e8f0";
+    ctx.fillRect(0, 0, 256, 256);
+    ctx.fillStyle = "#1d4ed8";
+    ctx.beginPath(); ctx.arc(128, 128, 105, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "#eab308";
+    ctx.lineWidth = 12;
+    ctx.stroke();
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath(); ctx.arc(128, 128, 72, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#1d4ed8";
+    ctx.font = "900 32px Calibri, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("DEPOK", 128, 128);
+    return new THREE.CanvasTexture(cvs);
+  }
+
   /* ------------------------------------------------------------------------
-     Polyline & Textured Ribbon Builders (Supports 3D Elevation Profiles!)
+     Polyline, Unified Shape Polygon & Ribbon Helpers
      ------------------------------------------------------------------------ */
   function buildPolylineHelper(coords2D, yFn = () => 0.08) {
     const pts2 = coords2D.map(([dx, dy]) => pt(dx, dy, 0.08));
@@ -299,10 +262,48 @@
     return { samples, cum, totalLen, sampleAtS, closestS };
   }
 
+  function createUnifiedPolygonMesh(polyDict, yHeight, mat, uvScale = 0.055) {
+    if (!polyDict || !polyDict.ext || polyDict.ext.length < 3) return null;
+    const shape = new THREE.Shape();
+    polyDict.ext.forEach(([x, y], i) => {
+      if (i === 0) shape.moveTo(x, y);
+      else shape.lineTo(x, y);
+    });
+    shape.closePath();
+
+    (polyDict.holes || []).forEach((hPts) => {
+      if (hPts.length >= 3) {
+        const path = new THREE.Path();
+        hPts.forEach(([x, y], i) => {
+          if (i === 0) path.moveTo(x, y);
+          else path.lineTo(x, y);
+        });
+        path.closePath();
+        shape.holes.push(path);
+      }
+    });
+
+    const geo = new THREE.ShapeGeometry(shape, 4);
+    // Normalize world-scale UVs so asphalt grain tiles uniformly without stretching!
+    const posAttr = geo.attributes.position;
+    const uvs = new Float32Array(posAttr.count * 2);
+    for (let i = 0; i < posAttr.count; i++) {
+      uvs[i * 2] = posAttr.getX(i) * uvScale;
+      uvs[i * 2 + 1] = posAttr.getY(i) * uvScale;
+    }
+    geo.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
+    // rotateX(-PI/2) maps Shape (x, y, 0) -> World (x, 0, -y), matching pt(dx, dy) 100%!
+    geo.rotateX(-Math.PI / 2);
+
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.y = yHeight;
+    mesh.receiveShadow = true;
+    return mesh;
+  }
+
   function createTexturedRibbon3D(helper, width, texture, repeatPerMeter = 0.06, yOffset = 0) {
     const pts = helper.samples;
     if (!pts || pts.length < 2) return new THREE.Group();
-
     const positions = [];
     const uvs = [];
     const indices = [];
@@ -316,7 +317,6 @@
       dir.y = 0;
       if (dir.lengthSq() < 1e-6) dir.set(1, 0, 0);
       dir.normalize();
-      // Left vector (dir.z, 0, -dir.x) -> U=0 is Left edge, U=1 is Right edge
       const leftVec = new THREE.Vector3(dir.z, 0, -dir.x).multiplyScalar(width * 0.5);
       const l = pts[i].clone().add(leftVec);
       const r = pts[i].clone().sub(leftVec);
@@ -347,11 +347,10 @@
     return mesh;
   }
 
-  function createExtrudedWallAlongHelper(helper, lateralOffsetLeft, wallThickness, topY, bottomYFn, mat) {
+  function createExtrudedWallAlongHelper(helper, lateralOffsetLeft, wallThickness, topYOrFn, bottomYFn, mat) {
     const pts = helper.samples;
     if (!pts || pts.length < 2) return new THREE.Group();
     const grp = new THREE.Group();
-    const halfT = wallThickness * 0.5;
     for (let i = 0; i < pts.length - 1; i++) {
       const p0 = pts[i];
       const p1 = pts[i + 1];
@@ -361,9 +360,11 @@
       const dir = new THREE.Vector3(d.x, 0, d.z).normalize();
       const leftVec = new THREE.Vector3(dir.z, 0, -dir.x);
       const mid = new THREE.Vector3().addVectors(p0, p1).multiplyScalar(0.5).addScaledVector(leftVec, lateralOffsetLeft);
-      const botY = bottomYFn((p0.y + p1.y) * 0.5);
-      const h = Math.max(0.45, topY - botY);
-      const seg = new THREE.Mesh(new THREE.BoxGeometry(horizLen + 0.12, h, wallThickness), mat);
+      const midY = (p0.y + p1.y) * 0.5;
+      const topY = typeof topYOrFn === "function" ? topYOrFn(midY) : topYOrFn;
+      const botY = bottomYFn(midY);
+      const h = Math.max(0.28, topY - botY);
+      const seg = new THREE.Mesh(new THREE.BoxGeometry(horizLen + 0.14, h, wallThickness), mat);
       seg.position.set(mid.x, botY + h * 0.5, mid.z);
       seg.rotation.y = rotYFromTangent(dir.x, dir.z);
       seg.castShadow = true;
@@ -401,35 +402,99 @@
     return mesh;
   }
 
+  function addDashedLineAlongHelper(group, helper, sStart, sEnd, lateralLeft, dashLen, gapLen, width, y, mat) {
+    for (let s = sStart; s < sEnd - dashLen * 0.5; s += dashLen + gapLen) {
+      const smp = helper.sampleAtS(s + dashLen * 0.5);
+      const leftV = new THREE.Vector3(smp.dir.z, 0, -smp.dir.x);
+      const p = smp.pos.clone().addScaledVector(leftV, lateralLeft);
+      const seg = new THREE.Mesh(new THREE.PlaneGeometry(dashLen, width), mat);
+      seg.rotation.x = -Math.PI / 2;
+      seg.rotation.z = rotYFromTangent(smp.dir.x, smp.dir.z);
+      seg.position.set(p.x, y, p.z);
+      group.add(seg);
+    }
+  }
+
+  function addSolidLineAlongHelper(group, helper, sStart, sEnd, lateralLeft, width, y, mat) {
+    const coords = [];
+    for (let s = sStart; s <= sEnd; s += 4.5) {
+      const smp = helper.sampleAtS(s);
+      const leftV = new THREE.Vector3(smp.dir.z, 0, -smp.dir.x);
+      const p = smp.pos.clone().addScaledVector(leftV, lateralLeft);
+      coords.push([p.x, -p.z]);
+    }
+    const last = helper.sampleAtS(sEnd);
+    const lLast = new THREE.Vector3(last.dir.z, 0, -last.dir.x);
+    const pLast = last.pos.clone().addScaledVector(lLast, lateralLeft);
+    coords.push([pLast.x, -pLast.z]);
+    const mesh = createSolidRibbon(coords, width, y, mat);
+    if (mesh) group.add(mesh);
+  }
+
   /* ------------------------------------------------------------------------
-     Build Complete Real-World OSM 3D Corridor for KAJIAN_1
+     Build Complete 1:1 Google Maps Satellite + OSM 3D Corridor (Alt 0-4)
      ------------------------------------------------------------------------ */
   function buildWorld(scene, geomData) {
     const mr = geomData?.main_roads || {};
-    const juncXY = geomData?.junction_center || [8.5, -6.0];
+    const juncXY = geomData?.junction_center || [5.0, -5.5];
     const mergeXY = geomData?.merge_nose || [109.83, 178.96];
     const portalExitXY = geomData?.portal_exit || [-51.54, -39.17];
     const portalEntryXY = geomData?.portal_entry || [-206.0, -69.3];
+    const satExtent = Number(geomData?.satellite_extent_m || 520.0);
 
-    // Build polyline helpers for every arterial/collector/underpass & KRL track
     const helpers = {
-      margondaNB: buildPolylineHelper(mr.margonda_nb || [[0.7, -2.2], mergeXY, [269, 420]], () => 0.065),
-      margondaSB: buildPolylineHelper(mr.margonda_sb || [[280, 413], [24.7, 13.3], [9.3, -8.8]], () => 0.065),
-      margondaBKi: buildPolylineHelper(mr.margonda_bki || [[24.7, 13.3], [34.4, -12.6]], () => 0.062),
-      kartiniNB: buildPolylineHelper(mr.kartini_nb || [[-82, -460], [-87.5, -93.2], [0.7, -2.2]], () => 0.065),
-      kartiniSB: buildPolylineHelper(mr.kartini_sb || [[9.3, -8.8], [-11.2, -32.2], [-70, -460]], () => 0.065),
-      siliwangiMouthEB: buildPolylineHelper(mr.siliwangi_mouth_eb || [[34.4, -12.6], [64.0, -20.9]], () => 0.062),
-      siliwangiMouthWB: buildPolylineHelper(mr.siliwangi_mouth_wb || [[64.0, -20.9], [34.4, -20.7], [9.3, -8.8], [0.7, -2.2]], () => 0.062),
-      siliwangiBKi: buildPolylineHelper(mr.siliwangi_bki || [[34.4, -20.7], [-11.2, -32.2]], () => 0.06),
-      siliwangiEast: buildPolylineHelper(mr.siliwangi_east || [[64.0, -20.9], [460, -80]], () => 0.064),
-      upSurfaceW: buildPolylineHelper(mr.underpass_surface_w || [[-460, -48], [-206, -69.3]], () => 0.068),
-      upTunnel: buildPolylineHelper(mr.underpass_tunnel || [[-206, -69.3], [-51.54, -39.17]], () => 0.068),
-      upRamp: buildPolylineHelper(mr.underpass_ramp || [[-51.54, -39.17], [-19.3, 0.3], [21.0, 57.2], [63.8, 123.1], [109.83, 178.96]], () => 0.068),
+      margondaNB: buildPolylineHelper(mr.margonda_nb || [[0.7, -2.2], mergeXY, [269, 420]], () => 0.072),
+      margondaSB: buildPolylineHelper(mr.margonda_sb || [[280, 413], [24.7, 13.3], [9.3, -8.8]], () => 0.072),
+      margondaBKi: buildPolylineHelper(mr.margonda_bki || [[24.7, 13.3], [34.4, -12.6]], () => 0.072),
+      kartiniNB: buildPolylineHelper(mr.kartini_nb || [[-82, -460], [-87.5, -93.2], [0.7, -2.2]], () => 0.072),
+      kartiniSB: buildPolylineHelper(mr.kartini_sb || [[9.3, -8.8], [-11.2, -32.2], [-70, -460]], () => 0.072),
+      siliwangiMouthEB: buildPolylineHelper(mr.siliwangi_mouth_eb || [[34.4, -12.6], [64.0, -20.9]], () => 0.072),
+      siliwangiMouthWB: buildPolylineHelper(mr.siliwangi_mouth_wb || [[64.0, -20.9], [34.4, -20.7], [9.3, -8.8], [0.7, -2.2]], () => 0.072),
+      siliwangiBKi: buildPolylineHelper(mr.siliwangi_bki || [[34.4, -20.7], [-11.2, -32.2]], () => 0.072),
+      siliwangiEast: buildPolylineHelper(mr.siliwangi_east || [[64.0, -20.9], [460, -80]], () => 0.072),
+      upSurfaceW: buildPolylineHelper(mr.underpass_surface_w || [[-460, -48], [-206, -69.3]], () => 0.072),
+      upTunnel: buildPolylineHelper(mr.underpass_tunnel || [[-206, -69.3], [-51.54, -39.17]], () => -1.8),
+      // Smooth realistic vertical climb from Underpass portal (-2.2m) up to grade (0.075m) before INTERAKSI SPACE zebra!
+      upRamp: buildPolylineHelper(
+        mr.underpass_ramp || [[-51.54, -39.17], [-19.3, 0.3], [21.0, 57.2], [63.8, 123.1], [109.83, 178.96]],
+        (frac) => {
+          if (frac >= 0.72) return 0.074;
+          const u = frac / 0.72;
+          return -1.45 * (1 - u) * (1 - u) + 0.074;
+        }
+      ),
       krlSB: buildPolylineHelper(geomData?.railway_tracks?.krl_sb || [[53.7, 468], [-209.9, -212.5], [-266.7, -422]], () => 0.28),
       krlNB: buildPolylineHelper(geomData?.railway_tracks?.krl_nb || [[-243.6, -436], [-175.0, -117.7], [59.3, 468]], () => 0.28),
     };
 
     const sMergeOnMargondaNB = helpers.margondaNB.closestS(mergeXY[0], mergeXY[1]);
+
+    // Build Flyover 550m 4/2-T Centerline Helper (Alt 4 Roadmap >2036: North Margonda -> over Simpang 3 -> South Kartini)
+    const foCoords = [];
+    for (let s = 275; s >= 8; s -= 18) {
+      const pSB = helpers.margondaSB.sampleAtS(helpers.margondaSB.totalLen - s).pos;
+      const pNB = helpers.margondaNB.sampleAtS(Math.min(helpers.margondaNB.totalLen, s)).pos;
+      foCoords.push([(pSB.x + pNB.x) * 0.5, -(pSB.z + pNB.z) * 0.5]);
+    }
+    foCoords.push([juncXY[0] - 1.0, juncXY[1] + 0.5]);
+    for (let s = 12; s <= 275; s += 18) {
+      const pSB = helpers.kartiniSB.sampleAtS(Math.min(helpers.kartiniSB.totalLen, s)).pos;
+      const pNB = helpers.kartiniNB.sampleAtS(Math.max(0, helpers.kartiniNB.totalLen - s)).pos;
+      foCoords.push([(pSB.x + pNB.x) * 0.5, -(pSB.z + pNB.z) * 0.5]);
+    }
+    const flyoverHelper = buildPolylineHelper(foCoords, (frac) => {
+      // Smooth 1:18 ramp up over 22%, flat +6.8m bridge deck across 56% over Simpang 3, 1:18 ramp down 22%
+      if (frac < 0.22) {
+        const u = frac / 0.22;
+        return 0.08 + 6.72 * (u * u * (3 - 2 * u));
+      }
+      if (frac > 0.78) {
+        const u = (1 - frac) / 0.22;
+        return 0.08 + 6.72 * (u * u * (3 - 2 * u));
+      }
+      return 6.8;
+    });
+    helpers.flyoverCenter = flyoverHelper;
 
     const refs = {
       juncXY,
@@ -439,16 +504,18 @@
       helpers,
       sMergeOnMargondaNB,
       groundMat: null,
+      satelliteMesh: null,
+      localRoadMat: null,
       gridHelper: null,
       osmBuildingsMesh: null,
-      siliwangiEastMesh: null,
-      tex2TTSingleWhite: null,
-      tex2TTDoubleYellow: null,
+      siliwangiCenterSingleGroup: new THREE.Group(),
+      siliwangiCenterDoubleGroup: new THREE.Group(),
       waterBarrierGroup: new THREE.Group(),
       permanentMedianGroup: new THREE.Group(),
       mergeTaperGroup: new THREE.Group(),
       laybyGroup: new THREE.Group(),
       wideningGroup: new THREE.Group(),
+      flyoverGroup: new THREE.Group(),
       signalGroup: new THREE.Group(),
       heatmapGroup: new THREE.Group(),
       vehicleGroup: new THREE.Group(),
@@ -461,57 +528,70 @@
       labelAnchors: [],
     };
 
-    // 1. Ground Plane, Subtle Grid & 500m Study Radius Ring
-    refs.groundMat = new THREE.MeshStandardMaterial({ color: 0x98b292, roughness: 0.98 });
+    // 1. Base Ground + 1:1 Orthorectified Esri/Google-Matched Satellite Basemap (1040 x 1040 m)!
+    refs.groundMat = new THREE.MeshStandardMaterial({ color: 0xa2b69c, roughness: 0.98 });
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(1320, 1280), refs.groundMat);
     ground.rotation.x = -Math.PI / 2;
     ground.receiveShadow = true;
     scene.add(ground);
 
+    const satLoader = new THREE.TextureLoader();
+    const satTex = satLoader.load("./assets/satellite_basemap_500m.jpg");
+    satTex.anisotropy = 8;
+    const satMat = new THREE.MeshStandardMaterial({
+      map: satTex,
+      roughness: 0.94,
+      metalness: 0.0,
+    });
+    refs.satelliteMesh = new THREE.Mesh(new THREE.PlaneGeometry(satExtent * 2, satExtent * 2), satMat);
+    refs.satelliteMesh.rotation.x = -Math.PI / 2;
+    refs.satelliteMesh.position.y = 0.012;
+    refs.satelliteMesh.receiveShadow = true;
+    scene.add(refs.satelliteMesh);
+
     refs.gridHelper = new THREE.GridHelper(1120, 56, 0x8ea6be, 0xb2c5d8);
-    refs.gridHelper.position.y = 0.012;
+    refs.gridHelper.position.y = 0.016;
     refs.gridHelper.material.transparent = true;
-    refs.gridHelper.material.opacity = 0.2;
+    refs.gridHelper.material.opacity = 0.14;
+    refs.gridHelper.visible = false; // Hidden when 1:1 Satellite is ON for crisp Google Maps realism!
     scene.add(refs.gridHelper);
 
     const ring = new THREE.Mesh(
-      new THREE.RingGeometry(497.5, 500, 128),
-      new THREE.MeshBasicMaterial({ color: 0x0284c7, side: THREE.DoubleSide, transparent: true, opacity: 0.34 })
+      new THREE.RingGeometry(498.0, 500.5, 128),
+      new THREE.MeshBasicMaterial({ color: 0x0284c7, side: THREE.DoubleSide, transparent: true, opacity: 0.42 })
     );
     ring.rotation.x = -Math.PI / 2;
-    ring.position.y = 0.02;
+    ring.position.y = 0.028;
     scene.add(ring);
 
-    // 2. Kali Baru Waterway + Concrete Embankment + Bendung 1 Kalibaru
-    const riverMat = new THREE.MeshStandardMaterial({ color: 0x1d7a9c, roughness: 0.24, metalness: 0.22, side: THREE.DoubleSide });
-    const bankMat = new THREE.MeshStandardMaterial({ color: 0x7c8691, roughness: 0.9, side: THREE.DoubleSide });
+    // 2. Kali Baru Waterway (Accurate narrow 3.8m channel on FAR WEST) + Bendung 1 Kalibaru
+    const riverMat = new THREE.MeshStandardMaterial({ color: 0x16607d, roughness: 0.28, metalness: 0.22, side: THREE.DoubleSide });
     (geomData?.river_kalibaru || []).forEach((rv) => {
       if (!rv.pts || rv.pts.length < 2) return;
-      const bank = createSolidRibbon(rv.pts, 8.2, 0.016, bankMat);
-      const water = createSolidRibbon(rv.pts, 5.8, 0.024, riverMat);
-      if (bank) scene.add(bank);
+      const water = createSolidRibbon(rv.pts, 3.8, 0.025, riverMat);
       if (water) scene.add(water);
     });
 
-    // Bendung 1 Kalibaru (Weir gate structure near merge zone)
+    // Bendung 1 Kalibaru at exact satellite location (~[116, 240], West of northern taper!)
+    const bendPos = geomData?.landmarks?.bendung_kalibaru || { dx: 116, dy: 240 };
     const weir = new THREE.Group();
-    const wDeck = new THREE.Mesh(new THREE.BoxGeometry(10.5, 0.8, 4.2), new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.8 }));
+    const wDeck = new THREE.Mesh(new THREE.BoxGeometry(9.0, 0.8, 3.6), new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.8 }));
     wDeck.position.y = 0.4;
-    const wGate1 = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.2, 0.4), new THREE.MeshStandardMaterial({ color: 0x0369a1, metalness: 0.5 }));
-    wGate1.position.set(-2.2, 1.3, 0);
+    const wGate1 = new THREE.Mesh(new THREE.BoxGeometry(2.0, 2.0, 0.36), new THREE.MeshStandardMaterial({ color: 0x0369a1, metalness: 0.5 }));
+    wGate1.position.set(-2.0, 1.25, 0);
     const wGate2 = wGate1.clone();
-    wGate2.position.set(2.2, 1.3, 0);
+    wGate2.position.set(2.0, 1.25, 0);
     weir.add(wDeck, wGate1, wGate2);
-    weir.position.copy(pt(64, 148, 0));
+    weir.position.copy(pt(bendPos.dx, bendPos.dy, 0));
     weir.rotation.y = 0.52;
     scene.add(weir);
 
-    // 3. ALL Real OSM Local Roads (Merged into 1 draw call)
+    // 3. Local OSM Roads (Subtle blend over Satellite, opaque when Satellite OFF)
     const localPos = [], localIdx = [];
     let vOff = 0;
     (geomData?.local_roads || []).forEach((lr) => {
       if (!lr.pts || lr.pts.length < 2) return;
-      const pts = lr.pts.map(([dx, dy]) => pt(dx, dy, 0.036));
+      const pts = lr.pts.map(([dx, dy]) => pt(dx, dy, 0.032));
       const halfW = (lr.w || 4.4) * 0.5;
       for (let i = 0; i < pts.length; i++) {
         const p0 = pts[Math.max(0, i - 1)];
@@ -536,264 +616,387 @@
       lg.setAttribute("position", new THREE.Float32BufferAttribute(localPos, 3));
       lg.setIndex(localIdx);
       lg.computeVertexNormals();
-      const lMesh = new THREE.Mesh(lg, new THREE.MeshStandardMaterial({ color: 0x47515e, roughness: 0.92, side: THREE.DoubleSide }));
+      refs.localRoadMat = new THREE.MeshStandardMaterial({
+        color: 0x47515e, roughness: 0.92, side: THREE.DoubleSide, transparent: true, opacity: 0.24,
+      });
+      const lMesh = new THREE.Mesh(lg, refs.localRoadMat);
       lMesh.receiveShadow = true;
       scene.add(lMesh);
     }
 
-    // 4. Primary Arterials, Collector & Underpass Dewi Sartika (Exact Real Widths!)
-    const texSidewalk = makeSidewalkTexture();
-    const tex2LaneOneWay = makeMultiLaneOneWayTexture(2, false);
-    const tex3LaneOneWay = makeMultiLaneOneWayTexture(3, false);
-    const texUnderpass = makeMultiLaneOneWayTexture(2, true); // 2 motor lanes + green bike lane!
-    refs.tex2TTSingleWhite = makeAsphalt2TTTexture("single_white");
-    refs.tex2TTDoubleYellow = makeAsphalt2TTTexture("double_yellow");
+    // 4. SEAMLESS UNIFIED ASPHALT SURFACE (Shapely unary_union — ZERO white gaps, ZERO cut-offs, ZERO YBJ!)
+    const texSeamlessAsphalt = makeAsphaltSeamlessTexture();
+    const unifiedAsphaltMat = new THREE.MeshStandardMaterial({
+      map: texSeamlessAsphalt,
+      roughness: 0.88,
+      metalness: 0.04,
+      side: THREE.DoubleSide,
+    });
+    (geomData?.unified_road_polygons || []).forEach((pDict) => {
+      const m = createUnifiedPolygonMesh(pDict, 0.062, unifiedAsphaltMat, 0.075);
+      if (m) scene.add(m);
+    });
 
-    // 4A. Jl. Margonda Raya (Kaki Utara — Dual Carriageway, 100% Continuous Asphalt across Merge Nose!)
-    const nbPreCoords = [];
-    const nbPostCoords = [];
-    for (let s = 0; s <= Math.min(helpers.margondaNB.totalLen, sMergeOnMargondaNB + 10); s += 8) {
-      const p = helpers.margondaNB.sampleAtS(s).pos;
-      nbPreCoords.push([p.x, -p.z]);
-    }
-    const pMergeEnd = helpers.margondaNB.sampleAtS(Math.min(helpers.margondaNB.totalLen, sMergeOnMargondaNB + 10)).pos;
-    nbPreCoords.push([pMergeEnd.x, -pMergeEnd.z]);
+    // Crisp White & Yellow Road Markings over the seamless asphalt (y = 0.074..0.078)
+    const markWhiteMat = new THREE.MeshBasicMaterial({ color: 0xf1f5f9, side: THREE.DoubleSide });
+    const markYellowMat = new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide });
+    const markingsGrp = new THREE.Group();
 
-    for (let s = Math.max(0, sMergeOnMargondaNB - 10); s <= helpers.margondaNB.totalLen; s += 8) {
-      const p = helpers.margondaNB.sampleAtS(s).pos;
-      nbPostCoords.push([p.x, -p.z]);
-    }
-    const pNbEnd = helpers.margondaNB.sampleAtS(helpers.margondaNB.totalLen).pos;
-    nbPostCoords.push([pNbEnd.x, -pNbEnd.z]);
+    // Margonda NB dashed lane divider (2 lanes before merge, 3 lanes after merge!)
+    addDashedLineAlongHelper(markingsGrp, helpers.margondaNB, 28, sMergeOnMargondaNB - 12, 0.0, 3.2, 4.2, 0.16, 0.076, markWhiteMat);
+    addDashedLineAlongHelper(markingsGrp, helpers.margondaNB, sMergeOnMargondaNB + 58, helpers.margondaNB.totalLen - 8, -1.6, 3.2, 4.2, 0.16, 0.076, markWhiteMat);
+    addDashedLineAlongHelper(markingsGrp, helpers.margondaNB, sMergeOnMargondaNB + 58, helpers.margondaNB.totalLen - 8, 1.6, 3.2, 4.2, 0.16, 0.076, markWhiteMat);
 
-    if (nbPreCoords.length >= 2) {
-      const hPre = buildPolylineHelper(nbPreCoords, () => 0.065);
-      scene.add(createTexturedRibbon3D(hPre, 9.4, texSidewalk, 0.08, -0.025));
-      scene.add(createTexturedRibbon3D(hPre, 7.4, tex2LaneOneWay, 0.055, 0));
-    }
-    if (nbPostCoords.length >= 2) {
-      const hPost = buildPolylineHelper(nbPostCoords, () => 0.067);
-      scene.add(createTexturedRibbon3D(hPost, 12.8, texSidewalk, 0.08, -0.025));
-      scene.add(createTexturedRibbon3D(hPost, 10.6, tex3LaneOneWay, 0.055, 0));
-    }
+    // Margonda SB 3-lane dashed dividers (stopping cleanly before RHK box!)
+    addDashedLineAlongHelper(markingsGrp, helpers.margondaSB, 8, helpers.margondaSB.totalLen - 34, -1.55, 3.2, 4.2, 0.16, 0.076, markWhiteMat);
+    addDashedLineAlongHelper(markingsGrp, helpers.margondaSB, 8, helpers.margondaSB.totalLen - 34, 1.55, 3.2, 4.2, 0.16, 0.076, markWhiteMat);
 
-    // Southbound (East of median): 3 incoming lanes + BKi slip curve
-    scene.add(createTexturedRibbon3D(helpers.margondaSB, 12.6, texSidewalk, 0.08, -0.025));
-    scene.add(createTexturedRibbon3D(helpers.margondaSB, 10.4, tex3LaneOneWay, 0.055, 0));
-    scene.add(createTexturedRibbon3D(helpers.margondaBKi, 4.6, tex2LaneOneWay, 0.07, 0.002));
+    // Kartini NB & SB 2-lane dashed dividers
+    addDashedLineAlongHelper(markingsGrp, helpers.kartiniNB, 8, helpers.kartiniNB.totalLen - 30, 0.0, 3.2, 4.2, 0.16, 0.076, markWhiteMat);
+    addDashedLineAlongHelper(markingsGrp, helpers.kartiniSB, 32, helpers.kartiniSB.totalLen - 8, 0.0, 3.2, 4.2, 0.16, 0.076, markWhiteMat);
 
-    // Concrete Median strip between Margonda NB & SB
-    const medMat = new THREE.MeshStandardMaterial({ color: 0xdbe3ec, roughness: 0.72 });
+    // Jl. Siliwangi East 2/2-TT centerline (after median/water-barrier ends at ~95m along siliwangiEast -> total ~150m E)
+    addSolidLineAlongHelper(refs.siliwangiCenterSingleGroup, helpers.siliwangiEast, 58, helpers.siliwangiEast.totalLen - 6, 0.0, 0.18, 0.077, markWhiteMat);
+    addSolidLineAlongHelper(refs.siliwangiCenterDoubleGroup, helpers.siliwangiEast, 58, helpers.siliwangiEast.totalLen - 6, -0.14, 0.14, 0.077, markYellowMat);
+    addSolidLineAlongHelper(refs.siliwangiCenterDoubleGroup, helpers.siliwangiEast, 58, helpers.siliwangiEast.totalLen - 6, 0.14, 0.14, 0.077, markYellowMat);
+    scene.add(markingsGrp, refs.siliwangiCenterSingleGroup, refs.siliwangiCenterDoubleGroup);
+
+    // 5. MEDIANS & WATER BARRIERS (Satellite-Exact Positions across 500 m!)
+    const medMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.72 });
     const medTurfMat = new THREE.MeshStandardMaterial({ color: 0x2f855a, roughness: 0.88 });
+    const wbMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.45 });
+    const wbWhiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.5 });
+
+    // 5A. Margonda North Concrete + Planted Median (starts cleanly north of Zebra Utara!)
     const medPts = [];
-    for (let s = 26; s < helpers.margondaNB.totalLen - 12; s += 14) {
+    for (let s = 30; s < helpers.margondaNB.totalLen - 10; s += 14) {
       const snb = helpers.margondaNB.sampleAtS(s);
       const rightOfNB = new THREE.Vector3(-snb.dir.z, 0, snb.dir.x);
-      const midPt = snb.pos.clone().addScaledVector(rightOfNB, s < sMergeOnMargondaNB ? 5.6 : 6.6);
+      const midPt = snb.pos.clone().addScaledVector(rightOfNB, s < sMergeOnMargondaNB ? 5.2 : 6.0);
       medPts.push([midPt.x, -midPt.z]);
     }
     if (medPts.length >= 2) {
       const medH = buildPolylineHelper(medPts, () => 0.14);
-      scene.add(createExtrudedWallAlongHelper(medH, 0, 1.35, 0.34, () => 0.05, medMat));
-      scene.add(createExtrudedWallAlongHelper(medH, 0, 0.75, 0.38, () => 0.32, medTurfMat));
+      scene.add(createExtrudedWallAlongHelper(medH, 0, 1.3, 0.34, () => 0.05, medMat));
+      scene.add(createExtrudedWallAlongHelper(medH, 0, 0.72, 0.38, () => 0.32, medTurfMat));
     }
 
-    // 4B. Jl. Raya Kartini (Kaki Selatan — 4/2-T Bermedian)
-    scene.add(createTexturedRibbon3D(helpers.kartiniNB, 9.2, texSidewalk, 0.08, -0.025));
-    scene.add(createTexturedRibbon3D(helpers.kartiniNB, 7.2, tex2LaneOneWay, 0.055, 0));
-    scene.add(createTexturedRibbon3D(helpers.kartiniSB, 9.2, texSidewalk, 0.08, -0.025));
-    scene.add(createTexturedRibbon3D(helpers.kartiniSB, 7.2, tex2LaneOneWay, 0.055, 0));
-
-    // Concrete Median Kartini (leaving opening near ±100m for Water Barrier vs Permanent Concrete!)
-    const kartMedUpper = [];
-    const kartMedGap = [];
-    const kartMedLower = [];
-    for (let s = 32; s < helpers.kartiniSB.totalLen - 18; s += 12) {
+    // 5B. Jl. Raya Kartini South Median (Satellite-verified: water barrier at Jl. Kemuning ~115m,
+    //     Active U-Turn #1 at Jl. Puri Permata Asri ~270m, solid at Wuling ~355m, Active U-Turn #2 at Jl. Pemuda ~445m!)
+    const kartMedSegs = [[], [], [], []];
+    const kartBarrierGap = [];
+    for (let s = 32; s < helpers.kartiniSB.totalLen - 12; s += 10) {
       const sk = helpers.kartiniSB.sampleAtS(s);
       const rightOfSB = new THREE.Vector3(-sk.dir.z, 0, sk.dir.x);
-      const mp = sk.pos.clone().addScaledVector(rightOfSB, 4.9);
+      const mp = sk.pos.clone().addScaledVector(rightOfSB, 4.65);
       const xy = [mp.x, -mp.z];
-      if (s < 85) kartMedUpper.push(xy);
-      else if (s <= 118) kartMedGap.push(xy);
-      else if (Math.abs(s - 205) > 14 && Math.abs(s - 295) > 14) kartMedLower.push(xy);
+      if (s < 102) kartMedSegs[0].push(xy);
+      else if (s <= 128) kartBarrierGap.push(xy); // Jl. Kemuning (~115m) closed by water barriers!
+      else if (s < 258) kartMedSegs[1].push(xy); // Solid up to U-Turn #1 (~270m)
+      else if (s > 282 && s < 432) kartMedSegs[2].push(xy); // Solid past Wuling Depok (~355m) up to U-Turn #2 (~445m)!
+      else if (s > 456) kartMedSegs[3].push(xy);
     }
-    if (kartMedUpper.length >= 2) {
-      const hKU = buildPolylineHelper(kartMedUpper, () => 0.14);
-      scene.add(createExtrudedWallAlongHelper(hKU, 0, 1.25, 0.34, () => 0.05, medMat));
-    }
-    if (kartMedLower.length >= 2) {
-      const hKL = buildPolylineHelper(kartMedLower, () => 0.14);
-      scene.add(createExtrudedWallAlongHelper(hKL, 0, 1.25, 0.34, () => 0.05, medMat));
-    }
-
-    // 4C. Jl. Siliwangi (Kaki Timur — Mulut 4 Lajur Bermedian Pendek -> 2/2-TT!)
-    scene.add(createTexturedRibbon3D(helpers.siliwangiMouthEB, 7.2, tex2LaneOneWay, 0.06, 0.002));
-    scene.add(createTexturedRibbon3D(helpers.siliwangiMouthWB, 7.2, tex2LaneOneWay, 0.06, 0.002));
-    scene.add(createTexturedRibbon3D(helpers.siliwangiBKi, 4.8, tex2LaneOneWay, 0.06, 0));
-    scene.add(createTexturedRibbon3D(helpers.siliwangiEast, 10.2, texSidewalk, 0.08, -0.025));
-    refs.siliwangiEastMesh = createTexturedRibbon3D(helpers.siliwangiEast, 7.6, refs.tex2TTDoubleYellow, 0.055, 0);
-    scene.add(refs.siliwangiEastMesh);
-
-    // Short Concrete Median at Jl. Siliwangi Mouth (0-30m) + Water Barrier (30-60m)
-    const silMedShort = buildPolylineHelper([[28, -14.5], [46, -17.5]], () => 0.14);
-    scene.add(createExtrudedWallAlongHelper(silMedShort, 0, 0.9, 0.32, () => 0.05, medMat));
-
-    // Orange Water Barriers (Alt 0 / Alt 1) vs Permanent Concrete Median (Alt 2 / Alt 3)
-    const wbMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.45 });
-    const silGapH = buildPolylineHelper([[46, -17.5], [64, -20.8]], () => 0.14);
-    for (let s = 1.2; s < silGapH.totalLen; s += 2.2) {
-      const smp = silGapH.sampleAtS(s);
-      const wb = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.78, 0.48), wbMat);
-      wb.position.set(smp.pos.x, 0.42, smp.pos.z);
-      wb.rotation.y = rotYFromTangent(smp.dir.x, smp.dir.z);
-      refs.waterBarrierGroup.add(wb);
-    }
-    refs.permanentMedianGroup.add(createExtrudedWallAlongHelper(silGapH, 0, 0.9, 0.36, () => 0.05, medMat));
-    if (kartMedGap.length >= 2) {
-      const kGapH = buildPolylineHelper(kartMedGap, () => 0.14);
-      for (let s = 1.2; s < kGapH.totalLen; s += 2.5) {
+    kartMedSegs.forEach((seg) => {
+      if (seg.length >= 2) {
+        const hSeg = buildPolylineHelper(seg, () => 0.14);
+        scene.add(createExtrudedWallAlongHelper(hSeg, 0, 1.2, 0.34, () => 0.05, medMat));
+        scene.add(createExtrudedWallAlongHelper(hSeg, 0, 0.65, 0.38, () => 0.32, medTurfMat));
+      }
+    });
+    if (kartBarrierGap.length >= 2) {
+      const kGapH = buildPolylineHelper(kartBarrierGap, () => 0.14);
+      let idxB = 0;
+      for (let s = 1.2; s < kGapH.totalLen; s += 2.3) {
         const smp = kGapH.sampleAtS(s);
-        const wb = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.8, 0.5), wbMat);
+        const wb = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.78, 0.48), idxB++ % 2 === 0 ? wbMat : wbWhiteMat);
         wb.position.set(smp.pos.x, 0.42, smp.pos.z);
         wb.rotation.y = rotYFromTangent(smp.dir.x, smp.dir.z);
         refs.waterBarrierGroup.add(wb);
       }
-      refs.permanentMedianGroup.add(createExtrudedWallAlongHelper(kGapH, 0, 1.25, 0.36, () => 0.05, medMat));
+      refs.permanentMedianGroup.add(createExtrudedWallAlongHelper(kGapH, 0, 1.2, 0.36, () => 0.05, medMat));
     }
 
-    // 4D. Underpass Dewi Sartika (1-Arah Barat -> Timur -> Utara: Open U-Trough + Retaining Walls + Portal)
-    scene.add(createTexturedRibbon3D(helpers.upSurfaceW, 8.6, texUnderpass, 0.055, 0));
-    scene.add(createTexturedRibbon3D(helpers.upRamp, 8.6, texUnderpass, 0.055, 0));
+    // 5C. Jl. Siliwangi Median (Satellite-verified: concrete median ~55m to Tirta Bangunan,
+    //     then water barriers ~45m in front of KPP Pratama! Starts strictly EAST of zebra_timur!)
+    const silConcreteH = buildPolylineHelper([[34.0, -16.2], [54.0, -19.4], [74.0, -21.8]], () => 0.14);
+    scene.add(createExtrudedWallAlongHelper(silConcreteH, 0, 0.85, 0.32, () => 0.05, medMat));
+    const silWbH = buildPolylineHelper([[74.0, -21.8], [96.0, -24.1], [118.0, -26.2]], () => 0.14);
+    let idxSw = 0;
+    for (let s = 1.2; s < silWbH.totalLen; s += 2.2) {
+      const smp = silWbH.sampleAtS(s);
+      const wb = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.78, 0.46), idxSw++ % 2 === 0 ? wbMat : wbWhiteMat);
+      wb.position.set(smp.pos.x, 0.42, smp.pos.z);
+      wb.rotation.y = rotYFromTangent(smp.dir.x, smp.dir.z);
+      refs.waterBarrierGroup.add(wb);
+    }
+    refs.permanentMedianGroup.add(createExtrudedWallAlongHelper(silWbH, 0, 0.85, 0.34, () => 0.05, medMat));
 
-    // Concrete Retaining Walls & Safety Fence along Open U-Trough Ramp (clearly visible above ground!)
-    const retWallMat = new THREE.MeshStandardMaterial({ color: 0xaab5c2, roughness: 0.78 });
+    // 6. UNDERPASS DEWI SARTIKA (Dark 2-Lane Asphalt — NO Fake Green Bike Strip! + 18 Concrete Louver Ribs SW!)
+    const texUnderpass2Lane = makeMultiLaneOneWayTexture(2);
+    scene.add(createTexturedRibbon3D(helpers.upSurfaceW, 8.2, texUnderpass2Lane, 0.055, 0));
+    scene.add(createTexturedRibbon3D(helpers.upRamp, 8.2, texUnderpass2Lane, 0.055, 0));
+
+    // Retaining Parapet Walls ending smoothly BEFORE chevron gore & INTERAKSI SPACE zebra (~68% of upRamp!)
+    const retWallMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.74 });
     const railMetalMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.65, roughness: 0.35 });
-    const upRampWallPts = helpers.upRamp.samples.slice(0, Math.floor(helpers.upRamp.samples.length * 0.84)).map((v) => [v.x, -v.z]);
-    const upWallH = buildPolylineHelper(upRampWallPts, () => 0.068);
-    scene.add(createExtrudedWallAlongHelper(upWallH, -4.65, 0.52, 1.35, () => 0.04, retWallMat));
-    scene.add(createExtrudedWallAlongHelper(upWallH, 4.65, 0.52, 1.35, () => 0.04, retWallMat));
-    scene.add(createExtrudedWallAlongHelper(upWallH, -4.65, 0.1, 1.9, () => 1.35, railMetalMat));
-    scene.add(createExtrudedWallAlongHelper(upWallH, 4.65, 0.1, 1.9, () => 1.35, railMetalMat));
+    const wallEndIdx = Math.floor(helpers.upRamp.samples.length * 0.68);
+    const upWallPts = helpers.upRamp.samples.slice(0, wallEndIdx).map((v) => [v.x, -v.z]);
+    if (upWallPts.length >= 2) {
+      const upWallH = buildPolylineHelper(upWallPts, (f) => helpers.upRamp.sampleAtS(f * helpers.upRamp.totalLen * 0.68).pos.y);
+      scene.add(createExtrudedWallAlongHelper(upWallH, -4.45, 0.48, 1.15, (y) => y - 0.1, retWallMat));
+      scene.add(createExtrudedWallAlongHelper(upWallH, 4.45, 0.48, 1.15, (y) => y - 0.1, retWallMat));
+      scene.add(createExtrudedWallAlongHelper(upWallH, -4.45, 0.09, 1.65, () => 1.15, railMetalMat));
+      scene.add(createExtrudedWallAlongHelper(upWallH, 4.45, 0.09, 1.65, () => 1.15, railMetalMat));
+    }
 
-    // Tunnel Exit Portal Headwall & Overhead Sign at (-51.54, -39.17)
-    const exitSmp = helpers.upRamp.sampleAtS(2.0);
-    const portalGrp = new THREE.Group();
-    const portalFrame = new THREE.Mesh(new THREE.BoxGeometry(2.6, 4.9, 11.4), new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.72 }));
-    portalFrame.position.set(0, 2.45, 0);
-    const portalDark = new THREE.Mesh(new THREE.BoxGeometry(2.9, 3.6, 8.8), new THREE.MeshBasicMaterial({ color: 0x090d16 }));
-    portalDark.position.set(-0.15, 1.85, 0);
-    const portalSign = new THREE.Mesh(
-      new THREE.BoxGeometry(0.35, 1.25, 8.6),
-      new THREE.MeshBasicMaterial({ map: makeSignTexture("#065f46", "#ffffff", "UNDERPASS DEWI SARTIKA", "1 ARAH -> JL. MARGONDA RAYA (UTARA)") })
-    );
-    portalSign.position.set(1.45, 4.25, 0);
-    portalSign.rotation.y = Math.PI / 2;
-    portalGrp.add(portalFrame, portalDark, portalSign);
-    portalGrp.position.set(exitSmp.pos.x, 0, exitSmp.pos.z);
-    portalGrp.rotation.y = rotYFromTangent(exitSmp.dir.x, exitSmp.dir.z);
-    scene.add(portalGrp);
+    // 18 CURVED CONCRETE LOUVER / PERGOLA RIBS at Underpass SW Exit Mouth (in front of Revo Billiard, exact Google Maps!)
+    const louverCoords = geomData?.underpass_louvers_curve || [[-92, -68], [-74, -58], [-58, -45], [-51.5, -39.2]];
+    const louverH = buildPolylineHelper(louverCoords, () => 0.08);
+    const louverMat = new THREE.MeshStandardMaterial({ color: 0xe5e7eb, roughness: 0.68 });
+    const louverDarkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.92 });
+    // Dark recessed tunnel trough beneath louvers
+    scene.add(createTexturedRibbon3D(louverH, 8.2, texUnderpass2Lane, 0.06, -1.6));
+    scene.add(createExtrudedWallAlongHelper(louverH, -4.5, 0.52, 1.4, () => -1.7, retWallMat));
+    scene.add(createExtrudedWallAlongHelper(louverH, 4.5, 0.52, 1.4, () => -1.7, retWallMat));
+    const numRibs = 18;
+    for (let i = 0; i < numRibs; i++) {
+      const s = (i / (numRibs - 1)) * louverH.totalLen;
+      const smp = louverH.sampleAtS(s);
+      const rib = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.65, 9.6), louverMat);
+      rib.position.set(smp.pos.x, 1.55, smp.pos.z);
+      rib.rotation.y = rotYFromTangent(smp.dir.x, smp.dir.z);
+      rib.castShadow = true;
+      scene.add(rib);
+    }
 
-    // West Tunnel Entry Portal at (-206, -69.3)
+    // West Tunnel Entry Portal & Box Tunnel Roof under KRL tracks (-206,-69 -> -92,-68)
     const entrySmp = helpers.upSurfaceW.sampleAtS(helpers.upSurfaceW.totalLen - 2.0);
-    const entryPortal = portalGrp.clone();
+    const entryPortal = new THREE.Group();
+    const pFrame = new THREE.Mesh(new THREE.BoxGeometry(2.4, 4.4, 11.0), new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.72 }));
+    pFrame.position.y = 2.2;
+    const pDark = new THREE.Mesh(new THREE.BoxGeometry(2.7, 3.3, 8.4), louverDarkMat);
+    pDark.position.set(-0.1, 1.65, 0);
+    const pSign = new THREE.Mesh(
+      new THREE.BoxGeometry(0.32, 1.15, 8.4),
+      new THREE.MeshBasicMaterial({ map: makeSignTexture("#065f46", "#ffffff", "UNDERPASS DEWI SARTIKA", "1 ARAH -> JL. MARGONDA RAYA") })
+    );
+    pSign.position.set(1.3, 3.85, 0);
+    pSign.rotation.y = Math.PI / 2;
+    entryPortal.add(pFrame, pDark, pSign);
     entryPortal.position.set(entrySmp.pos.x, 0, entrySmp.pos.z);
     entryPortal.rotation.y = rotYFromTangent(entrySmp.dir.x, entrySmp.dir.z);
     scene.add(entryPortal);
 
-    // 4E. Simpang 3 Junction Apron (Clean Aligned Box), Yellow Box Junction, RHK Motor Merah & 3 Zebra Crosses
-    const apronMat = new THREE.MeshStandardMaterial({ color: 0x2d343e, roughness: 0.88 });
-    const apron = new THREE.Mesh(new THREE.BoxGeometry(24.0, 0.055, 25.0), apronMat);
-    apron.position.copy(pt(juncXY[0] + 1.5, juncXY[1] - 0.5, 0.044));
-    apron.rotation.y = 0.52;
-    apron.receiveShadow = true;
-    scene.add(apron);
+    // White Chevron Gore Markings (>>>>>>) right where parapet ends before INTERAKSI SPACE zebra!
+    for (let k = 0; k < 6; k++) {
+      const s = helpers.upRamp.totalLen * (0.69 + k * 0.024);
+      const smp = helpers.upRamp.sampleAtS(s);
+      const rightV = new THREE.Vector3(-smp.dir.z, 0, smp.dir.x);
+      const gPos = smp.pos.clone().addScaledVector(rightV, 4.1 - k * 0.28);
+      const chev = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 3.0 - k * 0.34), markWhiteMat);
+      chev.rotation.x = -Math.PI / 2;
+      chev.rotation.z = rotYFromTangent(smp.dir.x, smp.dir.z) + 0.35;
+      chev.position.set(gPos.x, 0.082, gPos.z);
+      scene.add(chev);
+    }
 
-    const ybj = new THREE.Mesh(
-      new THREE.PlaneGeometry(16.5, 15.0),
-      new THREE.MeshBasicMaterial({ map: makeYellowBoxTexture(), transparent: true, opacity: 0.86 })
-    );
-    ybj.rotation.x = -Math.PI / 2;
-    ybj.rotation.z = 0.52;
-    ybj.position.copy(pt(juncXY[0] + 1.0, juncXY[1] - 0.5, 0.078));
-    scene.add(ybj);
+    // 7. PULAU SEGITIGA TUGU JAM MARGONDA & ICONIC 4-PILLAR HOLLOW TOWER (100% Exact Gmaps & Street View!)
+    const pulauPoly = geomData?.pulau_tugu_jam_poly || [[2.2, -16.8], [15.8, -19.2], [13.4, -21.9], [4.8, -23.6], [-3.4, -25.8]];
+    const pulauShape = new THREE.Shape();
+    pulauPoly.forEach(([x, y], i) => (i === 0 ? pulauShape.moveTo(x, y) : pulauShape.lineTo(x, y)));
+    pulauShape.closePath();
 
-    // RHK Merah Sepeda Motor (North Margonda SB & East Siliwangi WB!)
+    const pulauCurbGeo = new THREE.ExtrudeGeometry(pulauShape, { depth: 0.24, bevelEnabled: false });
+    pulauCurbGeo.rotateX(-Math.PI / 2);
+    const pulauCurbMesh = new THREE.Mesh(pulauCurbGeo, new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.72 }));
+    pulauCurbMesh.position.y = 0.05;
+    pulauCurbMesh.receiveShadow = true;
+    scene.add(pulauCurbMesh);
+
+    const pulauGrassGeo = new THREE.ShapeGeometry(pulauShape);
+    pulauGrassGeo.rotateX(-Math.PI / 2);
+    const pulauGrass = new THREE.Mesh(pulauGrassGeo, new THREE.MeshStandardMaterial({ color: 0x2f855a, roughness: 0.9 }));
+    pulauGrass.position.y = 0.30;
+    pulauGrass.scale.set(0.92, 1, 0.92);
+    // Re-center scale around centroid
+    const pCx = pulauPoly.reduce((s, p) => s + p[0], 0) / pulauPoly.length;
+    const pCy = pulauPoly.reduce((s, p) => s + p[1], 0) / pulauPoly.length;
+    pulauGrass.position.set(pCx * 0.08, 0.30, -pCy * 0.08);
+    scene.add(pulauGrass);
+
+    // Low green perimeter fence posts & shrubs around Pulau Segitiga Tugu Jam
+    const greenFenceMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.65 });
+    for (let i = 0; i < pulauPoly.length; i++) {
+      const a = pulauPoly[i];
+      const b = pulauPoly[(i + 1) % pulauPoly.length];
+      const segLen = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const midX = (a[0] + b[0]) * 0.5;
+      const midY = (a[1] + b[1]) * 0.5;
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(segLen * 0.88, 0.42, 0.08), greenFenceMat);
+      rail.position.copy(pt(midX, midY, 0.52));
+      rail.rotation.y = Math.atan2(b[1] - a[1], b[0] - a[0]);
+      scene.add(rail);
+    }
+
+    // ICONIC 4-PILLAR HOLLOW TUGU JAM MARGONDA (Matching Street View Images 5-6!)
+    const tuguPos = geomData?.landmarks?.tugu_jam || { dx: 6.2, dy: -20.5 };
+    const tugu = new THREE.Group();
+    const creamMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.55 });
+    const mintBaseMat = new THREE.MeshStandardMaterial({ color: 0x86efac, roughness: 0.7 });
+    const goldAccentMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.45 });
+    const louverRoofMat = new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.72 });
+
+    // Base plinth
+    const tBase = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.5, 2.8), creamMat);
+    tBase.position.y = 0.25;
+    tugu.add(tBase);
+
+    // 4 Slim Square Pillars (Hollow center opening below y=5.0m — signature architecture of Tugu Jam Margonda!)
+    for (const px of [-0.92, 0.92]) {
+      for (const pz of [-0.92, 0.92]) {
+        const lowerCol = new THREE.Mesh(new THREE.BoxGeometry(0.42, 1.2, 0.42), mintBaseMat);
+        lowerCol.position.set(px, 1.1, pz);
+        const upperCol = new THREE.Mesh(new THREE.BoxGeometry(0.38, 6.4, 0.38), creamMat);
+        upperCol.position.set(px, 4.9, pz);
+        upperCol.castShadow = true;
+        tugu.add(lowerCol, upperCol);
+      }
+    }
+    // Upper Clock & Emblem Box (y = 4.9..8.1m)
+    const upperBox = new THREE.Mesh(new THREE.BoxGeometry(2.15, 3.2, 2.15), creamMat);
+    upperBox.position.y = 6.5;
+    upperBox.castShadow = true;
+    tugu.add(upperBox);
+
+    // Vertical Gold-Yellow Corner Trim Strips + Depok Emblem + Circular White Clock Faces on all 4 sides!
+    const clockMat = new THREE.MeshBasicMaterial({ map: makeClockFaceTexture() });
+    const emblemMat = new THREE.MeshBasicMaterial({ map: makeDepokEmblemTexture() });
+    for (let side = 0; side < 4; side++) {
+      const ang = (side * Math.PI) / 2;
+      const sx = Math.sin(ang);
+      const sz = Math.cos(ang);
+      const cf = new THREE.Mesh(new THREE.CircleGeometry(0.56, 20), clockMat);
+      cf.position.set(sx * 1.11, 7.35, sz * 1.11);
+      cf.rotation.y = ang;
+      const emb = new THREE.Mesh(new THREE.PlaneGeometry(0.86, 0.86), emblemMat);
+      emb.position.set(sx * 1.10, 5.85, sz * 1.10);
+      emb.rotation.y = ang;
+      tugu.add(cf, emb);
+    }
+    for (const px of [-1.02, 1.02]) {
+      for (const pz of [-1.02, 1.02]) {
+        const strip = new THREE.Mesh(new THREE.BoxGeometry(0.2, 2.9, 0.2), goldAccentMat);
+        strip.position.set(px, 6.45, pz);
+        tugu.add(strip);
+      }
+    }
+    // Tiered Louvered Pyramid Roof (Yellow cornice + Dark louvered frieze + Pyramid cap)
+    const cornice = new THREE.Mesh(new THREE.BoxGeometry(2.75, 0.26, 2.75), goldAccentMat);
+    cornice.position.y = 8.22;
+    const louverBand = new THREE.Mesh(new THREE.BoxGeometry(2.35, 0.65, 2.35), louverRoofMat);
+    louverBand.position.y = 8.68;
+    const roofCap = new THREE.Mesh(new THREE.ConeGeometry(2.15, 1.45, 4), new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.65 }));
+    roofCap.position.y = 9.72;
+    roofCap.rotation.y = Math.PI / 4;
+    tugu.add(cornice, louverBand, roofCap);
+
+    tugu.position.copy(pt(tuguPos.dx, tuguPos.dy, 0.24));
+    tugu.rotation.y = 0.52;
+    scene.add(tugu);
+
+    // 8. NON-MIRRORED RED RHK BOXES & 5 ACCURATE STERILE ZEBRA CROSSINGS!
     const rhkMat = new THREE.MeshBasicMaterial({ map: makeRhkRedTexture() });
-    const northStopSmp = helpers.margondaSB.sampleAtS(helpers.margondaSB.totalLen - 28.0);
-    const rhkNorth = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 9.6), rhkMat);
+
+    // RHK North (Jl. Margonda SB 3 incoming lanes, just north of zebra_utara)
+    const northRhkSmp = helpers.margondaSB.sampleAtS(helpers.margondaSB.totalLen - 30.0);
+    const rhkNorth = new THREE.Mesh(new THREE.PlaneGeometry(5.0, 9.2), rhkMat);
     rhkNorth.rotation.x = -Math.PI / 2;
-    rhkNorth.rotation.z = rotYFromTangent(northStopSmp.dir.x, northStopSmp.dir.z);
-    rhkNorth.position.set(northStopSmp.pos.x, 0.082, northStopSmp.pos.z);
+    rhkNorth.rotation.z = makeReadablePlaneRotZ(northRhkSmp.dir.x, northRhkSmp.dir.z);
+    rhkNorth.position.set(northRhkSmp.pos.x, 0.082, northRhkSmp.pos.z);
     scene.add(rhkNorth);
 
-    const eastStopSmp = helpers.siliwangiMouthWB.sampleAtS(16.0);
-    const rhkEast = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 6.2), rhkMat);
+    // RHK East (Jl. Siliwangi WB right east of Pulau Tugu Jam — exact Google Maps Image 3-4, 100% readable!)
+    const rhkEast = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 6.2), rhkMat);
     rhkEast.rotation.x = -Math.PI / 2;
-    rhkEast.rotation.z = rotYFromTangent(eastStopSmp.dir.x, eastStopSmp.dir.z);
-    rhkEast.position.set(eastStopSmp.pos.x, 0.082, eastStopSmp.pos.z);
+    rhkEast.rotation.z = -0.22; // Slight natural alignment with Siliwangi, strictly readable Left-to-Right!
+    rhkEast.position.copy(pt(24.0, -18.8, 0.082));
     scene.add(rhkEast);
 
-    // 3 Zebra Crossings + Stop Lines (strictly perpendicular to each leg, stores exact endpoints for Pelican pedestrians!)
-    const zMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
-    function addZebraLeg(id, smp, span, hasStopLine = true) {
+    // Zebra Crossings with GUARANTEED off-asphalt, off-median sidewalk wait curbs (pA, pB)!
+    const zMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc, side: THREE.DoubleSide });
+    function addZebraBetweenPoints(id, aXY, bXY, stripeWidth = 2.8, hasStopLine = false, stopDirSign = 1, registerPed = true) {
+      const pA = pt(aXY[0], aXY[1], 0.083);
+      const pB = pt(bXY[0], bXY[1], 0.083);
+      const diff = new THREE.Vector3().subVectors(pB, pA);
+      const span = diff.length();
+      const alongZebra = diff.clone().normalize();
+      const perpRoad = new THREE.Vector3(-alongZebra.z, 0, alongZebra.x).normalize();
+      const center = new THREE.Vector3().addVectors(pA, pB).multiplyScalar(0.5);
+
       const g = new THREE.Group();
-      for (let t = -span / 2 + 0.55; t < span / 2; t += 1.15) {
-        const stripe = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.52), zMat);
+      const numStripes = Math.max(4, Math.floor(span / 1.05));
+      for (let i = 0; i < numStripes; i++) {
+        const u = (i + 0.5) / numStripes - 0.5;
+        const stripe = new THREE.Mesh(new THREE.PlaneGeometry(stripeWidth, 0.52), zMat);
         stripe.rotation.x = -Math.PI / 2;
-        stripe.position.set(0, 0.081, t);
+        stripe.position.set(0, 0.083, u * (span - 0.8));
         g.add(stripe);
       }
       if (hasStopLine) {
-        const sl = new THREE.Mesh(new THREE.PlaneGeometry(0.45, span * 0.92), zMat);
+        const sl = new THREE.Mesh(new THREE.PlaneGeometry(0.42, span * 0.88), zMat);
         sl.rotation.x = -Math.PI / 2;
-        sl.position.set(-2.3, 0.083, 0);
+        sl.position.set(stopDirSign * (stripeWidth * 0.5 + 1.1), 0.084, 0);
         g.add(sl);
       }
-      g.position.set(smp.pos.x, 0, smp.pos.z);
-      g.rotation.y = rotYFromTangent(smp.dir.x, smp.dir.z);
+      g.position.set(center.x, 0, center.z);
+      g.rotation.y = rotYFromTangent(perpRoad.x, perpRoad.z);
       scene.add(g);
 
-      // Compute exact world start/end points behind sidewalks for sterile Pelican pedestrian simulation!
-      const leftVec = new THREE.Vector3(smp.dir.z, 0, -smp.dir.x).normalize();
-      const curbOffset = span * 0.5 + 1.6;
-      refs.zebraMeta.push({
-        id,
-        center: smp.pos.clone(),
-        dir: smp.dir.clone(),
-        pA: smp.pos.clone().addScaledVector(leftVec, curbOffset),
-        pB: smp.pos.clone().addScaledVector(leftVec, -curbOffset),
-        halfWidth: span * 0.5,
-      });
+      if (registerPed) {
+        // Park pedestrians 1.8m behind actual curbs (strictly outside road asphalt & off white medians!)
+        const waitA = pA.clone().addScaledVector(alongZebra, -1.8);
+        const waitB = pB.clone().addScaledVector(alongZebra, 1.8);
+        refs.zebraMeta.push({
+          id,
+          center,
+          dir: perpRoad,
+          pA: waitA,
+          pB: waitB,
+          halfWidth: span * 0.5,
+        });
+      }
     }
 
-    const northZebraSmp = helpers.margondaSB.sampleAtS(helpers.margondaSB.totalLen - 22.0);
-    const southZebraSmp = helpers.kartiniNB.sampleAtS(helpers.kartiniNB.totalLen - 25.0);
-    const eastZebraSmp = helpers.siliwangiMouthWB.sampleAtS(22.0);
-    addZebraLeg("zebra_utara", northZebraSmp, 9.8, true);
-    addZebraLeg("zebra_selatan", southZebraSmp, 7.2, true);
-    addZebraLeg("zebra_timur", eastZebraSmp, 6.8, true);
+    // 1. Zebra Utara: Full Margonda NB+SB crossing (Parapet Barat -> Trotoar Pos Polisi Timur, User Image 3-4!)
+    addZebraBetweenPoints("zebra_utara", [12.5, 22.8], [26.8, 12.2], 3.0, true, 1, true);
+    // 2. Zebra Selatan: Jl. Kartini NB crossing (Parapet Barat -> Ujung Barat-Laut Pulau Tugu Jam, User Image 3-4!)
+    addZebraBetweenPoints("zebra_selatan", [-12.0, -7.8], [2.4, -18.5], 2.9, true, -1, true);
+    // 3. Zebra Timur: Full Jl. Siliwangi crossing (Trotoar Utara bawah pohon -> Pulau Tugu Jam Selatan — ZERO on white median!)
+    addZebraBetweenPoints("zebra_timur", [25.8, -6.2], [15.2, -20.8], 2.8, false, 1, true);
+    // 4. Zebra Slip Lane Selatan Pulau Tugu Jam (Siliwangi Free Left -> Kartini SB, User Image 3-4!)
+    addZebraBetweenPoints("zebra_slip_tugu", [11.2, -21.8], [12.8, -28.2], 2.2, false, 1, false);
+    // 5. Zebra INTERAKSI SPACE (Wide pedestrian crossing across Underpass+Margonda NB+SB right north of gore!)
+    addZebraBetweenPoints("zebra_interaksi", [68.5, 134.5], [95.5, 118.5], 3.4, false, 1, true);
 
-    // 5. REALISTIC KRL COMMUTER LINE DOUBLE-TRACK RAILWAY + OVERHEAD CATENARY (LAA) + OVERPASS BRIDGE!
+    // 9. KRL COMMUTER LINE DOUBLE-TRACK RAILWAY + OVERHEAD CATENARY + OVERPASS BRIDGE OVER UNDERPASS!
     const ballastMat = new THREE.MeshStandardMaterial({ color: 0x6b6f75, roughness: 0.96, side: THREE.DoubleSide });
     const railSteelMat = new THREE.MeshStandardMaterial({ color: 0xd4dbe3, metalness: 0.82, roughness: 0.25 });
     const sleeperMat = new THREE.MeshStandardMaterial({ color: 0x9ca3af, roughness: 0.88 });
     const catenaryPoleMat = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.65, roughness: 0.35 });
     const wireMat = new THREE.MeshBasicMaterial({ color: 0x1e293b });
 
-    // Ballast bed under double tracks + sidings
     const krlMidCoords = [];
     for (let i = 0; i < helpers.krlNB.samples.length; i += 2) {
       const pN = helpers.krlNB.samples[i];
       krlMidCoords.push([pN.x - 2.6, -pN.z]);
     }
-    const ballastMesh = createSolidRibbon(krlMidCoords, 11.8, 0.08, ballastMat);
+    const ballastMesh = createSolidRibbon(krlMidCoords, 11.4, 0.08, ballastMat);
     if (ballastMesh) scene.add(ballastMesh);
     (geomData?.railway_tracks?.sidings || []).forEach((sCoords) => {
-      const sb = createSolidRibbon(sCoords, 3.2, 0.075, ballastMat);
+      const sb = createSolidRibbon(sCoords, 3.0, 0.075, ballastMat);
       if (sb) scene.add(sb);
     });
 
-    // Concrete sleepers (InstancedMesh) & Twin Steel Rails along BOTH KRL main tracks!
     const sleeperTransforms = [];
     [helpers.krlSB, helpers.krlNB].forEach((trk) => {
       const leftRailPts = [];
@@ -802,544 +1005,498 @@
         const smp = trk.sampleAtS(s);
         const leftV = new THREE.Vector3(smp.dir.z, 0, -smp.dir.x);
         sleeperTransforms.push({ pos: smp.pos.clone(), rotY: rotYFromTangent(smp.dir.x, smp.dir.z) });
-        if (Math.round(s) % 4 === 0 || s >= trk.totalLen - 1.5) {
-          const lr = smp.pos.clone().addScaledVector(leftV, 0.56);
-          const rr = smp.pos.clone().addScaledVector(leftV, -0.56);
-          leftRailPts.push([lr.x, -lr.z]);
-          rightRailPts.push([rr.x, -rr.z]);
+        if (Math.round(s) % 2 === 0) {
+          const pL = smp.pos.clone().addScaledVector(leftV, 0.56);
+          const pR = smp.pos.clone().addScaledVector(leftV, -0.56);
+          leftRailPts.push([pL.x, -pL.z]);
+          rightRailPts.push([pR.x, -pR.z]);
         }
       }
-      const rL = createSolidRibbon(leftRailPts, 0.14, 0.31, railSteelMat);
-      const rR = createSolidRibbon(rightRailPts, 0.14, 0.31, railSteelMat);
+      const rL = createSolidRibbon(leftRailPts, 0.14, 0.30, railSteelMat);
+      const rR = createSolidRibbon(rightRailPts, 0.14, 0.30, railSteelMat);
       if (rL) scene.add(rL);
       if (rR) scene.add(rR);
     });
 
-    const sleeperGeo = new THREE.BoxGeometry(0.28, 0.16, 2.2);
-    const instSleepers = new THREE.InstancedMesh(sleeperGeo, sleeperMat, sleeperTransforms.length);
+    const slGeo = new THREE.BoxGeometry(0.24, 0.14, 2.25);
+    const slInst = new THREE.InstancedMesh(slGeo, sleeperMat, sleeperTransforms.length);
     const dummy = new THREE.Object3D();
-    sleeperTransforms.forEach((st, i) => {
-      dummy.position.set(st.pos.x, 0.18, st.pos.z);
-      dummy.rotation.set(0, st.rotY, 0);
-      dummy.scale.set(1, 1, 1);
+    sleeperTransforms.forEach((tr, i) => {
+      dummy.position.set(tr.pos.x, 0.17, tr.pos.z);
+      dummy.rotation.set(0, tr.rotY, 0);
       dummy.updateMatrix();
-      instSleepers.setMatrixAt(i, dummy.matrix);
+      slInst.setMatrixAt(i, dummy.matrix);
     });
-    scene.add(instSleepers);
+    slInst.instanceMatrix.needsUpdate = true;
+    scene.add(slInst);
 
-    // Overhead Catenary (LAA) Portal Gantries & Contact Wires spanning both tracks!
-    const contactWirePtsSB = [];
-    const contactWirePtsNB = [];
-    for (let s = 18; s < helpers.krlNB.totalLen - 18; s += 46) {
+    const catWireLeft = [];
+    const catWireRight = [];
+    for (let s = 15; s < helpers.krlNB.totalLen - 15; s += 38) {
       const smp = helpers.krlNB.sampleAtS(s);
       const leftV = new THREE.Vector3(smp.dir.z, 0, -smp.dir.x);
-      const center = smp.pos.clone().addScaledVector(leftV, 2.6);
-      const portal = new THREE.Group();
-      for (const side of [-5.2, 5.2]) {
-        const mast = new THREE.Mesh(new THREE.BoxGeometry(0.26, 7.6, 0.26), catenaryPoleMat);
-        mast.position.set(0, 3.8, side);
-        portal.add(mast);
-      }
-      const beam = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.28, 10.8), catenaryPoleMat);
-      beam.position.set(0, 6.8, 0);
-      portal.add(beam);
-      // Ceramic insulators above each track
-      for (const tz of [-2.6, 2.6]) {
-        const drop = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 1.15, 6), new THREE.MeshStandardMaterial({ color: 0x0f172a }));
-        drop.position.set(0, 6.18, tz);
-        portal.add(drop);
-      }
-      portal.position.set(center.x, 0, center.z);
-      portal.rotation.y = rotYFromTangent(smp.dir.x, smp.dir.z);
-      scene.add(portal);
+      const pRight = smp.pos.clone().addScaledVector(leftV, -3.2);
+      const pLeft = smp.pos.clone().addScaledVector(leftV, 7.6);
+      const midPortal = pLeft.clone().add(pRight).multiplyScalar(0.5);
+      const portalRot = rotYFromTangent(smp.dir.x, smp.dir.z);
+      const p1 = new THREE.Mesh(new THREE.BoxGeometry(0.28, 7.2, 0.28), catenaryPoleMat);
+      p1.position.set(pRight.x, 3.6, pRight.z);
+      const p2 = new THREE.Mesh(new THREE.BoxGeometry(0.28, 7.2, 0.28), catenaryPoleMat);
+      p2.position.set(pLeft.x, 3.6, pLeft.z);
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.32, 11.2), catenaryPoleMat);
+      beam.position.set(midPortal.x, 6.95, midPortal.z);
+      beam.rotation.y = portalRot;
+      scene.add(p1, p2, beam);
+      const wNB = smp.pos.clone();
+      const wSB = smp.pos.clone().addScaledVector(leftV, 4.4);
+      catWireRight.push([wNB.x, -wNB.z]);
+      catWireLeft.push([wSB.x, -wSB.z]);
     }
-    for (let s = 0; s <= helpers.krlSB.totalLen; s += 20) {
-      const p = helpers.krlSB.sampleAtS(s).pos;
-      contactWirePtsSB.push(new THREE.Vector3(p.x, 5.58, p.z));
-    }
-    for (let s = 0; s <= helpers.krlNB.totalLen; s += 20) {
-      const p = helpers.krlNB.sampleAtS(s).pos;
-      contactWirePtsNB.push(new THREE.Vector3(p.x, 5.58, p.z));
-    }
-    scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(contactWirePtsSB), new THREE.LineBasicMaterial({ color: 0x1e293b })));
-    scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(contactWirePtsNB), new THREE.LineBasicMaterial({ color: 0x1e293b })));
+    const cw1 = createSolidRibbon(catWireRight, 0.08, 5.65, wireMat);
+    const cw2 = createSolidRibbon(catWireLeft, 0.08, 5.65, wireMat);
+    if (cw1) scene.add(cw1);
+    if (cw2) scene.add(cw2);
 
-    // Concrete Railway Overpass Bridge Deck right above Underpass Dewi Sartika closed tunnel!
-    const bridgeCenter = helpers.upTunnel.sampleAtS(helpers.upTunnel.totalLen * 0.42);
-    const bridgeDeck = new THREE.Group();
-    const bSlab = new THREE.Mesh(new THREE.BoxGeometry(16, 0.55, 13.5), new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.78 }));
-    bSlab.position.y = -0.15;
-    for (const pz of [-6.4, 6.4]) {
-      const parapet = new THREE.Mesh(new THREE.BoxGeometry(16.2, 1.1, 0.45), new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.7 }));
-      parapet.position.set(0, 0.55, pz);
-      bridgeDeck.add(parapet);
-    }
-    bridgeDeck.add(bSlab);
-    bridgeDeck.position.set(bridgeCenter.pos.x, 0, bridgeCenter.pos.z);
-    bridgeDeck.rotation.y = 1.24;
-    scene.add(bridgeDeck);
+    // KRL Concrete Bridge Deck directly over Underpass Dewi Sartika closed box tunnel (~[-162, -72])
+    const krlX = geomData?.landmarks?.krl_underpass_crossing || { dx: -162, dy: -72 };
+    const krlBridge = new THREE.Group();
+    const bDeck = new THREE.Mesh(new THREE.BoxGeometry(15.5, 0.9, 14.5), new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.78 }));
+    bDeck.position.y = 0.04;
+    const bRail1 = new THREE.Mesh(new THREE.BoxGeometry(15.5, 1.05, 0.35), new THREE.MeshStandardMaterial({ color: 0x0f766e, roughness: 0.5 }));
+    bRail1.position.set(0, 0.72, 7.1);
+    const bRail2 = bRail1.clone();
+    bRail2.position.z = -7.1;
+    krlBridge.add(bDeck, bRail1, bRail2);
+    krlBridge.position.copy(pt(krlX.dx, krlX.dy, 0));
+    krlBridge.rotation.y = 0.34;
+    scene.add(krlBridge);
 
-    // 6. EXACT OSM Polygon Buildings (1.300+ Buildings, ZERO overlaps with roads/rail!)
-    if (geomData && Array.isArray(geomData.buildings)) {
-      const positions = [], normals = [], colors = [];
-      const wallPalette = [
-        new THREE.Color(0xdce3ec), new THREE.Color(0xe7dfd3), new THREE.Color(0xd1dce7),
-        new THREE.Color(0xdfd8cf), new THREE.Color(0xd5dee8),
-      ];
-      const roofPalette = [
-        new THREE.Color(0xa14d3c), new THREE.Color(0x64748b), new THREE.Color(0x835542), new THREE.Color(0x4b5c70),
-      ];
+    // 10. APILL 3-LEG CANTILEVER GANTRIES & PELICAN PEDESTRIAN SIGNALS
+    const poleMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.65, roughness: 0.34 });
+    const housingMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.6 });
 
-      const blds = geomData.buildings;
-      for (let i = 0; i < blds.length; i++) {
-        const b = blds[i];
-        if (!b.poly || b.poly.length < 3) continue;
-        const shape = new THREE.Shape();
-        shape.moveTo(b.poly[0][0], b.poly[0][1]);
-        for (let k = 1; k < b.poly.length; k++) shape.lineTo(b.poly[k][0], b.poly[k][1]);
-        shape.closePath();
-
-        const h = b.area > 380 ? 11.5 : b.area > 160 ? 7.4 : 4.2 + (i % 3) * 0.7;
-        let eg;
-        try {
-          eg = new THREE.ExtrudeGeometry(shape, { depth: h, bevelEnabled: false, curveSegments: 1 });
-        } catch (e) { continue; }
-        eg.rotateX(-Math.PI / 2);
-        eg.computeVertexNormals();
-        const nonIdx = eg.index ? eg.toNonIndexed() : eg;
-        const pArr = nonIdx.attributes.position.array;
-        const nArr = nonIdx.attributes.normal.array;
-        const wallCol = wallPalette[i % wallPalette.length];
-        const roofCol = roofPalette[(i * 7) % roofPalette.length];
-        for (let k = 0; k < pArr.length; k += 3) {
-          positions.push(pArr[k], pArr[k + 1], pArr[k + 2]);
-          normals.push(nArr[k], nArr[k + 1], nArr[k + 2]);
-          const c = nArr[k + 1] > 0.7 ? roofCol : wallCol;
-          colors.push(c.r, c.g, c.b);
-        }
-        eg.dispose();
-        if (nonIdx !== eg) nonIdx.dispose();
-      }
-      if (positions.length > 0) {
-        const mergedGeo = new THREE.BufferGeometry();
-        mergedGeo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
-        mergedGeo.setAttribute("normal", new THREE.Float32BufferAttribute(normals, 3));
-        mergedGeo.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
-        refs.osmBuildingsMesh = new THREE.Mesh(
-          mergedGeo,
-          new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.84, metalness: 0.05 })
-        );
-        refs.osmBuildingsMesh.castShadow = true;
-        refs.osmBuildingsMesh.receiveShadow = true;
-        scene.add(refs.osmBuildingsMesh);
-      }
-    }
-
-    // 7. REAL Verified Depok Landmarks around Simpang Margonda-Siliwangi!
-    // 7A. TUGU JAM MARGONDA (Southeast Corner — Iconic Depok Clock Tower!)
-    const tugu = new THREE.Group();
-    const tPlinth = new THREE.Mesh(new THREE.CylinderGeometry(4.6, 5.2, 0.8, 8), new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.8 }));
-    tPlinth.position.y = 0.4;
-    const tGrass = new THREE.Mesh(new THREE.CylinderGeometry(3.8, 4.1, 0.4, 8), new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.9 }));
-    tGrass.position.y = 0.9;
-    const tShaft = new THREE.Mesh(new THREE.BoxGeometry(2.4, 8.2, 2.4), new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.6 }));
-    tShaft.position.y = 5.1; tShaft.castShadow = true;
-    const tClockBox = new THREE.Mesh(new THREE.BoxGeometry(2.85, 2.85, 2.85), new THREE.MeshStandardMaterial({ color: 0x9a3412, roughness: 0.5 }));
-    tClockBox.position.y = 10.3;
-    const clockTex = makeClockFaceTexture();
-    const clockMat = new THREE.MeshBasicMaterial({ map: clockTex });
-    [[0, 0, 1.44, 0], [0, 0, -1.44, Math.PI], [1.44, 0, 0, Math.PI / 2], [-1.44, 0, 0, -Math.PI / 2]].forEach(([x, y, z, ry]) => {
-      const cf = new THREE.Mesh(new THREE.CircleGeometry(1.12, 20), clockMat);
-      cf.position.set(x, 10.3 + y, z);
-      cf.rotation.y = ry;
-      tugu.add(cf);
-    });
-    const tRoof = new THREE.Mesh(new THREE.ConeGeometry(2.45, 3.0, 4), new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.55 }));
-    tRoof.position.y = 13.2; tRoof.rotation.y = Math.PI / 4;
-    tugu.add(tPlinth, tGrass, tShaft, tClockBox, tRoof);
-    tugu.position.copy(pt(24.0, -36.5, 0));
-    scene.add(tugu);
-
-    // 7B. Pos Polisi (Kontainer Putih-Biru) + Tiang Kamera & Horn Speaker ATCS (Timur Laut)
-    const posPol = new THREE.Group();
-    const ppBody = new THREE.Mesh(new THREE.BoxGeometry(6.2, 2.9, 3.2), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.5 }));
-    ppBody.position.y = 1.45; ppBody.castShadow = true;
-    const ppStripe = new THREE.Mesh(new THREE.BoxGeometry(6.3, 0.72, 3.26), new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.4 }));
-    ppStripe.position.y = 0.7;
-    const ppSign = new THREE.Mesh(
-      new THREE.BoxGeometry(5.6, 0.78, 0.16),
-      new THREE.MeshBasicMaterial({ map: makeSignTexture("#1e3a8a", "#ffffff", "POS POLISI", "MARGONDA - SILIWANGI") })
-    );
-    ppSign.position.set(0, 3.3, 1.55);
-    // Tall ATCS camera & twin horn speaker pole next to Pos Polisi
-    const atcsPole = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 8.8, 8), new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.6 }));
-    atcsPole.position.set(-4.2, 4.4, 0);
-    const atcsCam = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 8), new THREE.MeshStandardMaterial({ color: 0x0f172a }));
-    atcsCam.position.set(-4.2, 8.9, 0);
-    const horn1 = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.55, 8), new THREE.MeshStandardMaterial({ color: 0xe2e8f0 }));
-    horn1.position.set(-4.2, 7.8, 0.45); horn1.rotation.x = Math.PI / 2;
-    const horn2 = horn1.clone(); horn2.position.set(-4.2, 7.8, -0.45); horn2.rotation.x = -Math.PI / 2;
-    posPol.add(ppBody, ppStripe, ppSign, atcsPole, atcsCam, horn1, horn2);
-    posPol.position.copy(pt(42.0, 12.0, 0));
-    posPol.rotation.y = -0.5;
-    scene.add(posPol);
-
-    // 7C. Taman Ra. Tribhuana Wijayatungga Dewi (Barat Laut di balik dinding Underpass)
-    const taman = new THREE.Group();
-    const tmPad = new THREE.Mesh(new THREE.CylinderGeometry(13.5, 14.0, 0.18, 12), new THREE.MeshStandardMaterial({ color: 0x228b49, roughness: 0.92 }));
-    tmPad.position.y = 0.09;
-    const tmWalk = new THREE.Mesh(new THREE.RingGeometry(4.5, 6.2, 16), new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.85, side: THREE.DoubleSide }));
-    tmWalk.rotation.x = -Math.PI / 2; tmWalk.position.y = 0.2;
-    const tmSign = new THREE.Mesh(
-      new THREE.BoxGeometry(6.8, 1.7, 0.35),
-      new THREE.MeshBasicMaterial({ map: makeSignTexture("#065f46", "#fef08a", "TAMAN RA. TRIBHUANA", "WIJAYATUNGGA DEWI") })
-    );
-    tmSign.position.set(0, 1.35, 8.2);
-    taman.add(tmPad, tmWalk, tmSign);
-    taman.position.copy(pt(-34.0, 38.0, 0));
-    scene.add(taman);
-
-    // 7D. INTERAKSI SPACE (East of Merge Nose — Modern Steel/Glass Hub)
-    const interaksi = new THREE.Group();
-    const iBody = new THREE.Mesh(new THREE.BoxGeometry(24, 8.2, 16), new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.55 }));
-    iBody.position.y = 4.1; iBody.castShadow = true;
-    const iGlass = new THREE.Mesh(new THREE.BoxGeometry(20, 4.4, 0.35), new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.2, metalness: 0.5 }));
-    iGlass.position.set(0, 3.2, 8.1);
-    const iSign = new THREE.Mesh(
-      new THREE.BoxGeometry(15, 2.2, 0.4),
-      new THREE.MeshBasicMaterial({ map: makeSignTexture("#0f172a", "#38bdf8", "INTERAKSI SPACE", "ZONA MERGE UNDERPASS") })
-    );
-    iSign.position.set(0, 7.6, 8.25);
-    interaksi.add(iBody, iGlass, iSign);
-    interaksi.position.copy(pt(146.0, 168.0, 0));
-    interaksi.rotation.y = -1.05;
-    scene.add(interaksi);
-
-    // 7E. KPP Pratama Depok Sawangan (Southeast) + Shell Siliwangi + Mardi Yuana
-    const kpp = new THREE.Group();
-    const kppB = new THREE.Mesh(new THREE.BoxGeometry(22, 11.5, 15), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.6 }));
-    kppB.position.y = 5.75; kppB.castShadow = true;
-    const kppTrim = new THREE.Mesh(new THREE.BoxGeometry(22.4, 1.4, 15.4), new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.45 }));
-    kppTrim.position.y = 11.2;
-    const kppS = new THREE.Mesh(
-      new THREE.BoxGeometry(14, 1.9, 0.35),
-      new THREE.MeshBasicMaterial({ map: makeSignTexture("#1e3a8a", "#facc15", "KPP PRATAMA", "DEPOK SAWANGAN") })
-    );
-    kppS.position.set(0, 9.6, -7.7); kppS.rotation.y = Math.PI;
-    kpp.add(kppB, kppTrim, kppS);
-    kpp.position.copy(pt(60.0, -52.0, 0));
-    scene.add(kpp);
-
-    const shell = new THREE.Group();
-    const shPad = new THREE.Mesh(new THREE.BoxGeometry(20, 0.14, 14), new THREE.MeshStandardMaterial({ color: 0x475569 }));
-    shPad.position.y = 0.07;
-    const shCan = new THREE.Mesh(new THREE.BoxGeometry(16, 1.2, 10), new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.35 }));
-    shCan.position.y = 5.2; shCan.castShadow = true;
-    const shEdge = new THREE.Mesh(new THREE.BoxGeometry(16.2, 0.45, 10.2), new THREE.MeshStandardMaterial({ color: 0xdc2626 }));
-    shEdge.position.y = 4.75;
-    const shSign = new THREE.Mesh(
-      new THREE.BoxGeometry(11, 1.0, 0.25),
-      new THREE.MeshBasicMaterial({ map: makeSignTexture("#dc2626", "#facc15", "SHELL SILIWANGI", "SPBU KORIDOR TIMUR") })
-    );
-    shSign.position.set(0, 5.25, 5.15);
-    shell.add(shPad, shCan, shEdge, shSign);
-    shell.position.copy(pt(277.0, -13.0, 0));
-    shell.rotation.y = -0.15;
-    scene.add(shell);
-
-    const my = new THREE.Group();
-    const myB = new THREE.Mesh(new THREE.BoxGeometry(26, 9.2, 16), new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.6 }));
-    myB.position.y = 4.6; myB.castShadow = true;
-    const myR = new THREE.Mesh(new THREE.ConeGeometry(16, 3.8, 4), new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.7 }));
-    myR.position.y = 11.1; myR.rotation.y = Math.PI / 4;
-    const myS = new THREE.Mesh(
-      new THREE.BoxGeometry(15, 2.0, 0.35),
-      new THREE.MeshBasicMaterial({ map: makeSignTexture("#1e40af", "#ffffff", "MARDI YUANA DEPOK", "KORIDOR JL. SILIWANGI") })
-    );
-    myS.position.set(0, 7.6, 8.2);
-    my.add(myB, myR, myS);
-    my.position.copy(pt(359.0, -36.0, 0));
-    my.rotation.y = -0.15;
-    scene.add(my);
-
-    // 8. Instanced Tropical Trees & LED PJU Streetlights
-    const treePositions = [];
-    const pjuPositions = [];
-    const addCorridorFurnishings = (helper, step, latTree, latPju, skipNearStart = 35) => {
-      for (let s = skipNearStart; s < helper.totalLen - 25; s += step) {
-        const smp = helper.sampleAtS(s);
-        const leftV = new THREE.Vector3(smp.dir.z, 0, -smp.dir.x);
-        pjuPositions.push({ pos: smp.pos.clone().addScaledVector(leftV, latPju), inward: leftV.clone().multiplyScalar(-Math.sign(latPju)) });
-        if (latTree !== 0) {
-          treePositions.push({ pos: smp.pos.clone().addScaledVector(leftV, latTree), scale: 0.8 + ((Math.round(s) * 11) & 5) * 0.06 });
-        }
-      }
-    };
-    addCorridorFurnishings(helpers.margondaSB, 38, -8.2, -6.2, 42);
-    addCorridorFurnishings(helpers.kartiniSB, 42, -6.8, -5.2, 42);
-    addCorridorFurnishings(helpers.siliwangiEast, 44, 6.8, 5.2, 32);
-    // Extra shade trees in Taman Ra. Tribhuana
-    [[-39, 34], [-29, 43], [-37, 45], [-26, 33]].forEach(([tx, ty]) => {
-      treePositions.push({ pos: pt(tx, ty, 0), scale: 1.05 });
-    });
-
-    const trunkGeo = new THREE.CylinderGeometry(0.2, 0.3, 2.8, 7);
-    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x6b4226, roughness: 0.9 });
-    const canopyGeo = new THREE.IcosahedronGeometry(2.1, 1);
-    const canopyMat = new THREE.MeshStandardMaterial({ color: 0x227a3d, roughness: 0.85 });
-    const canopyTopGeo = new THREE.IcosahedronGeometry(1.5, 1);
-    const canopyTopMat = new THREE.MeshStandardMaterial({ color: 0x35964e, roughness: 0.82 });
-
-    const instTrunks = new THREE.InstancedMesh(trunkGeo, trunkMat, treePositions.length);
-    const instCanopy = new THREE.InstancedMesh(canopyGeo, canopyMat, treePositions.length);
-    const instCanopyTop = new THREE.InstancedMesh(canopyTopGeo, canopyTopMat, treePositions.length);
-    treePositions.forEach((tp, i) => {
-      const sc = tp.scale;
-      dummy.position.set(tp.pos.x, 1.4 * sc, tp.pos.z); dummy.scale.set(sc, sc, sc); dummy.rotation.set(0, i * 0.8, 0); dummy.updateMatrix();
-      instTrunks.setMatrixAt(i, dummy.matrix);
-      dummy.position.set(tp.pos.x, 3.8 * sc, tp.pos.z); dummy.scale.set(sc * 1.05, sc * 0.82, sc * 1.05); dummy.updateMatrix();
-      instCanopy.setMatrixAt(i, dummy.matrix);
-      dummy.position.set(tp.pos.x + 0.4, 5.0 * sc, tp.pos.z - 0.3); dummy.scale.set(sc * 0.85, sc * 0.78, sc * 0.85); dummy.updateMatrix();
-      instCanopyTop.setMatrixAt(i, dummy.matrix);
-    });
-    scene.add(instTrunks, instCanopy, instCanopyTop);
-
-    const pjuPoleGeo = new THREE.CylinderGeometry(0.1, 0.15, 6.4, 7);
-    const pjuPoleMat = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.55, roughness: 0.4 });
-    const pjuLampGeo = new THREE.BoxGeometry(0.7, 0.16, 0.34);
-    refs.pjuLampMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, emissive: 0xfacc15, emissiveIntensity: 0.12 });
-    const instPjuPole = new THREE.InstancedMesh(pjuPoleGeo, pjuPoleMat, pjuPositions.length);
-    const instPjuLamp = new THREE.InstancedMesh(pjuLampGeo, refs.pjuLampMat, pjuPositions.length);
-    pjuPositions.forEach((pp, i) => {
-      dummy.position.set(pp.pos.x, 3.2, pp.pos.z); dummy.scale.set(1, 1, 1); dummy.rotation.set(0, 0, 0); dummy.updateMatrix();
-      instPjuPole.setMatrixAt(i, dummy.matrix);
-      const lp = pp.pos.clone().addScaledVector(pp.inward, 1.0);
-      dummy.position.set(lp.x, 6.35, lp.z); dummy.updateMatrix();
-      instPjuLamp.setMatrixAt(i, dummy.matrix);
-    });
-    scene.add(instPjuPole, instPjuLamp);
-
-    // 9. Scenario-Switchable Engineering Groups (Alt 0 / 1 / 2 / 3)
-    scene.add(
-      refs.waterBarrierGroup, refs.permanentMedianGroup, refs.mergeTaperGroup,
-      refs.laybyGroup, refs.wideningGroup, refs.signalGroup, refs.heatmapGroup,
-      refs.vehicleGroup, refs.pedestrianGroup, refs.krlTrainGroup
-    );
-
-    // 9A. Alt 2/3 Zipper Merge Taper 65m (1:15) + Orange-White Delineators at INTERAKSI SPACE!
-    const delMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.35 });
-    const delRefMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-    for (let d = -26; d <= 38; d += 4.5) {
-      const smp = helpers.margondaNB.sampleAtS(sMergeOnMargondaNB + d);
-      const leftV = new THREE.Vector3(smp.dir.z, 0, -smp.dir.x);
-      // Taper line separating Underpass ramp & Margonda NB then converging smoothly
-      const lat = d < 0 ? 4.2 : Math.max(2.2, 4.2 - (d / 38) * 2.0);
-      if (d <= 8) {
-        const dp = smp.pos.clone().addScaledVector(leftV, lat);
-        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.9, 8), delMat);
-        post.position.set(dp.x, 0.48, dp.z);
-        const band = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.22, 8), delRefMat);
-        band.position.set(dp.x, 0.72, dp.z);
-        refs.mergeTaperGroup.add(post, band);
-      }
-      // White zipper chevron strips along 65m taper zone
-      const chev = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.42), zMat);
-      chev.rotation.x = -Math.PI / 2;
-      chev.rotation.z = rotYFromTangent(smp.dir.x, smp.dir.z) + 0.35;
-      const cp = smp.pos.clone().addScaledVector(leftV, d < 0 ? 4.2 : 1.7);
-      chev.position.set(cp.x, 0.084, cp.z);
-      refs.mergeTaperGroup.add(chev);
-    }
-
-    // 9B. 2 Teluk Halte (Bus Lay-By) Biskita Trans Depok (Alt 2 / Alt 3)
-    const bayMat = new THREE.MeshStandardMaterial({ color: 0x0369a1, roughness: 0.78 });
-    const bayBorderMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
-    const addBusLayby = (helper, sPos, sideSign) => {
-      const smp = helper.sampleAtS(sPos);
-      const leftV = new THREE.Vector3(smp.dir.z, 0, -smp.dir.x);
-      const bayPos = smp.pos.clone().addScaledVector(leftV, sideSign * 6.8);
+    function addTrafficGantry(pos3, rotY, bulbBucket) {
       const g = new THREE.Group();
-      const bay = new THREE.Mesh(new THREE.BoxGeometry(16, 0.08, 2.8), bayMat); bay.position.y = 0.06;
-      const border = new THREE.Mesh(new THREE.BoxGeometry(16.4, 0.09, 0.18), bayBorderMat); border.position.set(0, 0.065, -sideSign * 1.4);
-      const roof = new THREE.Mesh(new THREE.BoxGeometry(9.2, 0.28, 2.5), new THREE.MeshStandardMaterial({ color: 0x0284c7 })); roof.position.set(0, 2.95, sideSign * 0.9);
-      const stripe = new THREE.Mesh(new THREE.BoxGeometry(9.3, 0.22, 2.54), new THREE.MeshStandardMaterial({ color: 0xf97316 })); stripe.position.set(0, 2.75, sideSign * 0.9);
-      const back = new THREE.Mesh(new THREE.BoxGeometry(8.5, 2.4, 0.14), new THREE.MeshStandardMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.55 })); back.position.set(0, 1.45, sideSign * 1.9);
-      g.add(bay, border, roof, stripe, back);
-      g.position.set(bayPos.x, 0, bayPos.z);
-      g.rotation.y = rotYFromTangent(smp.dir.x, smp.dir.z);
-      refs.laybyGroup.add(g);
-    };
-    addBusLayby(helpers.margondaSB, helpers.margondaSB.totalLen - 115, 1); // Halte Apotek II / Margonda
-    addBusLayby(helpers.siliwangiEast, 110, 1); // Halte Koridor Jl. Siliwangi
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 6.2, 10), poleMat);
+      post.position.set(0, 3.1, 0);
+      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 5.2, 8), poleMat);
+      arm.rotation.x = Math.PI / 2;
+      arm.position.set(0, 5.95, 2.5);
+      const box = new THREE.Mesh(new THREE.BoxGeometry(0.55, 1.55, 0.52), housingMat);
+      box.position.set(0, 5.45, 3.85);
+      g.add(post, arm, box);
 
-    // 9C. Alt 3 Widening of Jl. Siliwangi East (2/2-TT -> 4/2-T)
-    const tex4LaneWide = makeMultiLaneOneWayTexture(4, false);
-    refs.wideningGroup.add(createTexturedRibbon3D(helpers.siliwangiEast, 14.2, tex4LaneWide, 0.055, 0.008));
-    refs.wideningGroup.add(createExtrudedWallAlongHelper(helpers.siliwangiEast, 0, 1.0, 0.34, () => 0.06, medMat));
+      const bulbs = [];
+      [0.44, 0, -0.44].forEach((dy, i) => {
+        const bm = new THREE.MeshBasicMaterial({ color: i === 0 ? 0xff2a2a : 0x1e293b });
+        const b1 = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 10), bm);
+        b1.position.set(0.28, 5.45 + dy, 3.85);
+        const b2 = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 10), bm);
+        b2.position.set(-0.28, 5.45 + dy, 3.85);
+        g.add(b1, b2);
+        bulbs.push(b1, b2);
+      });
+      bulbBucket.push([bulbs[0], bulbs[2], bulbs[4]], [bulbs[1], bulbs[3], bulbs[5]]);
 
-    // 9D. Driver-Facing APILL ATCS Gantries (3 Legs + Pelican Pedestrian Signals!)
-    const poleMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.6, roughness: 0.35 });
-    const houseMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.5 });
-
-    function createGantry(stopSmp, roadHalfW, dualHead = false) {
-      const travelDir = stopSmp.dir.clone().setY(0).normalize();
-      const leftVec = new THREE.Vector3(travelDir.z, 0, -travelDir.x).normalize();
-      const gantryPos = stopSmp.pos.clone().addScaledVector(travelDir, 2.0).addScaledVector(leftVec, roadHalfW + 1.15);
-
-      const g = new THREE.Group();
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 6.0, 8), poleMat);
-      post.position.y = 3.0;
-      g.add(post);
-
-      const armLen = Math.min(5.2, roadHalfW + 1.6);
-      const arm = new THREE.Mesh(new THREE.BoxGeometry(armLen, 0.22, 0.22), poleMat);
-      arm.position.set(armLen * 0.5, 5.75, 0);
-      g.add(arm);
-
-      const makeHead = (xOff) => {
-        const housing = new THREE.Mesh(new THREE.BoxGeometry(0.66, 1.92, 0.52), houseMat);
-        housing.position.set(xOff, 5.0, 0);
-        g.add(housing);
-        const cols = [0xef4444, 0xf59e0b, 0x22c55e];
-        const bulbs = [];
-        for (let i = 0; i < 3; i++) {
-          const b = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 10), new THREE.MeshBasicMaterial({ color: cols[i] }));
-          b.position.set(xOff, 5.56 - i * 0.56, 0.28);
-          g.add(b);
-          bulbs.push(b);
-        }
-        return bulbs;
-      };
-
-      const bulbsA = makeHead(armLen - 0.45);
-      const bulbsB = dualHead ? makeHead(armLen - 1.75) : null;
-
-      // Pelican Pedestrian Countdown Box on pole
       const pedMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
-      const pedBox = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.72, 0.34), houseMat);
-      pedBox.position.set(0, 2.55, 0.22);
-      const pedBulb = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 0.44), pedMat);
-      pedBulb.position.set(0, 2.55, 0.4);
-      g.add(pedBox, pedBulb);
+      const pedBox = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.42, 0.28), housingMat);
+      pedBox.position.set(0, 2.75, 0.24);
+      const pedLens = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 8), pedMat);
+      pedLens.position.set(0, 2.75, 0.4);
+      g.add(pedBox, pedLens);
       refs.pedSignalMats.push(pedMat);
 
-      g.position.set(gantryPos.x, 0, gantryPos.z);
-      g.lookAt(gantryPos.clone().sub(travelDir));
+      g.position.copy(pos3);
+      g.rotation.y = rotY;
       refs.signalGroup.add(g);
-      return { bulbsA, bulbsB };
     }
 
-    const gNorth = createGantry(northZebraSmp, 5.2, false);
-    const gSouth = createGantry(southZebraSmp, 3.8, true); // Dual head: Straight (Overlap) + Right-Turn Protected!
-    const gEast = createGantry(eastZebraSmp, 3.6, false);
-    refs.signalBulbs.north.push(gNorth.bulbsA);
-    refs.signalBulbs.southStraight.push(gSouth.bulbsA);
-    refs.signalBulbs.southRight.push(gSouth.bulbsB);
-    refs.signalBulbs.east.push(gEast.bulbsA);
+    // North Margonda SB gantry (East sidewalk near Pos Polisi)
+    addTrafficGantry(pt(26.5, 13.0, 0), rotYFromTangent(northRhkSmp.dir.x, northRhkSmp.dir.z), refs.signalBulbs.north);
+    // South Kartini NB gantries (West parapet & Pulau Tugu Jam edge)
+    const southSmp = helpers.kartiniNB.sampleAtS(helpers.kartiniNB.totalLen - 25.0);
+    addTrafficGantry(pt(-13.2, -9.0, 0), rotYFromTangent(southSmp.dir.x, southSmp.dir.z), refs.signalBulbs.southStraight);
+    addTrafficGantry(pt(2.8, -19.2, 0), rotYFromTangent(southSmp.dir.x, southSmp.dir.z) + Math.PI, refs.signalBulbs.southRight);
+    // East Siliwangi WB gantry (South edge of Siliwangi beside RHK box)
+    const eastSmp = helpers.siliwangiMouthWB.sampleAtS(18.0);
+    addTrafficGantry(pt(28.5, -24.5, 0), rotYFromTangent(eastSmp.dir.x, eastSmp.dir.z), refs.signalBulbs.east);
 
-    // 9E. Queue & Merge Heatmap Indicators
-    const hmSimp = new THREE.Mesh(
-      new THREE.CircleGeometry(30, 28),
-      new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.28, side: THREE.DoubleSide })
+    // 11. SCENARIO-DEPENDENT GROUPS: ALT 2 ZIPPER MERGE 60m, BUS LAY-BYS, ALT 3 WIDENING, ALT 4 FLYOVER!
+    // 11A. Alt 2/3/4 Zipper Merge Taper 60m + Green Delineator Cones (North of INTERAKSI SPACE zebra!)
+    const delinMat = new THREE.MeshStandardMaterial({ color: 0x10b981, roughness: 0.4 });
+    const delinWhiteMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
+    for (let s = sMergeOnMargondaNB - 14; s <= sMergeOnMargondaNB + 48; s += 5.5) {
+      const smp = helpers.margondaNB.sampleAtS(Math.max(0, Math.min(helpers.margondaNB.totalLen, s)));
+      const leftV = new THREE.Vector3(smp.dir.z, 0, -smp.dir.x);
+      const frac = Math.max(0, (s - (sMergeOnMargondaNB - 14)) / 62);
+      const lat = 6.2 * (1 - frac) + 4.8 * frac;
+      const p = smp.pos.clone().addScaledVector(leftV, lat);
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 0.88, 8), delinMat);
+      post.position.set(p.x, 0.46, p.z);
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.16, 8), delinWhiteMat);
+      band.position.set(p.x, 0.72, p.z);
+      refs.mergeTaperGroup.add(post, band);
+    }
+    const mergeSign = new THREE.Group();
+    const msPost = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 5.2, 8), poleMat);
+    msPost.position.y = 2.6;
+    const msBoard = new THREE.Mesh(
+      new THREE.BoxGeometry(0.24, 1.3, 4.6),
+      new THREE.MeshBasicMaterial({ map: makeSignTexture("#0f766e", "#ffffff", "ZIPPER MERGE 1:15 (60 m)", "BERGANTIAN MASUK LAJUR KIRI") })
     );
-    hmSimp.rotation.x = -Math.PI / 2;
-    hmSimp.position.copy(pt(juncXY[0], juncXY[1], 0.11));
+    msBoard.position.set(0, 4.6, 0);
+    mergeSign.add(msPost, msBoard);
+    mergeSign.position.copy(pt(mergeXY[0] - 8.5, mergeXY[1] + 4.0, 0));
+    mergeSign.rotation.y = 0.55;
+    refs.mergeTaperGroup.add(mergeSign);
 
-    const hmMerge = new THREE.Mesh(
-      new THREE.CircleGeometry(26, 28),
+    // 11B. Alt 2/3/4 Biskita Trans Depok Bus Lay-Bys (Halte INTERAKSI SPACE & Jl. Siliwangi)
+    const laybyMat = new THREE.MeshStandardMaterial({ color: 0x3b4859, roughness: 0.85 });
+    const shelterGlass = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.25, metalness: 0.35 });
+    function addBusLayby(helper, sPos, sideSign, labelText) {
+      const smp = helper.sampleAtS(Math.max(4, Math.min(helper.totalLen - 4, sPos)));
+      const leftV = new THREE.Vector3(smp.dir.z, 0, -smp.dir.x);
+      const g = new THREE.Group();
+      const pad = new THREE.Mesh(new THREE.BoxGeometry(15.0, 0.08, 3.0), laybyMat);
+      pad.position.set(0, 0.06, 0);
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.22, 2.1), shelterGlass);
+      roof.position.set(0, 2.75, sideSign * 1.9);
+      const back = new THREE.Mesh(new THREE.BoxGeometry(6.4, 2.2, 0.14), new THREE.MeshStandardMaterial({ color: 0xe2e8f0 }));
+      back.position.set(0, 1.3, sideSign * 2.7);
+      const sign = new THREE.Mesh(
+        new THREE.BoxGeometry(4.2, 0.55, 0.16),
+        new THREE.MeshBasicMaterial({ map: makeSignTexture("#0369a1", "#ffffff", labelText) })
+      );
+      sign.position.set(0, 2.8, sideSign * 0.9);
+      g.add(pad, roof, back, sign);
+      const baseP = smp.pos.clone().addScaledVector(leftV, sideSign * 5.8);
+      g.position.set(baseP.x, 0, baseP.z);
+      g.rotation.y = rotYFromTangent(smp.dir.x, smp.dir.z);
+      refs.laybyGroup.add(g);
+    }
+    addBusLayby(helpers.margondaSB, helpers.margondaSB.totalLen - 135, 1, "TELUK HALTE BISKITA MARGONDA");
+    addBusLayby(helpers.siliwangiEast, 95, -1, "TELUK HALTE BISKITA SILIWANGI");
+
+    // 11C. Alt 3 Visual Widening on Jl. Siliwangi East (2/2-TT -> 4/2-T with Land Acquisition)
+    const wideMat = new THREE.MeshStandardMaterial({ color: 0x374151, roughness: 0.88, side: THREE.DoubleSide });
+    const silWideStrip = createTexturedRibbon3D(helpers.siliwangiEast, 14.4, makeFlyover4LaneTexture(), 0.055, 0.008);
+    refs.wideningGroup.add(silWideStrip);
+
+    // 11D. ALT 4: FLYOVER UTARA-SELATAN MARGONDA-KARTINI (550m 4/2-T Elevasi +6.8m, Roadmap >2036!)
+    const foDeckTex = makeFlyover4LaneTexture();
+    const foDeckRibbon = createTexturedRibbon3D(flyoverHelper, 13.8, foDeckTex, 0.055, 0.06);
+    refs.flyoverGroup.add(foDeckRibbon);
+    // Prestressed Concrete Box Girder Underside + Tall Parapets + Center Barrier following exact +6.8m elevation!
+    const foConcMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.68 });
+    const foGirderMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.74 });
+    refs.flyoverGroup.add(createExtrudedWallAlongHelper(flyoverHelper, 0, 12.8, (y) => y + 0.02, (y) => Math.max(0.05, y - 1.35), foGirderMat));
+    refs.flyoverGroup.add(createExtrudedWallAlongHelper(flyoverHelper, -6.95, 0.5, (y) => y + 1.05, (y) => Math.max(0.05, y - 0.15), foConcMat));
+    refs.flyoverGroup.add(createExtrudedWallAlongHelper(flyoverHelper, 6.95, 0.5, (y) => y + 1.05, (y) => Math.max(0.05, y - 0.15), foConcMat));
+    refs.flyoverGroup.add(createExtrudedWallAlongHelper(flyoverHelper, 0, 0.55, (y) => y + 0.72, (y) => y + 0.02, foConcMat));
+
+    // 12 Reinforced Concrete T-Piers supporting the Flyover span (only where deck y > 2.4m, clear of center junction!)
+    for (let s = 75; s < flyoverHelper.totalLen - 75; s += 34) {
+      const smp = flyoverHelper.sampleAtS(s);
+      if (smp.pos.y < 2.4) continue;
+      if (Math.hypot(smp.pos.x - juncXY[0], -smp.pos.z - juncXY[1]) < 19) continue;
+      const pier = new THREE.Group();
+      const colH = smp.pos.y - 1.3;
+      const col = new THREE.Mesh(new THREE.BoxGeometry(2.6, colH, 3.0), foGirderMat);
+      col.position.y = colH * 0.5;
+      col.castShadow = true;
+      const head = new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.25, 11.8), foConcMat);
+      head.position.y = colH + 0.3;
+      pier.add(col, head);
+      pier.position.set(smp.pos.x, 0, smp.pos.z);
+      pier.rotation.y = rotYFromTangent(smp.dir.x, smp.dir.z);
+      refs.flyoverGroup.add(pier);
+    }
+    refs.flyoverGroup.visible = false;
+
+    // 12. REALISTIC CONTEXT LANDMARKS (Pos Polisi clear of RHK North, Linear Taman Tribhuana, INTERAKSI SPACE, KPP, Shell!)
+    const posPos = { dx: 33.5, dy: 13.0 };
+    const posPol = new THREE.Group();
+    const ppBody = new THREE.Mesh(new THREE.BoxGeometry(4.2, 3.0, 3.2), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.6 }));
+    ppBody.position.y = 1.5;
+    const ppBand = new THREE.Mesh(new THREE.BoxGeometry(4.3, 0.6, 3.3), new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.4 }));
+    ppBand.position.y = 2.65;
+    const ppRoof = new THREE.Mesh(new THREE.ConeGeometry(3.4, 1.2, 4), new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.7 }));
+    ppRoof.position.y = 3.55; ppRoof.rotation.y = Math.PI / 4;
+    posPol.add(ppBody, ppBand, ppRoof);
+    posPol.position.copy(pt(posPos.dx, posPos.dy, 0));
+    posPol.rotation.y = 0.52;
+    scene.add(posPol);
+
+    // LINEAR TAMAN RA. TRIBHUANA WIJAYATUNGGA DEWI (Blends naturally over Satellite foliage!)
+    const tamanPoly = geomData?.taman_tribhuana_poly || [[-48, -24], [-38, -14], [4, 44], [24, 74], [15, 81], [-7, 50], [-48, -6], [-56, -18]];
+    const tamanShape = new THREE.Shape();
+    tamanPoly.forEach(([x, y], i) => (i === 0 ? tamanShape.moveTo(x, y) : tamanShape.lineTo(x, y)));
+    tamanShape.closePath();
+    const tamanGeo = new THREE.ShapeGeometry(tamanShape);
+    tamanGeo.rotateX(-Math.PI / 2);
+    const tamanMesh = new THREE.Mesh(tamanGeo, new THREE.MeshStandardMaterial({ color: 0x1e5631, roughness: 0.94, transparent: true, opacity: 0.24 }));
+    tamanMesh.position.y = 0.036;
+    scene.add(tamanMesh);
+
+    const treeTrunkMat = new THREE.MeshStandardMaterial({ color: 0x6b4423, roughness: 0.9 });
+    const treeLeafMat = new THREE.MeshStandardMaterial({ color: 0x1f6f43, roughness: 0.85 });
+    const treeLeafMat2 = new THREE.MeshStandardMaterial({ color: 0x2d8a52, roughness: 0.85 });
+    function addTree(dx, dy, scale = 1.0) {
+      const tr = new THREE.Group();
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18 * scale, 0.28 * scale, 2.4 * scale, 6), treeTrunkMat);
+      trunk.position.y = 1.2 * scale;
+      const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(1.9 * scale, 1), scale > 1.2 ? treeLeafMat : treeLeafMat2);
+      crown.position.y = 3.2 * scale;
+      crown.castShadow = true;
+      tr.add(trunk, crown);
+      tr.position.copy(pt(dx, dy, 0));
+      scene.add(tr);
+    }
+
+    // Lush linear trees along Taman Ra. Tribhuana (west of Underpass)
+    for (let i = 0; i < 12; i++) {
+      const f = i / 11;
+      const tx = -46 + f * 66;
+      const ty = -14 + f * 90;
+      addTree(tx, ty, 1.05 + (i % 3) * 0.18);
+    }
+    // Signature Big Shade Trees on NE corner (behind Pos Polisi / Margonda BKi, clearly visible on Google Maps!)
+    addTree(32.5, 4.0, 1.75);
+    addTree(38.0, 0.5, 1.55);
+    addTree(28.5, 8.0, 1.35);
+    // Trees on SE edge along Free Left Slip Lane & Siliwangi south sidewalk
+    addTree(2.0, -32.0, 1.25);
+    addTree(14.0, -32.0, 1.3);
+    addTree(25.0, -30.5, 1.25);
+
+    // Contextual Landmark Buildings (INTERAKSI SPACE, KPP Pratama, Shell Siliwangi, Mardi Yuana)
+    const interPos = geomData?.landmarks?.interaksi_space || { dx: 128, dy: 146 };
+    const interGrp = new THREE.Group();
+    const iMain = new THREE.Mesh(new THREE.BoxGeometry(20, 7.5, 13), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.55 }));
+    iMain.position.y = 3.75;
+    const iCanopy = new THREE.Mesh(new THREE.BoxGeometry(20.6, 0.7, 3.2), new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.4 }));
+    iCanopy.position.set(0, 4.4, -7.0);
+    const iSign = new THREE.Mesh(
+      new THREE.BoxGeometry(10.0, 1.35, 0.25),
+      new THREE.MeshBasicMaterial({ map: makeSignTexture("#111827", "#f8fafc", "INTERAKSI SPACE", "COFFEE & MERGE ZONE") })
+    );
+    iSign.position.set(0, 6.4, -6.7);
+    interGrp.add(iMain, iCanopy, iSign);
+    interGrp.position.copy(pt(interPos.dx, interPos.dy, 0));
+    interGrp.rotation.y = 0.54;
+    scene.add(interGrp);
+
+    const kppPos = geomData?.landmarks?.kpp_sawangan || { dx: 125, dy: -52 };
+    const kppGrp = new THREE.Group();
+    const kppB = new THREE.Mesh(new THREE.BoxGeometry(24, 10.5, 15), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.6 }));
+    kppB.position.y = 5.25;
+    const kppRoof = new THREE.Mesh(new THREE.BoxGeometry(24.6, 1.0, 15.6), new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.5 }));
+    kppRoof.position.y = 10.8;
+    kppGrp.add(kppB, kppRoof);
+    kppGrp.position.copy(pt(kppPos.dx, kppPos.dy, 0));
+    scene.add(kppGrp);
+
+    const shellPos = geomData?.landmarks?.shell_siliwangi || { dx: 274, dy: -26 };
+    const shellGrp = new THREE.Group();
+    const shCan = new THREE.Mesh(new THREE.BoxGeometry(14, 0.8, 9), new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.35 }));
+    shCan.position.y = 5.0;
+    const shRed = new THREE.Mesh(new THREE.BoxGeometry(14.2, 0.3, 9.2), new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.35 }));
+    shRed.position.y = 5.55;
+    shellGrp.add(shCan, shRed);
+    for (const sx of [-4.2, 4.2]) {
+      const col = new THREE.Mesh(new THREE.BoxGeometry(0.65, 5.0, 0.65), new THREE.MeshStandardMaterial({ color: 0xf8fafc }));
+      col.position.set(sx, 2.5, 0);
+      shellGrp.add(col);
+    }
+    shellGrp.position.copy(pt(shellPos.dx, shellPos.dy, 0));
+    scene.add(shellGrp);
+
+    // 13. PJU LED STREETLIGHTS (Median Margonda, Median Kartini, & Jl. Siliwangi)
+    refs.pjuLampMat = new THREE.MeshBasicMaterial({ color: 0xfef3c7 });
+    function addPjuPole(pos3, rotY) {
+      const p = new THREE.Group();
+      const st = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.13, 7.2, 6), poleMat);
+      st.position.y = 3.6;
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.1, 2.2), poleMat);
+      arm.position.set(0, 7.1, 0.9);
+      const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.14, 0.72), refs.pjuLampMat);
+      lamp.position.set(0, 7.0, 1.9);
+      p.add(st, arm, lamp);
+      p.position.copy(pos3);
+      p.rotation.y = rotY;
+      scene.add(p);
+    }
+    for (let s = 55; s < helpers.margondaNB.totalLen - 30; s += 55) {
+      const smp = helpers.margondaNB.sampleAtS(s);
+      const rightV = new THREE.Vector3(-smp.dir.z, 0, smp.dir.x);
+      addPjuPole(smp.pos.clone().addScaledVector(rightV, 5.2), rotYFromTangent(smp.dir.x, smp.dir.z));
+    }
+    for (let s = 60; s < helpers.kartiniSB.totalLen - 35; s += 65) {
+      const smp = helpers.kartiniSB.sampleAtS(s);
+      const rightV = new THREE.Vector3(-smp.dir.z, 0, smp.dir.x);
+      addPjuPole(smp.pos.clone().addScaledVector(rightV, 4.65), rotYFromTangent(smp.dir.x, smp.dir.z));
+    }
+
+    // 14. 1,300+ EXACT OSM BUILDING FOOTPRINTS (Merged into 1 Single Draw Call — ZERO Road Overlaps!)
+    const wallPos = [], wallNorm = [], wallCol = [];
+    const palettes = [
+      [0.86, 0.88, 0.91], [0.80, 0.84, 0.89], [0.88, 0.82, 0.76], [0.76, 0.80, 0.86],
+    ];
+    const roofPal = [
+      [0.64, 0.30, 0.22], [0.56, 0.34, 0.25], [0.45, 0.49, 0.56], [0.58, 0.40, 0.26],
+    ];
+
+    (geomData?.buildings || []).forEach((b, idx) => {
+      const ring = b.poly;
+      if (!ring || ring.length < 3) return;
+      const area = b.area || 45;
+      const dist = Math.hypot(b.cx || 0, b.cy || 0);
+      const h = area > 350 ? 9.5 + (idx % 4) * 2.5 : area > 120 ? 6.5 + (idx % 3) * 1.6 : dist < 240 ? 4.8 + (idx % 3) * 1.2 : 4.0 + (idx % 2) * 1.1;
+      const wCol = palettes[idx % palettes.length];
+      const rCol = roofPal[idx % roofPal.length];
+      const pts3 = ring.map(([dx, dy]) => pt(dx, dy, 0));
+
+      for (let i = 0; i < pts3.length; i++) {
+        const p0 = pts3[i];
+        const p1 = pts3[(i + 1) % pts3.length];
+        const ex = p1.x - p0.x, ez = p1.z - p0.z;
+        const len = Math.hypot(ex, ez) || 1;
+        const nx = ez / len, nz = -ex / len;
+        const shade = 0.88 + 0.12 * Math.abs(nx);
+        const verts = [
+          [p0.x, 0, p0.z], [p1.x, 0, p1.z], [p1.x, h, p1.z],
+          [p0.x, 0, p0.z], [p1.x, h, p1.z], [p0.x, h, p0.z],
+        ];
+        verts.forEach((v) => {
+          wallPos.push(v[0], v[1], v[2]);
+          wallNorm.push(nx, 0, nz);
+          wallCol.push(wCol[0] * shade, wCol[1] * shade, wCol[2] * shade);
+        });
+      }
+      const c0 = pts3[0];
+      for (let i = 1; i < pts3.length - 1; i++) {
+        const p1 = pts3[i], p2 = pts3[i + 1];
+        [[c0.x, h, c0.z], [p1.x, h, p1.z], [p2.x, h, p2.z]].forEach((v) => {
+          wallPos.push(v[0], v[1], v[2]);
+          wallNorm.push(0, 1, 0);
+          wallCol.push(rCol[0], rCol[1], rCol[2]);
+        });
+      }
+    });
+
+    if (wallPos.length > 0) {
+      const bg = new THREE.BufferGeometry();
+      bg.setAttribute("position", new THREE.Float32BufferAttribute(wallPos, 3));
+      bg.setAttribute("normal", new THREE.Float32BufferAttribute(wallNorm, 3));
+      bg.setAttribute("color", new THREE.Float32BufferAttribute(wallCol, 3));
+      const bMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0.04, side: THREE.DoubleSide });
+      refs.osmBuildingsMesh = new THREE.Mesh(bg, bMat);
+      refs.osmBuildingsMesh.castShadow = true;
+      refs.osmBuildingsMesh.receiveShadow = true;
+      scene.add(refs.osmBuildingsMesh);
+    }
+
+    // 15. QUEUE & MERGE HEATMAP OVERLAY (Toggleable)
+    const heatSimp = new THREE.Mesh(
+      new THREE.CircleGeometry(28, 32),
+      new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.25, side: THREE.DoubleSide })
+    );
+    heatSimp.rotation.x = -Math.PI / 2;
+    heatSimp.position.copy(pt(juncXY[0], juncXY[1], 0.14));
+    const heatMerge = new THREE.Mesh(
+      new THREE.CircleGeometry(24, 32),
       new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.28, side: THREE.DoubleSide })
     );
-    hmMerge.rotation.x = -Math.PI / 2;
-    hmMerge.position.copy(pt(mergeXY[0], mergeXY[1], 0.11));
-    refs.heatmapGroup.add(hmSimp, hmMerge);
-    refs.heatmapGroup.userData = { hmSimp, hmMerge };
+    heatMerge.rotation.x = -Math.PI / 2;
+    heatMerge.position.copy(pt(mergeXY[0], mergeXY[1], 0.14));
+    refs.heatmapGroup.add(heatSimp, heatMerge);
 
-    // 10. 2-Layer Real Toponymy Labels (100% KAJIAN_1 Verified Landmarks!)
+    scene.add(
+      refs.waterBarrierGroup,
+      refs.permanentMedianGroup,
+      refs.mergeTaperGroup,
+      refs.laybyGroup,
+      refs.wideningGroup,
+      refs.flyoverGroup,
+      refs.signalGroup,
+      refs.heatmapGroup,
+      refs.vehicleGroup,
+      refs.pedestrianGroup,
+      refs.krlTrainGroup
+    );
+
+    // 16. VERIFIED TOPONYMY LABELS (Main vs Detail — Exact Satellite Positions!)
     refs.labelAnchors = [
-      // MAIN LAYER
-      { text: "Simpang 3 Jl. Margonda - Jl. Siliwangi", pos: pt(juncXY[0], juncXY[1], 11.5), tier: "main", kind: "landmark" },
-      { text: "Titik Merge Underpass (INTERAKSI SPACE)", pos: pt(mergeXY[0], mergeXY[1], 10.5), tier: "main", kind: "landmark" },
-      { text: "Underpass Dewi Sartika (1-Arah)", pos: pt(-24, 10, 6.8), tier: "main", kind: "road" },
-      { text: "Tugu Jam Margonda", pos: pt(24, -36.5, 16.0), tier: "main", kind: "landmark" },
-      { text: "Pos Polisi & ATCS", pos: pt(42, 12, 10.2), tier: "main", kind: "landmark" },
-      { text: "Taman Ra. Tribhuana", pos: pt(-34, 38, 7.5), tier: "main", kind: "landmark" },
-      { text: "Rel Ganda KRL (Jakarta-Bogor)", pos: pt(-142, -52, 9.0), tier: "main", kind: "landmark" },
-      { text: "Kali Baru & Bendung 1", pos: pt(64, 148, 6.5), tier: "main", kind: "landmark" },
-      { text: "Jl. Margonda Raya (3+2)", pos: pt(98, 128, 3.8), tier: "main", kind: "road" },
-      { text: "Jl. Raya Kartini (4/2-T)", pos: pt(-62, -175, 3.8), tier: "main", kind: "road" },
-      { text: "Jl. Siliwangi (4 -> 2/2-TT)", pos: pt(175, -34, 3.8), tier: "main", kind: "road" },
-
-      // DETAIL LAYER
-      { text: "Portal Keluar Underpass", pos: pt(portalExitXY[0], portalExitXY[1], 6.0), tier: "detail", kind: "landmark" },
-      { text: "KPP Pratama Depok Sawangan", pos: pt(60, -52, 14.0), tier: "detail", kind: "landmark" },
-      { text: "Shell Siliwangi", pos: pt(277, -13, 8.5), tier: "detail", kind: "landmark" },
-      { text: "Sekolah Mardi Yuana", pos: pt(359, -36, 13.5), tier: "detail", kind: "landmark" },
-      { text: "Halte Biskita Margonda", pos: pt(85, 110, 5.2), tier: "detail", kind: "landmark" },
-      { text: "Halte Biskita Siliwangi", pos: pt(172, -24, 5.2), tier: "detail", kind: "landmark" },
-      { text: "U-Turn Kartini (~200 m)", pos: pt(-82, -210, 4.0), tier: "detail", kind: "road" },
-      { text: "Arah Stasiun Depok Lama (479 m)", pos: pt(-235, -380, 6.0), tier: "detail", kind: "road" },
-      { text: "Arah RS Hermina Depok", pos: pt(435, -76, 5.0), tier: "detail", kind: "road" },
+      // Main tier
+      { text: "Simpang 3 Jl. Margonda - Jl. Siliwangi", pos: pt(juncXY[0], juncXY[1] + 5, 11.5), kind: "road", tier: "main" },
+      { text: "Tugu Jam Margonda (Pulau Segitiga)", pos: pt(tuguPos.dx, tuguPos.dy, 12.2), kind: "landmark", tier: "main" },
+      { text: "Underpass Dewi Sartika (1-Arah)", pos: pt(-24, 10, 6.0), kind: "road", tier: "main" },
+      { text: "Titik Merge Underpass (INTERAKSI SPACE)", pos: pt(mergeXY[0], mergeXY[1], 11.0), kind: "road", tier: "main" },
+      { text: "Jl. Margonda Raya (Utara)", pos: pt(158, 252, 8.5), kind: "road", tier: "main" },
+      { text: "Jl. Raya Kartini (Selatan 4/2-T)", pos: pt(-58, -145, 8.5), kind: "road", tier: "main" },
+      { text: "Jl. Siliwangi (4 -> 2/2-TT)", pos: pt(168, -31, 8.5), kind: "road", tier: "main" },
+      { text: "Rel Ganda KRL Jakarta Kota - Bogor", pos: pt(-158, -110, 10.5), kind: "road", tier: "main" },
+      // Detail tier
+      { text: "Pos Polisi & Tiang ATCS", pos: pt(posPos.dx, posPos.dy, 6.2), kind: "landmark", tier: "detail" },
+      { text: "Taman Ra. Tribhuana", pos: pt(-14, 22, 6.5), kind: "landmark", tier: "detail" },
+      { text: "Kisi Beton Mulut Underpass (Revo Billiard)", pos: pt(-72, -55, 6.5), kind: "landmark", tier: "detail" },
+      { text: "Zebra Cross INTERAKSI SPACE", pos: pt(82, 128, 6.5), kind: "landmark", tier: "detail" },
+      { text: "Bendung 1 Kalibaru (Kali Baru)", pos: pt(bendPos.dx, bendPos.dy, 6.5), kind: "landmark", tier: "detail" },
+      { text: "KPP Pratama Depok Sawangan", pos: pt(kppPos.dx, kppPos.dy, 12.5), kind: "landmark", tier: "detail" },
+      { text: "SPBU Shell Siliwangi", pos: pt(shellPos.dx, shellPos.dy, 8.0), kind: "landmark", tier: "detail" },
+      { text: "Kompleks Mardi Yuana (Utara Jl. Cempaka)", pos: pt(392, 42, 10.5), kind: "landmark", tier: "detail" },
+      { text: "U-Turn Aktif Kartini (Jl. Puri Permata)", pos: pt(-74, -252, 6.0), kind: "landmark", tier: "detail" },
     ];
 
     return refs;
   }
 
-  function applySceneLighting(mode, scene, lights, worldRefs) {
-    const { sunLight, hemiLight, ambientLight } = lights;
-    if (mode === "day") {
-      scene.background = new THREE.Color(0xc2dcf2);
-      scene.fog = new THREE.FogExp2(0xc2dcf2, 0.00062);
-      sunLight.color.setHex(0xfffaf0);
-      sunLight.intensity = 0.94;
-      sunLight.position.set(170, 250, 130);
-      hemiLight.color.setHex(0xe8f4fd);
-      hemiLight.groundColor.setHex(0x5b7060);
-      hemiLight.intensity = 0.6;
-      ambientLight.intensity = 0.28;
-      if (worldRefs.groundMat) worldRefs.groundMat.color.setHex(0x98b292);
-      if (worldRefs.pjuLampMat) worldRefs.pjuLampMat.emissiveIntensity = 0.1;
-    } else if (mode === "sunset") {
-      scene.background = new THREE.Color(0x3a2d4c);
-      scene.fog = new THREE.FogExp2(0x3a2d4c, 0.00084);
-      sunLight.color.setHex(0xfb923c);
-      sunLight.intensity = 0.96;
-      sunLight.position.set(-220, 74, 130);
-      hemiLight.color.setHex(0xfdba74);
-      hemiLight.groundColor.setHex(0x1e293b);
-      hemiLight.intensity = 0.54;
-      ambientLight.intensity = 0.28;
-      if (worldRefs.groundMat) worldRefs.groundMat.color.setHex(0x4b554c);
-      if (worldRefs.pjuLampMat) worldRefs.pjuLampMat.emissiveIntensity = 0.95;
-    } else {
-      scene.background = new THREE.Color(0x0b1324);
-      scene.fog = new THREE.FogExp2(0x0b1324, 0.00092);
-      sunLight.color.setHex(0x93c5fd);
-      sunLight.intensity = 0.45;
-      sunLight.position.set(60, 180, 90);
-      hemiLight.color.setHex(0x334155);
-      hemiLight.groundColor.setHex(0x0f172a);
-      hemiLight.intensity = 0.42;
-      ambientLight.intensity = 0.3;
-      if (worldRefs.groundMat) worldRefs.groundMat.color.setHex(0x1a2634);
-      if (worldRefs.pjuLampMat) worldRefs.pjuLampMat.emissiveIntensity = 1.9;
-    }
+  function updateRoadMarkingStyle(refs, scenario) {
+    const isUpgraded = scenario === "alt2" || scenario === "alt3" || scenario === "alt4";
+    refs.siliwangiCenterSingleGroup.visible = !isUpgraded;
+    refs.siliwangiCenterDoubleGroup.visible = isUpgraded;
   }
 
-  function updateRoadMarkingStyle(worldRefs, scenario) {
-    if (!worldRefs.siliwangiEastMesh) return;
-    const useDoubleYellow = scenario === "alt2" || scenario === "alt3";
-    const targetTex = useDoubleYellow ? worldRefs.tex2TTDoubleYellow : worldRefs.tex2TTSingleWhite;
-    if (worldRefs.siliwangiEastMesh.material.map !== targetTex) {
-      worldRefs.siliwangiEastMesh.material.map = targetTex;
-      worldRefs.siliwangiEastMesh.material.needsUpdate = true;
+  function setSatelliteVisible(refs, visible) {
+    const on = Boolean(visible);
+    if (refs.satelliteMesh) refs.satelliteMesh.visible = on;
+    if (refs.gridHelper) refs.gridHelper.visible = !on;
+    if (refs.localRoadMat) refs.localRoadMat.opacity = on ? 0.24 : 0.96;
+  }
+
+  function applySceneLighting(mode, scene, lights, refs) {
+    if (mode === "night") {
+      scene.background = new THREE.Color(0x0b1222);
+      scene.fog = new THREE.FogExp2(0x0b1222, 0.00055);
+      lights.ambientLight.color.setHex(0x64748b); lights.ambientLight.intensity = 0.42;
+      lights.hemiLight.color.setHex(0x1e293b); lights.hemiLight.groundColor.setHex(0x0f172a); lights.hemiLight.intensity = 0.45;
+      lights.sunLight.color.setHex(0x93c5fd); lights.sunLight.intensity = 0.34;
+      if (refs.groundMat) refs.groundMat.color.setHex(0x1e293b);
+      if (refs.pjuLampMat) refs.pjuLampMat.color.setHex(0xfde047);
+    } else if (mode === "sunset") {
+      scene.background = new THREE.Color(0xf1c29b);
+      scene.fog = new THREE.FogExp2(0xf1c29b, 0.00045);
+      lights.ambientLight.color.setHex(0xffe4c4); lights.ambientLight.intensity = 0.36;
+      lights.hemiLight.color.setHex(0xffd7a8); lights.hemiLight.groundColor.setHex(0x4b5563); lights.hemiLight.intensity = 0.58;
+      lights.sunLight.color.setHex(0xfb923c); lights.sunLight.intensity = 0.95;
+      if (refs.groundMat) refs.groundMat.color.setHex(0x8fa382);
+      if (refs.pjuLampMat) refs.pjuLampMat.color.setHex(0xfef08a);
+    } else {
+      scene.background = new THREE.Color(0xcce2f5);
+      scene.fog = new THREE.FogExp2(0xcce2f5, 0.00032);
+      lights.ambientLight.color.setHex(0xffffff); lights.ambientLight.intensity = 0.32;
+      lights.hemiLight.color.setHex(0xf0f7ff); lights.hemiLight.groundColor.setHex(0x6c806a); lights.hemiLight.intensity = 0.64;
+      lights.sunLight.color.setHex(0xfffaf0); lights.sunLight.intensity = 0.92;
+      if (refs.groundMat) refs.groundMat.color.setHex(0xa2b69c);
+      if (refs.pjuLampMat) refs.pjuLampMat.color.setHex(0xe2e8f0);
     }
   }
 
   window.SIM3D.World = {
     pt,
-    rotYFromTangent,
     buildWorld,
-    applySceneLighting,
     updateRoadMarkingStyle,
+    setSatelliteVisible,
+    applySceneLighting,
   };
 })();
