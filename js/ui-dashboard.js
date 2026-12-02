@@ -584,6 +584,9 @@
     const drawer = document.getElementById("dashboardDrawer");
     const btn = document.getElementById("btnDashboard");
     if (!drawer) return;
+    if (!isOpen && drawer.contains(document.activeElement)) {
+      btn?.focus();
+    }
     drawer.classList.toggle("open", isOpen);
     drawer.setAttribute("aria-hidden", isOpen ? "false" : "true");
     btn?.setAttribute("aria-expanded", isOpen ? "true" : "false");
