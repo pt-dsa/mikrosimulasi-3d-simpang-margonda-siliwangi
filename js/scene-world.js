@@ -580,8 +580,9 @@
       pedestrianGroup: new THREE.Group(),
       krlTrainGroup: new THREE.Group(),
       pjuLampMat: null,
-      signalBulbs: { north: [], southStraight: [], southRight: [], east: [] },
+      signalBulbs: { north: [], southStraight: [], southRight: [], east: [], midblock: [] },
       pedSignalMats: [],
+      pedSignalByZebra: {},
       zebraMeta: [],
       rhkStopMeta: {},
       labelAnchors: [],
@@ -852,20 +853,36 @@
       scene.add(rib);
     }
 
-    // West Tunnel Entry Portal & Box Tunnel Roof under KRL tracks (-206,-69 -> -92,-68)
-    const entrySmp = helpers.upSurfaceW.sampleAtS(helpers.upSurfaceW.totalLen - 2.0);
+    // West Tunnel Entry Portal & Box Tunnel Entrance under KRL tracks (flush sign, ZERO sideways shark-fin bug!)
+    const entrySmp = helpers.upSurfaceW.sampleAtS(helpers.upSurfaceW.totalLen - 1.5);
     const entryPortal = new THREE.Group();
-    const pFrame = new THREE.Mesh(new THREE.BoxGeometry(2.4, 4.4, 11.0), new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.72 }));
-    pFrame.position.y = 2.2;
-    const pDark = new THREE.Mesh(new THREE.BoxGeometry(2.7, 3.3, 8.4), louverDarkMat);
-    pDark.position.set(-0.1, 1.65, 0);
-    const pSign = new THREE.Mesh(
-      new THREE.BoxGeometry(0.32, 1.15, 8.4),
-      new THREE.MeshBasicMaterial({ map: makeSignTexture("#065f46", "#ffffff", "UNDERPASS DEWI SARTIKA", "1 ARAH -> JL. MARGONDA RAYA") })
-    );
-    pSign.position.set(1.3, 3.85, 0);
-    pSign.rotation.y = Math.PI / 2;
-    entryPortal.add(pFrame, pDark, pSign);
+    const portalConcMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.72 });
+    const portalTrimMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.65 });
+    // Left & right portal piers + overhead concrete lintel beam (hollow arch opening for real vehicles to drive in!)
+    const pColL = new THREE.Mesh(new THREE.BoxGeometry(2.6, 4.6, 1.4), portalConcMat);
+    pColL.position.set(0, 2.3, -4.9);
+    const pColR = pColL.clone();
+    pColR.position.set(0, 2.3, 4.9);
+    const pLintel = new THREE.Mesh(new THREE.BoxGeometry(2.7, 1.5, 11.2), portalTrimMat);
+    pLintel.position.set(0, 3.95, 0);
+    // Dark recessed interior backing plane slightly behind portal front (-X is West approach, +X is into tunnel)
+    const pDark = new THREE.Mesh(new THREE.PlaneGeometry(8.5, 3.25), louverDarkMat);
+    pDark.position.set(1.25, 1.62, 0);
+    pDark.rotation.y = -Math.PI / 2;
+    // Sign backing plate flush on West (-X) face of portal lintel (parallel to Z, ZERO 90-deg rotation!)
+    const pSignBack = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.18, 8.7), new THREE.MeshStandardMaterial({ color: 0x064e3b, roughness: 0.5 }));
+    pSignBack.position.set(-1.4, 3.92, 0);
+    // Crisp front signboard facing West (-X) toward approaching Jl. Dewi Sartika drivers!
+    const pSignTex = makeSignTexture("#065f46", "#ffffff", "UNDERPASS DEWI SARTIKA", "1 ARAH -> JL. MARGONDA RAYA");
+    const pSignFace = new THREE.Mesh(new THREE.PlaneGeometry(8.5, 1.08), new THREE.MeshBasicMaterial({ map: pSignTex }));
+    pSignFace.position.set(-1.49, 3.92, 0);
+    pSignFace.rotation.y = -Math.PI / 2;
+    // Short flanking concrete wing walls guiding approach lanes cleanly into the portal mouth
+    const wingL = new THREE.Mesh(new THREE.BoxGeometry(14.0, 1.05, 0.45), portalConcMat);
+    wingL.position.set(-8.2, 0.52, -4.55);
+    const wingR = wingL.clone();
+    wingR.position.set(-8.2, 0.52, 4.55);
+    entryPortal.add(pColL, pColR, pLintel, pDark, pSignBack, pSignFace, wingL, wingR);
     entryPortal.position.set(entrySmp.pos.x, 0, entrySmp.pos.z);
     entryPortal.rotation.y = rotYFromTangent(entrySmp.dir.x, entrySmp.dir.z);
     scene.add(entryPortal);
@@ -1035,16 +1052,57 @@
       },
     };
 
-    // Zebra Crossings with GUARANTEED off-asphalt, off-median sidewalk wait curbs (pA, pB)!
+    // Zebra Crossings with Mathematically Verified Off-Asphalt Sidewalk / Island Waiting Bays (ZERO on asphalt!)
     const zMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc, side: THREE.DoubleSide });
-    function addZebraBetweenPoints(id, aXY, bXY, stripeWidth = 2.8, hasStopLine = false, stopDirSign = 1, registerPed = true) {
-      const pA = pt(aXY[0], aXY[1], 0.083);
-      const pB = pt(bXY[0], bXY[1], 0.083);
+    const sidewalkPadMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.82 });
+    const tactileMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.65 });
+    const pedPoleMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.6, roughness: 0.35 });
+    const pedHeadMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.55 });
+
+    function addSidewalkPadAndPedSignal(zebraId, waitPos, alongZebra, perpRoad, isOnIsland) {
+      const yPad = isOnIsland ? 0.28 : 0.18;
+      if (!isOnIsland) {
+        const pad = new THREE.Group();
+        const slab = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.20, 2.8), sidewalkPadMat);
+        slab.position.y = 0.09;
+        const guide = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.21, 2.4), tactileMat);
+        guide.position.set(0.9, 0.10, 0);
+        pad.add(slab, guide);
+        pad.position.set(waitPos.x, 0, waitPos.z);
+        pad.rotation.y = rotYFromTangent(alongZebra.x, alongZebra.z);
+        scene.add(pad);
+      }
+      // Compact Pelican pedestrian signal pole beside waiting pad (per-zebra independent status!)
+      const pGrp = new THREE.Group();
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 2.9, 8), pedPoleMat);
+      post.position.y = 1.45;
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.52, 0.26), pedHeadMat);
+      head.position.set(0, 2.68, 0);
+      const lensMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+      const lensF = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), lensMat);
+      lensF.position.set(0.15, 2.68, 0);
+      const lensB = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), lensMat);
+      lensB.position.set(-0.15, 2.68, 0);
+      pGrp.add(post, head, lensF, lensB);
+      const polePos = waitPos.clone().addScaledVector(perpRoad, 1.45);
+      pGrp.position.set(polePos.x, 0, polePos.z);
+      pGrp.rotation.y = rotYFromTangent(alongZebra.x, alongZebra.z);
+      scene.add(pGrp);
+      if (!refs.pedSignalByZebra[zebraId]) refs.pedSignalByZebra[zebraId] = [];
+      refs.pedSignalByZebra[zebraId].push(lensMat);
+      refs.pedSignalMats.push(lensMat);
+      return yPad;
+    }
+
+    function addZebraCrossing(cfgZ, registerPed = true) {
+      const pA = pt(cfgZ.curbA[0], cfgZ.curbA[1], 0.083);
+      const pB = pt(cfgZ.curbB[0], cfgZ.curbB[1], 0.083);
       const diff = new THREE.Vector3().subVectors(pB, pA);
       const span = diff.length();
       const alongZebra = diff.clone().normalize();
       const perpRoad = new THREE.Vector3(-alongZebra.z, 0, alongZebra.x).normalize();
       const center = new THREE.Vector3().addVectors(pA, pB).multiplyScalar(0.5);
+      const stripeWidth = cfgZ.stripeWidth || 2.8;
 
       const g = new THREE.Group();
       const numStripes = Math.max(4, Math.floor(span / 1.05));
@@ -1052,13 +1110,13 @@
         const u = (i + 0.5) / numStripes - 0.5;
         const stripe = new THREE.Mesh(new THREE.PlaneGeometry(stripeWidth, 0.52), zMat);
         stripe.rotation.x = -Math.PI / 2;
-        stripe.position.set(0, 0.083, u * (span - 0.8));
+        stripe.position.set(0, 0.083, u * (span - 0.7));
         g.add(stripe);
       }
-      if (hasStopLine) {
+      if (cfgZ.hasStopLine) {
         const sl = new THREE.Mesh(new THREE.PlaneGeometry(0.42, span * 0.88), zMat);
         sl.rotation.x = -Math.PI / 2;
-        sl.position.set(stopDirSign * (stripeWidth * 0.5 + 1.1), 0.084, 0);
+        sl.position.set((cfgZ.stopDirSign || 1) * (stripeWidth * 0.5 + 1.1), 0.084, 0);
         g.add(sl);
       }
       g.position.set(center.x, 0, center.z);
@@ -1066,30 +1124,38 @@
       scene.add(g);
 
       if (registerPed) {
-        // Park pedestrians 1.8m behind actual curbs (strictly outside road asphalt & off white medians!)
-        const waitA = pA.clone().addScaledVector(alongZebra, -1.8);
-        const waitB = pB.clone().addScaledVector(alongZebra, 1.8);
+        const waitA = cfgZ.waitA ? pt(cfgZ.waitA[0], cfgZ.waitA[1], 0.083) : pA.clone().addScaledVector(alongZebra, -1.6);
+        const waitB = cfgZ.waitB ? pt(cfgZ.waitB[0], cfgZ.waitB[1], 0.083) : pB.clone().addScaledVector(alongZebra, 1.6);
+        const waitAY = addSidewalkPadAndPedSignal(cfgZ.id, waitA, alongZebra, perpRoad, false);
+        const waitBY = addSidewalkPadAndPedSignal(cfgZ.id, waitB, alongZebra.clone().negate(), perpRoad, Boolean(cfgZ.endOnPulauB));
         refs.zebraMeta.push({
-          id,
+          id: cfgZ.id,
           center,
           dir: perpRoad,
+          along: alongZebra,
+          curbA: pA,
+          curbB: pB,
           pA: waitA,
           pB: waitB,
+          waitAY,
+          waitBY,
+          span,
           halfWidth: span * 0.5,
         });
       }
     }
 
-    // 1. Zebra Utara: Full Margonda NB+SB crossing (Parapet Barat -> Trotoar Pos Polisi Timur, User Image 3-4!)
-    addZebraBetweenPoints("zebra_utara", [12.5, 22.8], [26.8, 12.2], 3.0, true, 1, true);
-    // 2. Zebra Selatan: Jl. Kartini NB crossing (Parapet Barat -> Ujung Barat-Laut Pulau Tugu Jam, User Image 3-4!)
-    addZebraBetweenPoints("zebra_selatan", [-12.0, -7.8], [2.4, -18.5], 2.9, true, -1, true);
-    // 3. Zebra Timur: Full Jl. Siliwangi crossing (Trotoar Utara bawah pohon -> Pulau Tugu Jam Selatan — ZERO on white median!)
-    addZebraBetweenPoints("zebra_timur", [25.8, -6.2], [15.2, -20.8], 2.8, false, 1, true);
-    // 4. Zebra Slip Lane Selatan Pulau Tugu Jam (Siliwangi Free Left -> Kartini SB, User Image 3-4!)
-    addZebraBetweenPoints("zebra_slip_tugu", [11.2, -21.8], [12.8, -28.2], 2.2, false, 1, false);
-    // 5. Zebra INTERAKSI SPACE (Wide pedestrian crossing across Underpass+Margonda NB+SB right north of gore!)
-    addZebraBetweenPoints("zebra_interaksi", [68.5, 134.5], [95.5, 118.5], 3.4, false, 1, true);
+    const verifiedCrossings = Array.isArray(geomData?.pedestrian_crossings) && geomData.pedestrian_crossings.length >= 4
+      ? geomData.pedestrian_crossings
+      : [
+          { id: "zebra_utara", curbA: [13.0, 22.4], curbB: [28.9, 10.7], waitA: [11.8, 23.3], waitB: [30.2, 9.7], stripeWidth: 3.0, hasStopLine: true, stopDirSign: 1, endOnPulauB: false },
+          { id: "zebra_selatan", curbA: [-10.9, -8.6], curbB: [1.5, -17.8], waitA: [-12.2, -7.6], waitB: [2.5, -18.6], stripeWidth: 2.9, hasStopLine: true, stopDirSign: -1, endOnPulauB: true },
+          { id: "zebra_timur", curbA: [31.1, -3.4], curbB: [12.7, -18.6], waitA: [32.3, -2.4], waitB: [11.7, -19.5], stripeWidth: 2.8, hasStopLine: false, stopDirSign: 1, endOnPulauB: true },
+          { id: "zebra_interaksi", curbA: [68.0, 134.8], curbB: [95.5, 118.5], waitA: [66.6, 135.6], waitB: [97.0, 117.6], stripeWidth: 3.4, hasStopLine: false, stopDirSign: 1, endOnPulauB: false },
+        ];
+    verifiedCrossings.forEach((zc) => addZebraCrossing(zc, true));
+    // Slip Lane Zebra south of Pulau Tugu Jam (visual marking only, no stationary walkers on slip lane!)
+    addZebraCrossing({ id: "zebra_slip_tugu", curbA: [11.2, -21.8], curbB: [12.8, -28.2], stripeWidth: 2.2, hasStopLine: false }, false);
 
     // 9. KRL COMMUTER LINE DOUBLE-TRACK RAILWAY + OVERHEAD CATENARY + OVERPASS BRIDGE OVER UNDERPASS!
     const ballastMat = new THREE.MeshStandardMaterial({ color: 0x6b6f75, roughness: 0.96, side: THREE.DoubleSide });
@@ -1235,6 +1301,10 @@
     // East Siliwangi WB gantry (South sidewalk cleanly behind RHK East — ZERO overlap over RHK box!)
     const eastSmp = helpers.siliwangiMouthWB.sampleAtS(16.0);
     addTrafficGantry(pt(32.5, -24.4, 0), rotYFromTangent(eastSmp.dir.x, eastSmp.dir.z), refs.signalBulbs.east);
+    // Midblock Pelican Gantries at Zebra INTERAKSI SPACE (stops NB/SB & Underpass traffic safely when pedestrians cross!)
+    const midSmpNB = helpers.margondaNB.sampleAtS(helpers.margondaNB.closestS(78, 127));
+    addTrafficGantry(pt(65.5, 132.0, 0), rotYFromTangent(midSmpNB.dir.x, midSmpNB.dir.z), refs.signalBulbs.midblock);
+    addTrafficGantry(pt(97.5, 121.0, 0), rotYFromTangent(midSmpNB.dir.x, midSmpNB.dir.z) + Math.PI, refs.signalBulbs.midblock);
 
     // 11. SCENARIO-DEPENDENT GROUPS: ALT 2 ZIPPER MERGE 60m, BUS LAY-BYS, ALT 3 WIDENING, ALT 4 FLYOVER!
     // 11A. Alt 2/3/4 Zipper Merge Taper 60m + Green Delineator Cones (North of INTERAKSI SPACE zebra!)

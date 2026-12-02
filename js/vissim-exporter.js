@@ -382,6 +382,7 @@
       <div class="vissim-stat"><span>Pelican &amp; Car-Following</span><strong>Pelican ${p.pelican}d | Wiedemann-74</strong></div>
     `;
 
+    window.SIM3D.Glossary?.decorate?.(dlg);
     dlg.showModal();
   }
 

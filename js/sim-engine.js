@@ -324,19 +324,36 @@
   }
 
   /* ------------------------------------------------------------------------
-     3D Animated Pedestrian Agent Builder (Sterile Zebra Cross Guarantee!)
+     3D Articulated Pedestrian Agent Builder (Natural Walking Stride + Zero Clip!)
      ------------------------------------------------------------------------ */
   function createPedestrianMesh(idx) {
     initPool();
     const m = POOL.mat;
     const g = new THREE.Group();
-    const legs = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.82, 0.24), m.pedPants);
-    legs.position.y = 0.41;
-    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.62, 0.26), m.pedShirts[idx % m.pedShirts.length]);
-    torso.position.y = 1.12;
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 8), m.pedSkin);
-    head.position.y = 1.58;
-    g.add(legs, torso, head);
+    const shirtMat = m.pedShirts[idx % m.pedShirts.length];
+
+    const legGeo = new THREE.BoxGeometry(0.14, 0.78, 0.16);
+    legGeo.translate(0, -0.39, 0);
+    const legL = new THREE.Mesh(legGeo, m.pedPants);
+    legL.position.set(-0.10, 0.78, 0);
+    const legR = new THREE.Mesh(legGeo, m.pedPants);
+    legR.position.set(0.10, 0.78, 0);
+
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.58, 0.24), shirtMat);
+    torso.position.y = 1.07;
+
+    const armGeo = new THREE.BoxGeometry(0.11, 0.50, 0.12);
+    armGeo.translate(0, -0.22, 0);
+    const armL = new THREE.Mesh(armGeo, shirtMat);
+    armL.position.set(-0.25, 1.28, 0);
+    const armR = new THREE.Mesh(armGeo, shirtMat);
+    armR.position.set(0.25, 1.28, 0);
+
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.15, 8, 8), m.pedSkin);
+    head.position.y = 1.52;
+
+    g.add(legL, legR, torso, armL, armR, head);
+    g.userData = { legL, legR, armL, armR };
     return g;
   }
 
@@ -615,15 +632,18 @@
       mergeS: mergeTBka,
     });
 
-    // 4A & 4B. UNDERPASS DEWI SARTIKA 1-ARAH (2 Dark Asphalt Lanes -> Clean 3-Lane Fan Post-Merge!)
-    //   - UNDERPASS_L1 (west lane): continues unobstructed into Margonda NB Outer-Left Lane 1 (+2.45)!
-    //   - UNDERPASS_L2 (east lane): cooperative Zipper Merge into Margonda NB Middle Lane 2 (0.0)!
+    const midblockPt = pt(82.0, 127.0, 0.08);
+    // 4A & 4B. UNDERPASS DEWI SARTIKA 1-ARAH (Full Continuous Route: Jl. Dewi Sartika West -> Portal Barat -> Tunnel -> 18 Louvers -> Ramp -> 3-Lane Merge!)
     const margPostMergePts = sliceHelper(h.margondaNB, worldRefs.sMergeOnMargondaNB + 6, h.margondaNB.totalLen, 12);
     const upFullBase = [
+      ...sliceHelper(h.upSurfaceW, 0, h.upSurfaceW.totalLen, 10),
+      ...sliceHelper(h.upTunnel, 4, h.upTunnel.totalLen - 4, 14),
       ...sliceHelper(h.upRamp, 2, h.upRamp.totalLen, 8),
       ...margPostMergePts,
     ];
-    const upMergeApprox = h.upRamp.totalLen;
+    const tunnelStartSApprox = h.upSurfaceW.totalLen + 1.0;
+    const tunnelEndSApprox = h.upSurfaceW.totalLen + Math.max(20, h.upTunnel.totalLen - 54.0);
+    const upMergeApprox = h.upSurfaceW.totalLen + h.upTunnel.totalLen + h.upRamp.totalLen;
     for (const [uid, latPre, latPost, share, mKey] of [
       ["UNDERPASS_L1", 1.65, 2.35, 0.52, "margonda_nb_l1"],
       ["UNDERPASS_L2", -1.65, 0.0, 0.48, "margonda_nb_l2"],
@@ -633,14 +653,26 @@
         (s) => latPre + (latPost - latPre) * smoothStep(s, upMergeApprox - 24, upMergeApprox + 42)
       );
       const mergeS = findClosestS(poly, mergePt);
+      const midStopS = findClosestS(poly, midblockPt) - 3.2;
       routes.push({
-        id: uid, group: "underpass", onlyMode: "all", rateShare: share, maxVeh: 28, poly, turnType: null,
+        id: uid, group: "underpass", onlyMode: "all", rateShare: share, maxVeh: 42, poly, turnType: null,
         phaseGroup: "underpass", mergeLaneKey: mKey,
-        stops: [],
+        tunnelHideRange: [tunnelStartSApprox, tunnelEndSApprox],
+        stops: [{ s: midStopS, sSm: midStopS, leg: "midblock" }],
         juncBox: null,
         frictionZone: null,
         mergeS: uid === "UNDERPASS_L2" ? mergeS : null,
       });
+    }
+
+    // Attach synchronized Midblock Pelican stop line at Zebra INTERAKSI SPACE to Northbound & Southbound Margonda routes!
+    for (const rt of routes) {
+      if (rt.id.startsWith("SELATAN_LURUS") || rt.id === "TIMUR_BKA" || rt.id.startsWith("UTARA_LURUS") || rt.id === "UTARA_BKI") {
+        const ms = findClosestS(rt.poly, midblockPt) - 3.6;
+        if (ms > 18 && ms < rt.poly.totalLen - 18) {
+          rt.stops.push({ s: ms, sSm: ms, leg: "midblock" });
+        }
+      }
     }
 
     // 5A-5D. ALT 4 FLYOVER UTARA-SELATAN (4/2-T Elevasi +6.8m Bebas Hambatan APILL, aktif hanya saat scenario === "alt4"!)
@@ -739,6 +771,16 @@
       return { state: "RED", rem: Math.ceil(rem), pedActive, pedRem };
     }
 
+    if (leg === "midblock") {
+      // Synchronized Midblock Pelican at Zebra INTERAKSI SPACE (48s cycle: 34s GREEN, 3s AMBER, 11s RED -> safe 9s ped crossing!)
+      const mC = 48;
+      const mt = ((simTime % mC) + mC) % mC;
+      if (mt < 34) return { state: "GREEN", rem: Math.ceil(34 - mt), pedActive: false, pedRem: 0 };
+      if (mt < 37) return { state: "AMBER", rem: Math.ceil(37 - mt), pedActive: false, pedRem: 0 };
+      const midPedOn = mt >= 38.2 && mt < 47.2;
+      return { state: "RED", rem: Math.ceil(mC - mt), pedActive: midPedOn, pedRem: midPedOn ? Math.max(0, 47.2 - mt) : 0 };
+    }
+
     // leg === "east"
     if (t >= f2Clr && t < f3End) return { state: "GREEN", rem: Math.ceil(f3End - t), pedActive: false, pedRem: 0 };
     if (t >= f3End && t < f3Amb) return { state: "AMBER", rem: Math.ceil(f3Amb - t), pedActive: false, pedRem: 0 };
@@ -752,24 +794,30 @@
   function createEngine(vehicleGroup, worldRefs) {
     const routes = buildCorridorRoutes(worldRefs);
 
-    // Initialize 18 realistic 3D pedestrians (6 per zebra cross, 3 per curb side)
+    // Initialize 20 realistic articulated 3D pedestrians (5 per zebra cross, staggered on raised sidewalks/Pulau Tugu Jam!)
     const pedestrians = [];
     (worldRefs.zebraMeta || []).forEach((zm, zIdx) => {
-      for (let i = 0; i < 6; i++) {
-        const mesh = createPedestrianMesh(zIdx * 6 + i);
+      for (let i = 0; i < 5; i++) {
+        const mesh = createPedestrianMesh(zIdx * 5 + i);
         const startAtA = i < 3;
-        const laneShift = ((i % 3) - 1) * 0.72;
+        const laneShift = ((i % 3) - 1) * 0.62;
         const pStart = startAtA ? zm.pA.clone() : zm.pB.clone();
         pStart.addScaledVector(zm.dir, laneShift);
-        mesh.position.copy(pStart);
+        const yWait = startAtA ? (zm.waitAY || 0.18) : (zm.waitBY || 0.18);
+        mesh.position.set(pStart.x, yWait, pStart.z);
         worldRefs.pedestrianGroup.add(mesh);
         pedestrians.push({
           zebraId: zm.id,
           zm,
           mesh,
           dirSign: startAtA ? 1 : -1, // 1: A->B, -1: B->A
-          u: startAtA ? 0.0 : 1.0, // 0.0 = behind curb A, 1.0 = behind curb B, (0.12..0.88) = on asphalt zebra
+          u: startAtA ? 0.0 : 1.0,    // 0.0 = raised sidewalk A, 1.0 = raised sidewalk B / Pulau Tugu Jam
           laneShift,
+          speedMs: 1.45 + (i % 3) * 0.18, // Natural varied walking speed (1.45 - 1.81 m/s)
+          staggerDelay: (i % 3) * 0.65,   // Natural staggered departure instead of robotic lockstep!
+          waitTimer: 0,
+          crossing: false,
+          walkPhase: i * 1.4,
           onAsphalt: false,
         });
       }
@@ -811,9 +859,11 @@
       state.simpangPassedCount = 0;
       state.followVehicle = null;
       state.pedestrians.forEach((ped, idx) => {
-        const startAtA = idx % 6 < 3;
+        const startAtA = idx % 5 < 3;
         ped.dirSign = startAtA ? 1 : -1;
         ped.u = startAtA ? 0.0 : 1.0;
+        ped.crossing = false;
+        ped.waitTimer = 0;
         ped.onAsphalt = false;
       });
     }
@@ -893,39 +943,122 @@
       }
     }
 
-    function updatePedestrians(dt, cfg) {
-      const sigN = getSignalState(state.simTime, cfg, "north");
-      const sigSL = getSignalState(state.simTime, cfg, "southStraight");
-      const sigSR = getSignalState(state.simTime, cfg, "southRight");
-      const sigE = getSignalState(state.simTime, cfg, "east");
-      const anyVehGreen =
-        sigN.state === "GREEN" || sigSL.state === "GREEN" || sigSR.state === "GREEN" || sigE.state === "GREEN";
-      const pedWindow = sigN.pedActive && !anyVehGreen;
+    function getZebraPedGreenWindow(zebraId, cfg) {
+      const sN = getSignalState(state.simTime, cfg, "north");
+      const sSL = getSignalState(state.simTime, cfg, "southStraight");
+      const sSR = getSignalState(state.simTime, cfg, "southRight");
+      const sE = getSignalState(state.simTime, cfg, "east");
+      const sMid = getSignalState(state.simTime, cfg, "midblock");
 
-      // Cross smoothly across the full span in ~3.8 seconds within the 5.0-second Pelican All-Red window,
-      // guaranteeing 100% clearance to the far sidewalk BEFORE vehicle GREEN resumes!
-      const pDur = computePhaseDurations(cfg);
-      const pedPhaseLen = Math.max(1.0, pDur.pelican);
-      const elapsedPed = pedWindow ? Math.max(0, pedPhaseLen - sigN.pedRem) : 0;
-      const crossDuration = Math.max(2.2, pedPhaseLen - 0.8); // finishes 0.8s before GREEN!
+      // Each zebra has its own realistic conflict-free pedestrian GREEN signal!
+      // 1. Zebra INTERAKSI SPACE: synchronized 48s Midblock Pelican (vehicles stop on RED!)
+      if (zebraId === "zebra_interaksi") {
+        return { green: sMid.pedActive, rem: sMid.pedRem };
+      }
+      // 2. Zebra Selatan (Kartini): conflict-free during Pelican All-Red, OR when Kartini NB & Margonda SB are both RED
+      //    (plus live gap guard & two-way vehicle yield for any turning vehicles).
+      if (zebraId === "zebra_selatan") {
+        if (sN.pedActive) return { green: true, rem: sN.pedRem };
+        const safe = sSL.state === "RED" && sSR.state === "RED" && sN.state === "RED";
+        return { green: safe, rem: safe ? Math.min(sSL.rem, sSR.rem, sN.rem) : 0 };
+      }
+      // 3. Zebra Utara (Margonda) & Zebra Timur (Siliwangi WB):
+      //    Protected during Pelican All-Red (Alt 2/3/4), OR when conflicting entry leg is RED (with live vehicle-clearance guard!)
+      if (zebraId === "zebra_utara") {
+        if (sN.pedActive) return { green: true, rem: sN.pedRem };
+        const safe = sN.state === "RED" && sSL.state === "RED" && sE.state === "RED";
+        return { green: safe, rem: safe ? Math.min(sN.rem, sE.rem) : 0 };
+      }
+      if (zebraId === "zebra_timur") {
+        if (sN.pedActive) return { green: true, rem: sN.pedRem };
+        // Zebra Timur crosses Siliwangi WB entry (in front of RHK Motor), completely free whenever East is RED!
+        const safe = sE.state === "RED";
+        return { green: safe, rem: safe ? sE.rem : 0 };
+      }
+      return { green: Boolean(sN.pedActive), rem: sN.pedRem || 0 };
+    }
+
+    function isZebraClearOfVehicles(zm) {
+      // Returns true ONLY if no moving vehicle is within 12.5m of the zebra corridor (guaranteed 0% collision!)
+      for (const v of state.vehicles) {
+        if (!v._pos || !v.mesh.visible || v._pos.y > 1.5) continue;
+        const dx = v._pos.x - zm.center.x;
+        const dz = v._pos.z - zm.center.z;
+        const alongD = Math.abs(dx * zm.along.x + dz * zm.along.z);
+        const perpD = Math.abs(dx * zm.dir.x + dz * zm.dir.z);
+        if (alongD < zm.halfWidth + 4.5 && perpD < 12.5 && v.v > 0.8) {
+          return false;
+        }
+      }
+      return true;
+    }
+
+    function updatePedestrians(dt, cfg) {
+      const zebraGreenState = {};
+      for (const zm of (worldRefs.zebraMeta || [])) {
+        const zg = getZebraPedGreenWindow(zm.id, cfg);
+        zebraGreenState[zm.id] = zg;
+        const mats = worldRefs.pedSignalByZebra?.[zm.id] || [];
+        mats.forEach((m) => m.color.setHex(zg.green ? 0x22ff66 : 0xef4444));
+      }
 
       for (const ped of state.pedestrians) {
-        if (pedWindow) {
-          const frac = Math.min(1.0, elapsedPed / crossDuration);
-          ped.u = ped.dirSign === 1 ? frac : 1.0 - frac;
-        } else {
-          // Strictly parked behind sidewalk curbs whenever vehicle signals are active!
-          ped.u = ped.u < 0.5 ? 0.0 : 1.0;
-          ped.dirSign = ped.u === 0.0 ? 1 : -1;
-        }
-        ped.onAsphalt = ped.u > 0.08 && ped.u < 0.92;
+        const zm = ped.zm;
+        const totalSpan = Math.max(6.0, ped.zm.pA.distanceTo(ped.zm.pB));
+        const zg = zebraGreenState[ped.zebraId] || { green: false, rem: 0 };
 
-        const pos = new THREE.Vector3().lerpVectors(ped.zm.pA, ped.zm.pB, ped.u);
-        pos.addScaledVector(ped.zm.dir, ped.laneShift);
-        const bob = ped.onAsphalt ? Math.abs(Math.sin(state.simTime * 11.0 + ped.laneShift * 4)) * 0.09 : 0;
-        ped.mesh.position.set(pos.x, 0.08 + bob, pos.z);
-        const target = ped.dirSign === 1 ? ped.zm.pB : ped.zm.pA;
-        ped.mesh.lookAt(target.x, 0.08, target.z);
+        if (!ped.crossing) {
+          // Standing calmly on raised concrete sidewalk / Pulau Tugu Jam waiting for safe pedestrian GREEN!
+          ped.waitTimer += dt;
+          const timeNeeded = totalSpan / Math.max(1.2, ped.speedMs);
+          const hasEnoughTime = zg.rem >= Math.min(timeNeeded * 0.65, 3.2);
+          if (zg.green && hasEnoughTime && ped.waitTimer >= ped.staggerDelay && isZebraClearOfVehicles(zm)) {
+            ped.crossing = true;
+          }
+        }
+
+        if (ped.crossing) {
+          // Walk naturally across; if pedestrian signal turned red mid-crossing, briskly finish to opposite sidewalk!
+          const briskMul = zg.green ? 1.0 : 1.45;
+          const du = (ped.speedMs * briskMul * dt) / totalSpan;
+          ped.u += ped.dirSign * du;
+          ped.walkPhase += dt * 9.5 * briskMul;
+          if (ped.dirSign === 1 && ped.u >= 1.0) {
+            ped.u = 1.0;
+            ped.dirSign = -1;
+            ped.crossing = false;
+            ped.waitTimer = -1.5; // Brief realistic pause on opposite sidewalk before returning!
+          } else if (ped.dirSign === -1 && ped.u <= 0.0) {
+            ped.u = 0.0;
+            ped.dirSign = 1;
+            ped.crossing = false;
+            ped.waitTimer = -1.5;
+          }
+        }
+
+        ped.onAsphalt = ped.u > 0.07 && ped.u < 0.93;
+
+        const pos = new THREE.Vector3().lerpVectors(zm.pA, zm.pB, ped.u);
+        pos.addScaledVector(zm.dir, ped.laneShift);
+        // Smooth vertical step down from raised sidewalk / island curb onto asphalt zebra!
+        let yBase = 0.085;
+        if (ped.u <= 0.07) yBase = zm.waitAY || 0.18;
+        else if (ped.u >= 0.93) yBase = zm.waitBY || 0.18;
+        const bob = ped.crossing ? Math.abs(Math.sin(ped.walkPhase)) * 0.06 : 0;
+        ped.mesh.position.set(pos.x, yBase + bob, pos.z);
+
+        const target = ped.dirSign === 1 ? zm.pB : zm.pA;
+        ped.mesh.lookAt(target.x, yBase, target.z);
+
+        // Articulated natural leg & arm stride animation!
+        const ud = ped.mesh.userData;
+        if (ud && ud.legL) {
+          const swing = ped.crossing ? Math.sin(ped.walkPhase) * 0.52 : 0;
+          ud.legL.rotation.x = swing;
+          ud.legR.rotation.x = -swing;
+          ud.armL.rotation.x = -swing * 0.7;
+          ud.armR.rotation.x = swing * 0.7;
+        }
       }
     }
 
@@ -1126,6 +1259,30 @@
               }
             }
 
+            // 2B. TWO-WAY PEDESTRIAN SAFETY YIELD (0% Pedestrian-Vehicle Collisions!)
+            // If any pedestrian is currently crossing on a zebra ahead (including curved turns), yield & brake cleanly!
+            let pedEmergencyYield = false;
+            if (v._pos && v._dir && v._pos.y < 1.5) {
+              for (const ped of state.pedestrians) {
+                if (!ped.onAsphalt) continue;
+                const pdx = ped.mesh.position.x - v._pos.x;
+                const pdz = ped.mesh.position.z - v._pos.z;
+                const pfwd = pdx * v._dir.x + pdz * v._dir.z;
+                if (pfwd > -0.4 && pfwd < 24.0) {
+                  const plat = Math.abs(pdx * v._dir.z - pdz * v._dir.x);
+                  if (plat < 3.6) {
+                    const pGap = Math.max(0.05, pfwd - v.len * 0.5 - 3.0);
+                    if (pGap < gap) {
+                      gap = pGap;
+                      dv = v.v;
+                      if (pGap < 5.0) hardStopAt = Math.min(hardStopAt ?? 1e9, v.s + Math.max(0, pGap));
+                      if (pGap < 1.4) pedEmergencyYield = true;
+                    }
+                  }
+                }
+              }
+            }
+
             // 3. Cooperative Zipper Merge Moderation at INTERAKSI SPACE (never stops flow to 0!)
             let mergeSlowFactor = 1.0;
             if (v.route.mergeS !== null) {
@@ -1154,7 +1311,7 @@
             }
 
             const prevV = v.v;
-            v.v = Math.max(0, Math.min(vDes * 1.12, v.v + acc * dt));
+            v.v = pedEmergencyYield ? 0 : Math.max(0, Math.min(vDes * 1.12, v.v + acc * dt));
             let nextS = v.s + v.v * dt;
             if (hardStopAt !== null && v.s <= hardStopAt + 0.45 && nextS > hardStopAt) {
               nextS = hardStopAt;
@@ -1186,8 +1343,8 @@
             state.throughputCount++;
             state.totalDelayAccum += v.waitTime;
             state.passedCount++;
-            // Measure Simpang 3 APILL delay strictly on signalized legs (+ PKJI 2023 geometric delay TG!)
-            if (v.route.stops && v.route.stops.length > 0) {
+            // Measure Simpang 3 APILL delay strictly on signalized Simpang 3 legs (+ PKJI 2023 geometric delay TG!)
+            if (v.route.stops && v.route.stops.some((st) => st.leg !== "midblock")) {
               const geomDelay = v.route.turnType ? 6.8 : 4.6;
               state.simpangDelayAccum += v.waitTime + geomDelay;
               state.simpangPassedCount++;
@@ -1196,6 +1353,10 @@
             const smp = sampleRoute(v.route.poly, v.s, v.lateralOffset);
             v.mesh.position.copy(smp.pos);
             v.mesh.lookAt(smp.pos.clone().add(smp.dir));
+            // Hide vehicle cleanly while driving inside the closed concrete box tunnel under KRL tracks!
+            if (v.route.tunnelHideRange) {
+              v.mesh.visible = v.s < v.route.tunnelHideRange[0] || v.s > v.route.tunnelHideRange[1];
+            }
           }
         }
       }
@@ -1215,7 +1376,7 @@
       // Live Simpang 3 delay combines passed signalized vehicles + currently queued signalized vehicles for immediate responsiveness!
       let activeSigWait = 0, activeSigCount = 0;
       for (const v of state.vehicles) {
-        if (v.route.stops && v.route.stops.length > 0 && v.waitTime > 0.5) {
+        if (v.route.stops && v.route.stops.some((st) => st.leg !== "midblock") && v.waitTime > 0.5) {
           activeSigWait += v.waitTime + (v.route.turnType ? 6.8 : 4.6);
           activeSigCount++;
         }

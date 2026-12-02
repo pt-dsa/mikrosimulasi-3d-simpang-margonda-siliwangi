@@ -315,6 +315,7 @@
       dj_2031: Number((p.dj_2031 * peakRatio).toFixed(3)),
       dj_2036: Number((p.dj_2036 * peakRatio).toFixed(3)),
       dj_2041: Number((p.dj_2041 * peakRatio).toFixed(3)),
+      dj_2046: Number(((p.dj_2046 || p.dj_2041 * 1.1481) * peakRatio).toFixed(3)),
     }));
     ssot.kinerja_merge_underpass = (ssot.kinerja_merge_underpass || []).map((m) => ({
       ...m,
@@ -322,6 +323,7 @@
       vc_2031: Number((m.vc_2031 * peakRatio).toFixed(3)),
       vc_2036: Number((m.vc_2036 * peakRatio).toFixed(3)),
       vc_2041: Number((m.vc_2041 * peakRatio).toFixed(3)),
+      vc_2046: Number(((m.vc_2046 || m.vc_2041 * 1.1481) * peakRatio).toFixed(3)),
     }));
 
     nextBundle.meta = {

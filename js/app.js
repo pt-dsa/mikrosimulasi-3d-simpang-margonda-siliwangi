@@ -84,10 +84,12 @@
     el.textContent = p.overlap
       ? `Siklus ${p.cycleLen}d (Overlap): F1 Utara+Sel.Lurus ${p.gNorth}d | F2 Sel.Penuh ${p.gSouth}d | F3 Timur ${p.gEast}d | Lost ${p.lost}d | Pelican ${p.pelican}d`
       : `Siklus ${p.cycleLen}d (3 Fase): F1 Utara ${p.gNorth}d | F2 Selatan ${p.gSouth}d | F3 Timur ${p.gEast}d | Lost ${p.lost}d | Pelican ${p.pelican}d`;
+    window.SIM3D.Glossary?.decorate?.(el);
   }
 
   function updateSignalVisuals() {
     const applyGantry = (list, st) => {
+      if (!list || !list.length) return;
       const idx = { RED: 0, AMBER: 1, GREEN: 2 }[st];
       const onCols = [0xff2a2a, 0xffb800, 0x22ff66];
       const offCols = [0x3b0a0a, 0x3b2a00, 0x063b17];
@@ -98,19 +100,25 @@
     const sSL = engine.getSignalState(CFG, "southStraight");
     const sSR = engine.getSignalState(CFG, "southRight");
     const sE = engine.getSignalState(CFG, "east");
+    const sM = engine.getSignalState(CFG, "midblock");
 
     applyGantry(worldRefs.signalBulbs.north, sN.state);
     applyGantry(worldRefs.signalBulbs.southStraight, sSL.state);
     applyGantry(worldRefs.signalBulbs.southRight, sSR.state);
     applyGantry(worldRefs.signalBulbs.east, sE.state);
+    applyGantry(worldRefs.signalBulbs.midblock, sM.state);
 
+    // Per-zebra pedestrian signal lenses are synchronized per leg inside sim-engine.js (pedSignalByZebra)
     const pedOn = Boolean(sN.pedActive);
-    worldRefs.pedSignalMats.forEach((pm) => pm.color.setHex(pedOn ? 0x22ff66 : 0xef4444));
+    const midPedOn = Boolean(sM.pedActive);
     const pedBadge = document.getElementById("pedPhaseBadge");
     if (pedBadge) {
-      pedBadge.hidden = !pedOn;
+      pedBadge.hidden = !(pedOn || midPedOn);
       const pedLbl = document.getElementById("lblPedPhase");
-      if (pedLbl && pedOn) pedLbl.textContent = `PELICAN PEJALAN KAKI (${Math.ceil(sN.pedRem)}d)`;
+      if (pedLbl) {
+        if (pedOn) pedLbl.textContent = `PELICAN SIMPANG (${Math.ceil(sN.pedRem)}d)`;
+        else if (midPedOn) pedLbl.textContent = `PELICAN INTERAKSI SPACE (${Math.ceil(sM.pedRem)}d)`;
+      }
     }
 
     const colCss = { GREEN: "#10b981", AMBER: "#f59e0b", RED: "#ef4444" };
@@ -311,6 +319,7 @@
         <div class="ssot-highlight-pill">
           Hambatan Samping: ${(ssot.hambatan_total?.skor_eksisting || 724).toFixed(1).replace(".", ",")} &rarr; ${(ssot.hambatan_total?.skor_terkelola || 342).toFixed(1).replace(".", ",")} (${ssot.hambatan_total?.kelas_terkelola || "Sedang"})
         </div>`;
+      window.SIM3D.Glossary?.decorate?.(box);
       return;
     }
 
@@ -319,17 +328,18 @@
         .map((m, idx) => {
           const tag = ["Alt 0", "Alt 1", "Alt 2*", "Alt 3", "Alt 4"][idx] || `Alt ${idx}`;
           const hl = idx === 2 ? ' style="font-weight:800;color:var(--accent-green)"' : "";
-          return `<tr${hl}><td>${tag}</td><td>${m.vc_2026.toFixed(3).replace(".", ",")}</td><td>${m.taper_m}m</td><td>${m.los_2026}</td></tr>`;
+          return `<tr${hl}><td>${tag}</td><td>${m.vc_2026.toFixed(3).replace(".", ",")}</td><td>${(m.vc_2046 ?? m.vc_2041).toFixed(3).replace(".", ",")}</td><td>${m.los_2026}/${m.los_2046 || m.los_2041}</td></tr>`;
         })
         .join("");
       box.innerHTML = `
         <table>
-          <thead><tr><th>Merge</th><th>V/C 26</th><th>Taper</th><th>LOS</th></tr></thead>
+          <thead><tr><th>Merge</th><th>V/C 26</th><th>V/C 46</th><th>LOS</th></tr></thead>
           <tbody>${rows}</tbody>
         </table>
         <div class="ssot-highlight-pill">
           Zipper Taper 1:15 (${ssot.kinerja_merge_underpass?.[2]?.taper_m || 60} m) di INTERAKSI SPACE menurunkan V/C Merge ke ${(ssot.kinerja_merge_underpass?.[2]?.vc_2026 || 0.68).toFixed(3).replace(".", ",")} (LOS C).
         </div>`;
+      window.SIM3D.Glossary?.decorate?.(box);
       return;
     }
 
@@ -337,22 +347,25 @@
       .map((p, idx) => {
         const tag = ["Alt 0", "Alt 1", "Alt 2*", "Alt 3", "Alt 4"][idx] || `Alt ${idx}`;
         const hl = idx === 2 ? ' style="font-weight:800;color:var(--accent-green)"' : "";
-        return `<tr${hl}><td>${tag}</td><td>${p.dj_2026.toFixed(3).replace(".", ",")}</td><td>${p.dj_2041.toFixed(3).replace(".", ",")}</td><td>${p.los_2026}/${p.los_2041}</td></tr>`;
+        const dj46 = p.dj_2046 ?? p.dj_2041;
+        const los46 = p.los_2046 || p.los_2041;
+        return `<tr${hl}><td>${tag}</td><td>${p.dj_2026.toFixed(3).replace(".", ",")}</td><td>${dj46.toFixed(3).replace(".", ",")}</td><td>${p.los_2026}/${los46}</td></tr>`;
       })
       .join("");
 
     box.innerHTML = `
       <table>
-        <thead><tr><th>Skenario</th><th>DJ 26</th><th>DJ 41</th><th>LOS</th></tr></thead>
+        <thead><tr><th>Skenario</th><th>DJ 26</th><th>DJ 46</th><th>LOS</th></tr></thead>
         <tbody>${rows}</tbody>
       </table>
       ${
         alt2Ek
           ? `<div class="ssot-highlight-pill">
-              Alt 2*: BCR ${alt2Ek.bcr.toFixed(2).replace(".", ",")} | IRR ${alt2Ek.irr_pct.toFixed(1).replace(".", ",")}% | NPV Rp${(alt2Ek.npv / 1e9).toFixed(2).replace(".", ",")} M | MCA ${mcaAlt2 ? mcaAlt2.toFixed(2).replace(".", ",") : "-"}
+              Alt 2* (20 Thn): BCR ${alt2Ek.bcr.toFixed(2).replace(".", ",")} | IRR ${alt2Ek.irr_pct.toFixed(1).replace(".", ",")}% | NPV Rp${(alt2Ek.npv / 1e9).toFixed(2).replace(".", ",")} M | MCA ${mcaAlt2 ? mcaAlt2.toFixed(2).replace(".", ",") : "-"}
             </div>`
           : ""
       }`;
+    window.SIM3D.Glossary?.decorate?.(box);
   }
 
   function refreshDataStatusUI() {
@@ -483,9 +496,13 @@
     const mcaVal = sIdx >= 1 ? ssot.mca_totals?.[`alt${sIdx}`] : null;
     const fmt = (v, d = 2) => (v === undefined || v === null ? "-" : Number(v).toFixed(d).replace(".", ","));
     const invTxt = ek ? `Rp${(ek.investasi / 1e9).toFixed(2).replace(".", ",")} M` : "Rp0";
-    const djTxt = pr.dj_2026 ? `${fmt(pr.dj_2026, 3)} / ${fmt(pr.dj_2041, 3)}` : "-";
+    const npvTxt = ek ? `${ek.npv < 0 ? "-" : ""}Rp${(Math.abs(ek.npv) / 1e9).toFixed(2).replace(".", ",")} M` : "-";
+    const irrTxt = ek ? (ek.irr_pct <= -15 ? "<0%" : `${fmt(ek.irr_pct, 1)}%`) : "-";
+    const dj46Val = pr.dj_2046 ?? pr.dj_2041;
+    const djTxt = pr.dj_2026 ? `${fmt(pr.dj_2026, 3)} / ${fmt(dj46Val, 3)}` : "-";
     const tunTxt = pr.t_2026 ? `${fmt(pr.t_2026, 1)} det (${pr.los_2026 || "-"})` : "-";
     const bcrTxt = ek ? `${fmt(ek.bcr, 2)}${mcaVal ? ` | MCA ${fmt(mcaVal, 2)}` : ""}` : "Baseline";
+    const alt3LandM2 = Number(ssot.alternatif?.[2]?.lahan_m2 || 2200).toLocaleString("id-ID");
 
     const [jx, jy] = worldRefs?.juncXY || [5.0, -5.5];
     const [mx, my] = worldRefs?.mergeXY || [109.83, 178.96];
@@ -493,7 +510,7 @@
 
     const commonKpis = [
       { lbl: "Investasi", val: invTxt },
-      { lbl: "DJ 26 / 41", val: djTxt },
+      { lbl: "DJ 26 / 46", val: djTxt },
       { lbl: "Tundaan 26", val: tunTxt },
       { lbl: "BCR / MCA", val: bcrTxt },
     ];
@@ -559,21 +576,21 @@
         badge: "TIDAK LAYAK EKONOMI",
         tone: "tone-blue",
         title: "Alt 3: Paket Alt 2 + Pelebaran Siliwangi 4/2-T",
-        desc: "Menambahkan pelebaran fisik Jl. Siliwangi dari 2/2-TT menjadi 4/2-T (4 lajur bermedian) sepanjang segmen bottleneck dengan pembebasan lahan 1.650 m2.",
+        desc: `Menambahkan pelebaran fisik Jl. Siliwangi dari 2/2-TT menjadi 4/2-T (4 lajur bermedian) sepanjang segmen bottleneck dengan pembebasan lahan ${alt3LandM2} m2.`,
         kpis: commonKpis,
         defaultCam: { pos: [56, 68, 56], tgt: [175, 0, 30] },
         hotspots: [
           {
-            id: "a3_widen", num: 1, label: "Pelebaran 4/2-T (+1.650 m2)", area: "Koridor Jl. Siliwangi Timur",
+            id: "a3_widen", num: 1, label: `Pelebaran 4/2-T (+${alt3LandM2} m2)`, area: "Koridor Jl. Siliwangi Timur",
             worldPos: pt(155, -29, 6.0), camPos: [56, 68, 56], camTgt: [178, 0, 32],
-            desc: "Penambahan 2 lajur + median ganda pada koridor Jl. Siliwangi membutuhkan akuisisi lahan ruko padat (1.650 m2) sehingga biaya melonjak tajam.",
-            impact: `Investasi ${invTxt} | NPV -Rp34,77 M | BCR ${fmt(ek?.bcr, 2)} (<1,0 Tidak Layak APBD).`,
+            desc: `Penambahan 2 lajur + median ganda pada koridor Jl. Siliwangi membutuhkan akuisisi lahan ruko padat (${alt3LandM2} m2) sehingga biaya melonjak tajam.`,
+            impact: `Investasi ${invTxt} | NPV ${npvTxt} | BCR ${fmt(ek?.bcr, 2)} | IRR ${irrTxt} (20 Thn, Tidak Layak APBD).`,
           },
           {
             id: "a3_simpang", num: 2, label: "Paket APILL Overlap S=90d", area: "Simpang 3 Margonda-Siliwangi",
             worldPos: pt(jx + 5, jy + 2, 7.5), camPos: [jx + 50, 52, -jy + 76], camTgt: [jx + 6, 0, -jy - 2],
             desc: "Manfaat tambahan penurunan DJ dibanding Alt 2 hanya 0,028 (0,659 -> 0,631), tidak sebanding dengan lonjakan biaya pembebasan lahan.",
-            impact: `DJ 2026 = ${fmt(pr.dj_2026, 3)} | Tundaan ${fmt(pr.t_2026, 2)} det | MCA ${fmt(mcaVal, 2)}.`,
+            impact: `DJ 2026 = ${fmt(pr.dj_2026, 3)} -> 2046 = ${fmt(dj46Val, 3)} | Tundaan ${fmt(pr.t_2026, 2)} det | MCA ${fmt(mcaVal, 2)}.`,
           },
         ],
       };
@@ -592,13 +609,13 @@
             id: "a4_deck", num: 1, label: "Dek Flyover 4/2-T (+6,8 m)", area: "Atas Simpang 3 Margonda-Kartini",
             worldPos: pt(jx + 2, jy + 10, 12.0), camPos: [76, 78, 118], camTgt: [8, 5, -8],
             desc: "Arus lurus Margonda <-> Kartini melintas bebas hambatan di atas 12 pier T beton prategang, sementara Simpang 3 bawah hanya melayani belok Siliwangi.",
-            impact: `DJ 2026 terbaik = ${fmt(pr.dj_2026, 3)} | Tundaan ${fmt(pr.t_2026, 2)} det (LOS C), bertahan hingga 2041 (DJ 0,879).`,
+            impact: `DJ 2026 terbaik = ${fmt(pr.dj_2026, 3)} (LOS ${pr.los_2026 || "C"}) -> 2046 = ${fmt(dj46Val, 3)} (LOS ${pr.los_2046 || "D"}, Tundaan ${fmt(pr.t_2046, 2)} det).`,
           },
           {
             id: "a4_ramp", num: 2, label: "Kelayakan APBN / KPBU >2036", area: "Ramp Utara & Selatan (550 m)",
             worldPos: pt(80, 115, 10.5), camPos: [115, 92, -35], camTgt: [48, 4, -95],
-            desc: "Investasi Rp252,54 M melampaui kapasitas APBD Depok dan BCR 0,08 pada horizon 15 tahun -> direkomendasikan sebagai Roadmap Jangka Panjang pasca-2036.",
-            impact: `Investasi ${invTxt} | BCR ${fmt(ek?.bcr, 2)} | MCA ${fmt(mcaVal, 2)} (Roadmap >2036).`,
+            desc: `Investasi ${invTxt} melampaui kapasitas APBD Depok dengan BCR ${fmt(ek?.bcr, 2)} pada horizon 20 tahun -> direkomendasikan sebagai Roadmap Jangka Panjang pasca-2036.`,
+            impact: `Investasi ${invTxt} | NPV ${npvTxt} | BCR ${fmt(ek?.bcr, 2)} | MCA ${fmt(mcaVal, 2)} (Roadmap >2036).`,
           },
         ],
       };
@@ -617,7 +634,7 @@
           id: "a2_apill", num: 1, label: "ATCS Overlap 95d + Pelican 5d", area: "Simpang 3 & RHK Motor",
           worldPos: pt(jx + 10, jy + 10, 7.8), camPos: [jx + 52, 54, -jy + 78], camTgt: [jx + 6, 0, -jy - 4],
           desc: "Fase 1 Overlap menjalankan Utara & Selatan Lurus simultan (35d) + jendela All-Red Pelican 5d (PV2 > 1,7x10^9) dan RHK Motor presisi.",
-          impact: `DJ 2026 turun 0,982 -> ${fmt(pr.dj_2026, 3)} | Tundaan 48,52 -> ${fmt(pr.t_2026, 2)} det (LOS D).`,
+          impact: `DJ 2026 turun 0,982 -> ${fmt(pr.dj_2026, 3)} (2046: ${fmt(dj46Val, 3)}) | Tundaan 48,52 -> ${fmt(pr.t_2026, 2)} det (LOS D).`,
         },
         {
           id: "a2_tugu", num: 2, label: "Pulau Tugu Jam & Slip Lane", area: "Sudut Tenggara Simpang 3",
@@ -635,7 +652,7 @@
           id: "a2_med", num: 4, label: "Median Permanen & Drainase", area: "Jl. Siliwangi & Jl. Kartini",
           worldPos: pt(94, -24, 5.5), camPos: [56, 68, 56], camTgt: [165, 0, 30],
           desc: "Penggantian water barrier menjadi median beton permanen, marka garis kuning ganda Siliwangi, teluk halte Biskita, serta normalisasi drainase Kali Baru.",
-          impact: `Investasi ${invTxt} | NPV Rp10,58 M | BCR ${fmt(ek?.bcr, 2)} | IRR 24,1% | MCA ${fmt(mcaVal, 2)} (#1).`,
+          impact: `Investasi ${invTxt} | NPV ${npvTxt} | BCR ${fmt(ek?.bcr, 2)} | IRR ${irrTxt} | MCA ${fmt(mcaVal, 2)} (#1, 20 Thn).`,
         },
       ],
     };
@@ -668,6 +685,7 @@
     document.getElementById("hcTitle").textContent = hotspot.label || "";
     document.getElementById("hcDesc").textContent = hotspot.desc || "";
     document.getElementById("hcImpact").textContent = hotspot.impact || "";
+    window.SIM3D.Glossary?.decorate?.(hc);
 
     if (typeof hc.showPopover === "function") {
       try { if (!hc.matches(":popover-open")) hc.showPopover(); } catch (e) { hc.style.display = "block"; }
@@ -754,6 +772,7 @@
         layer.appendChild(pin);
       });
     }
+    window.SIM3D.Glossary?.decorate?.(document.getElementById("scenarioSpotlightCard"));
     return guide;
   }
 
@@ -1088,7 +1107,11 @@
     });
 
     const dataDlg = document.getElementById("dataSyncDialog");
-    document.getElementById("btnDataSync").addEventListener("click", () => { refreshDataStatusUI(); dataDlg.showModal(); });
+    document.getElementById("btnDataSync").addEventListener("click", () => {
+      refreshDataStatusUI();
+      window.SIM3D.Glossary?.decorate?.(dataDlg);
+      dataDlg.showModal();
+    });
     document.getElementById("chkAutoPoll").addEventListener("change", (e) => window.SIM3D.SSOT.setAutoPoll(e.target.checked));
     document.getElementById("btnReloadSsot").addEventListener("click", async () => {
       const res = await window.SIM3D.SSOT.checkAndReload(true);

@@ -297,6 +297,21 @@ html, body {
 .info-btn.info-sm { inline-size: 16px; block-size: 16px; font-size: 0.62rem; }
 .info-btn.info-xs { inline-size: 15px; block-size: 15px; font-size: 0.58rem; }
 
+/* Auto-decorated Technical Abbreviation Hover Terms (WCAG 1.4.13) */
+abbr.abbr-term {
+  text-decoration: underline dotted 1.4px var(--accent);
+  text-underline-offset: 2px;
+  cursor: help;
+  border-radius: 3px;
+  padding: 0 1px;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+abbr.abbr-term:hover,
+abbr.abbr-term:focus-visible {
+  background: light-dark(rgba(2, 132, 199, 0.14), rgba(56, 189, 248, 0.22));
+  color: var(--accent-strong);
+}
+
 .neu-tooltip {
   position: fixed;
   inset: auto;
@@ -878,10 +893,8 @@ html, body {
   font-size: 0.81rem;
   font-weight: 800;
   color: var(--accent-strong);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.4rem;
+  display: block;
+  line-height: 1.35;
 }
 
 .dash-kpi-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.62rem; margin-bottom: 0.78rem; }

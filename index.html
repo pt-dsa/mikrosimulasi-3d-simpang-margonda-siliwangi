@@ -64,13 +64,14 @@
         <div class="ctrl-group">
           <span class="ctrl-lbl">
             Tahun
-            <button type="button" class="info-btn" data-tip-title="Tahun Proyeksi (15 Tahun)" data-tip="Mengatur pertumbuhan volume lalu lintas sesuai proyeksi PKJI 2023 (+2,8%/tahun) dari tahun dasar 2026 hingga 2041." aria-label="Informasi Tahun">i</button>
+            <button type="button" class="info-btn" data-tip-title="Tahun Proyeksi (20 Tahun: 2026-2046)" data-tip="Mengatur pertumbuhan volume lalu lintas sesuai proyeksi PKJI 2023 (+2,8%/tahun) dari tahun dasar 2026 hingga tahun rencana +20 Thn (2046) mengacu Pd T-19-2005-B." aria-label="Informasi Tahun">i</button>
           </span>
           <select id="yearSelect" aria-label="Pilih Tahun Proyeksi">
             <option value="2026" selected>2026 (Dasar)</option>
             <option value="2031">2031 (+5 Thn)</option>
             <option value="2036">2036 (+10 Thn)</option>
             <option value="2041">2041 (+15 Thn)</option>
+            <option value="2046">2046 (+20 Thn)</option>
           </select>
         </div>
 
@@ -403,8 +404,8 @@
     <div class="drawer-header">
       <div class="drawer-title-group">
         <div class="drawer-grip" aria-hidden="true"></div>
-        <h2>Mini Dashboard Analitik — Simpang Jl. Margonda Raya - Jl. Siliwangi (2026–2041)</h2>
-        <button type="button" class="info-btn" data-tip-title="Mini Dashboard Terintegrasi" data-tip="Menyajikan kinerja APILL 3 kaki & titik merge Underpass, proyeksi 2026-2041, 6 ruas & hambatan samping, ekonomi & uji sensitivitas, serta MCA & spesifikasi PTV VISSIM secara dinamis dari SSOT." aria-label="Info Mini Dashboard">i</button>
+        <h2>Mini Dashboard Analitik — Simpang Jl. Margonda Raya - Jl. Siliwangi (2026–2046 / +20 Thn)</h2>
+        <button type="button" class="info-btn" data-tip-title="Mini Dashboard Terintegrasi" data-tip="Menyajikan kinerja APILL 3 kaki & titik merge Underpass, proyeksi 20 tahun (2026-2046), 6 ruas & hambatan samping, ekonomi 20 tahun & uji sensitivitas, serta MCA & spesifikasi PTV VISSIM secara dinamis dari SSOT." aria-label="Info Mini Dashboard">i</button>
       </div>
       <div class="drawer-controls">
         <button type="button" id="btnDrawerDock" class="btn btn-neu btn-sm" title="Ubah posisi drawer (Bawah / Kanan)">Mode Samping</button>
@@ -415,7 +416,7 @@
 
     <div class="drawer-tabs" role="tablist" aria-label="Tab Analitik Mini Dashboard">
       <button type="button" class="dash-tab active" data-tab="apill_merge" role="tab" aria-selected="true">Kinerja APILL &amp; Merge</button>
-      <button type="button" class="dash-tab" data-tab="proyeksi" role="tab" aria-selected="false">Proyeksi 2026-2041</button>
+      <button type="button" class="dash-tab" data-tab="proyeksi" role="tab" aria-selected="false">Proyeksi 2026-2046</button>
       <button type="button" class="dash-tab" data-tab="hambatan_ruas" role="tab" aria-selected="false">Hambatan &amp; Ruas</button>
       <button type="button" class="dash-tab" data-tab="ekonomi" role="tab" aria-selected="false">Ekonomi &amp; Sensitivitas</button>
       <button type="button" class="dash-tab" data-tab="mca_vissim" role="tab" aria-selected="false">MCA &amp; PTV Vissim</button>
