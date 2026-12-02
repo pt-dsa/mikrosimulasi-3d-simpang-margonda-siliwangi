@@ -23,6 +23,8 @@
     frictionPct: 25,
     lighting: "day",
     showSatellite: true,
+    autoZoomScenario: true,
+    showScenarioHotspots: true,
     showLabelsMain: true,
     showLabelsDetail: false,
     showBuildings: true,
@@ -37,6 +39,10 @@
   let telemetryHistory = [];
   let lastHudUpdate = 0;
   let toastTimer = null;
+  let activeCamAnim = null;
+  let activeHotspots = [];
+  let hovercardHideTimer = null;
+  let activeHoverTrigger = null;
 
   function showToast(msg, durationMs = 3400) {
     const el = document.getElementById("toastBanner");
@@ -384,6 +390,7 @@
     document.getElementById("btnResetBaseline").hidden = !store.isCustomOverride;
 
     renderSSOTBox();
+    if (worldRefs) renderScenarioSpotlight(CFG.scenario);
     window.SIM3D.Dashboard.refresh();
   }
 
@@ -413,25 +420,384 @@
     anchors.forEach((la, idx) => {
       const el = layer.children[idx];
       const allowed = (la.tier === "main" && CFG.showLabelsMain) || (la.tier === "detail" && CFG.showLabelsDetail);
-      if (!allowed) { el.style.display = "none"; return; }
+      if (!allowed) { if (el.style.display !== "none") el.style.display = "none"; return; }
       const p = la.pos.clone().project(camera);
       if (p.z > 1 || p.x < -0.96 || p.x > 0.96 || p.y < -0.94 || p.y > 0.94) {
-        el.style.display = "none";
+        if (el.style.display !== "none") el.style.display = "none";
       } else {
-        el.style.display = "block";
+        if (el.style.display !== "block") el.style.display = "block";
         const px = (p.x * 0.5 + 0.5) * w;
         const py = (-p.y * 0.5 + 0.5) * h;
-        const halfW = (el.offsetWidth || 80) * 0.5 + 8;
-        el.style.left = `${Math.round(Math.max(halfW, Math.min(w - halfW, px)))}px`;
-        el.style.top = `${Math.round(Math.max(46, Math.min(h - 56, py)))}px`;
+        const halfW = la._halfW || (la._halfW = (el.offsetWidth || 80) * 0.5 + 8);
+        const nx = Math.round(Math.max(halfW, Math.min(w - halfW, px)));
+        const ny = Math.round(Math.max(46, Math.min(h - 56, py)));
+        if (la._lx !== nx) { el.style.left = `${nx}px`; la._lx = nx; }
+        if (la._ly !== ny) { el.style.top = `${ny}px`; la._ly = ny; }
       }
     });
   }
 
   /* ------------------------------------------------------------------------
-     Scenario & Camera Presets (4 Scenarios + 6 Camera Presets)
+     Smooth Camera Fly-To, Scenario Info Card & Interactive 3D Hotspot Pins
      ------------------------------------------------------------------------ */
-  function applyScenarioSettings(sc) {
+  function cancelCamAnim() {
+    activeCamAnim = null;
+  }
+
+  function flyCameraTo(posArr, tgtArr, durationMs = 820) {
+    if (!camera || !controls) return;
+    if (CFG.freezeRender || durationMs <= 0) {
+      activeCamAnim = null;
+      camera.position.set(posArr[0], posArr[1], posArr[2]);
+      controls.target.set(tgtArr[0], tgtArr[1], tgtArr[2]);
+      controls.update();
+      return;
+    }
+    activeCamAnim = {
+      startTime: performance.now(),
+      duration: durationMs,
+      fromPos: camera.position.clone(),
+      toPos: new THREE.Vector3(posArr[0], posArr[1], posArr[2]),
+      fromTgt: controls.target.clone(),
+      toTgt: new THREE.Vector3(tgtArr[0], tgtArr[1], tgtArr[2]),
+    };
+  }
+
+  function stepCameraAnim(now) {
+    if (!activeCamAnim) return;
+    const t = Math.min(1, (now - activeCamAnim.startTime) / activeCamAnim.duration);
+    // Smooth cubic ease-out
+    const ease = 1 - Math.pow(1 - t, 3);
+    camera.position.lerpVectors(activeCamAnim.fromPos, activeCamAnim.toPos, ease);
+    controls.target.lerpVectors(activeCamAnim.fromTgt, activeCamAnim.toTgt, ease);
+    if (t >= 1) activeCamAnim = null;
+  }
+
+  function buildScenarioGuide(sc) {
+    const ssot = window.SIM3D.SSOT.ssot || {};
+    const idxMap = { alt0: 0, alt1: 1, alt2: 2, alt3: 3, alt4: 4 };
+    const sIdx = idxMap[sc] ?? 2;
+    const pr = ssot.proyeksi?.[sIdx] || {};
+    const mg = ssot.kinerja_merge_underpass?.[sIdx] || {};
+    const ek = sIdx >= 1 ? ssot.ekonomi?.[sIdx - 1] : null;
+    const mcaVal = sIdx >= 1 ? ssot.mca_totals?.[`alt${sIdx}`] : null;
+    const fmt = (v, d = 2) => (v === undefined || v === null ? "-" : Number(v).toFixed(d).replace(".", ","));
+    const invTxt = ek ? `Rp${(ek.investasi / 1e9).toFixed(2).replace(".", ",")} M` : "Rp0";
+    const djTxt = pr.dj_2026 ? `${fmt(pr.dj_2026, 3)} / ${fmt(pr.dj_2041, 3)}` : "-";
+    const tunTxt = pr.t_2026 ? `${fmt(pr.t_2026, 1)} det (${pr.los_2026 || "-"})` : "-";
+    const bcrTxt = ek ? `${fmt(ek.bcr, 2)}${mcaVal ? ` | MCA ${fmt(mcaVal, 2)}` : ""}` : "Baseline";
+
+    const [jx, jy] = worldRefs?.juncXY || [5.0, -5.5];
+    const [mx, my] = worldRefs?.mergeXY || [109.83, 178.96];
+    const { pt } = window.SIM3D.World;
+
+    const commonKpis = [
+      { lbl: "Investasi", val: invTxt },
+      { lbl: "DJ 26 / 41", val: djTxt },
+      { lbl: "Tundaan 26", val: tunTxt },
+      { lbl: "BCR / MCA", val: bcrTxt },
+    ];
+
+    if (sc === "alt0") {
+      return {
+        badge: "BASELINE KRITIS",
+        tone: "tone-red",
+        title: "Alt 0: Kondisi Eksisting (S=115d)",
+        desc: "Simpang 3 bersinyal 3 fase murni (S=115d) tanpa Pelican, bukaan median ditutup water barrier, dan zona merge Underpass belum memiliki taper 1:15.",
+        kpis: commonKpis,
+        defaultCam: { pos: [jx + 58, 62, -jy + 84], tgt: [jx + 8, 0, -jy - 2] },
+        hotspots: [
+          {
+            id: "a0_simpang", num: 1, label: "Kejenuhan APILL 3 Fase", area: "Simpang 3 Margonda-Siliwangi",
+            worldPos: pt(jx + 4, jy + 2, 7.5), camPos: [jx + 48, 50, -jy + 74], camTgt: [jx + 6, 0, -jy - 2],
+            desc: "Siklus panjang 115 detik tanpa fase overlap memicu antrean panjang di Jl. Margonda SB & Jl. Siliwangi WB serta gesekan penyeberang.",
+            impact: `SSOT 2026: DJ = ${fmt(pr.dj_2026, 3)} (Kritis >0,85) | Tundaan ${fmt(pr.t_2026, 2)} det (LOS ${pr.los_2026 || "E"}).`,
+          },
+          {
+            id: "a0_merge", num: 2, label: "Konflik Merge Underpass", area: "INTERAKSI SPACE (170,9 m N)",
+            worldPos: pt(mx - 10, my - 18, 6.5), camPos: [mx + 34, 58, -my + 102], camTgt: [mx - 14, 0, -my + 26],
+            desc: "Penyatuan mendadak 2 lajur keluar Underpass + 2 lajur Margonda NB menjadi 3 lajur tanpa taper panjang memicu antrean balik.",
+            impact: `V/C Merge 2026 = ${fmt(mg.vc_2026, 3)} (LOS ${mg.los_2026 || "E"}, Taper eksisting ${mg.taper_m || 20} m).`,
+          },
+          {
+            id: "a0_sil", num: 3, label: "Water Barrier & Bottleneck", area: "Mulut Jl. Siliwangi",
+            worldPos: pt(98, -24, 5.5), camPos: [56, 68, 56], camTgt: [165, 0, 30],
+            desc: "Pembagi sementara water barrier di depan KPP Pratama serta angkot ngetem di mulut penyempitan 4 -> 2/2-TT menurunkan kapasitas efektif.",
+            impact: "Skor Hambatan Samping Eksisting = 724,0 (Kelas Tinggi).",
+          },
+        ],
+      };
+    }
+
+    if (sc === "alt1") {
+      return {
+        badge: "ALTERNATIF MRLL",
+        tone: "tone-amber",
+        title: "Alt 1: MRLL + Re-timing 3 Fase (S=100d)",
+        desc: "Penyesuaian waktu siklus APILL ke 100 detik (3 fase murni), penertiban larangan parkir 25 m & rambu MRLL tanpa pekerjaan fisik Rumija.",
+        kpis: commonKpis,
+        defaultCam: { pos: [jx + 54, 56, -jy + 78], tgt: [jx + 6, 0, -jy - 2] },
+        hotspots: [
+          {
+            id: "a1_apill", num: 1, label: "Re-timing APILL S=100d", area: "Simpang 3 APILL",
+            worldPos: pt(jx + 6, jy + 4, 7.5), camPos: [jx + 46, 48, -jy + 72], camTgt: [jx + 6, 0, -jy - 2],
+            desc: "Pemangkasan siklus dari 115d menjadi 100d (F1 Utara 35d, F2 Selatan 27d, F3 Timur 23d) memperbaiki tundaan tetapi belum memakai fase overlap.",
+            impact: `DJ 2026 turun tipis 0,982 -> ${fmt(pr.dj_2026, 3)} (masih >0,85 ideal) | Investasi ${invTxt}.`,
+          },
+          {
+            id: "a1_mrll", num: 2, label: "Penertiban Parkir & Marka", area: "Mulut Jl. Siliwangi & Merge",
+            worldPos: pt(85, -22, 5.5), camPos: [56, 68, 56], camTgt: [165, 0, 30],
+            desc: "Penerapan rambu larangan parkir 25 m dan marka chevron awal (35 m) menekan hambatan samping, namun kapasitas simpang tetap jenuh.",
+            impact: `BCR ${fmt(ek?.bcr, 2)} | IRR ${fmt(ek?.irr_pct, 1)}% | MCA ${fmt(mcaVal, 2)} (Peringkat #2).`,
+          },
+        ],
+      };
+    }
+
+    if (sc === "alt3") {
+      return {
+        badge: "TIDAK LAYAK EKONOMI",
+        tone: "tone-blue",
+        title: "Alt 3: Paket Alt 2 + Pelebaran Siliwangi 4/2-T",
+        desc: "Menambahkan pelebaran fisik Jl. Siliwangi dari 2/2-TT menjadi 4/2-T (4 lajur bermedian) sepanjang segmen bottleneck dengan pembebasan lahan 1.650 m2.",
+        kpis: commonKpis,
+        defaultCam: { pos: [56, 68, 56], tgt: [175, 0, 30] },
+        hotspots: [
+          {
+            id: "a3_widen", num: 1, label: "Pelebaran 4/2-T (+1.650 m2)", area: "Koridor Jl. Siliwangi Timur",
+            worldPos: pt(155, -29, 6.0), camPos: [56, 68, 56], camTgt: [178, 0, 32],
+            desc: "Penambahan 2 lajur + median ganda pada koridor Jl. Siliwangi membutuhkan akuisisi lahan ruko padat (1.650 m2) sehingga biaya melonjak tajam.",
+            impact: `Investasi ${invTxt} | NPV -Rp34,77 M | BCR ${fmt(ek?.bcr, 2)} (<1,0 Tidak Layak APBD).`,
+          },
+          {
+            id: "a3_simpang", num: 2, label: "Paket APILL Overlap S=90d", area: "Simpang 3 Margonda-Siliwangi",
+            worldPos: pt(jx + 5, jy + 2, 7.5), camPos: [jx + 50, 52, -jy + 76], camTgt: [jx + 6, 0, -jy - 2],
+            desc: "Manfaat tambahan penurunan DJ dibanding Alt 2 hanya 0,028 (0,659 -> 0,631), tidak sebanding dengan lonjakan biaya pembebasan lahan.",
+            impact: `DJ 2026 = ${fmt(pr.dj_2026, 3)} | Tundaan ${fmt(pr.t_2026, 2)} det | MCA ${fmt(mcaVal, 2)}.`,
+          },
+        ],
+      };
+    }
+
+    if (sc === "alt4") {
+      return {
+        badge: "ROADMAP >2036 (APBN/KPBU)",
+        tone: "tone-purple",
+        title: "Alt 4: Flyover Utara–Selatan 550 m (+6,8 m)",
+        desc: "Konstruksi jalan layang 4/2-T sepanjang 550 m melintasi Simpang 3 Margonda–Kartini untuk memisahkan arus menerus Utara–Selatan bebas APILL.",
+        kpis: commonKpis,
+        defaultCam: { pos: [88, 128, 175], tgt: [18, 4, -22] },
+        hotspots: [
+          {
+            id: "a4_deck", num: 1, label: "Dek Flyover 4/2-T (+6,8 m)", area: "Atas Simpang 3 Margonda-Kartini",
+            worldPos: pt(jx + 2, jy + 10, 12.0), camPos: [76, 78, 118], camTgt: [8, 5, -8],
+            desc: "Arus lurus Margonda <-> Kartini melintas bebas hambatan di atas 12 pier T beton prategang, sementara Simpang 3 bawah hanya melayani belok Siliwangi.",
+            impact: `DJ 2026 terbaik = ${fmt(pr.dj_2026, 3)} | Tundaan ${fmt(pr.t_2026, 2)} det (LOS C), bertahan hingga 2041 (DJ 0,879).`,
+          },
+          {
+            id: "a4_ramp", num: 2, label: "Kelayakan APBN / KPBU >2036", area: "Ramp Utara & Selatan (550 m)",
+            worldPos: pt(80, 115, 10.5), camPos: [115, 92, -35], camTgt: [48, 4, -95],
+            desc: "Investasi Rp252,54 M melampaui kapasitas APBD Depok dan BCR 0,08 pada horizon 15 tahun -> direkomendasikan sebagai Roadmap Jangka Panjang pasca-2036.",
+            impact: `Investasi ${invTxt} | BCR ${fmt(ek?.bcr, 2)} | MCA ${fmt(mcaVal, 2)} (Roadmap >2036).`,
+          },
+        ],
+      };
+    }
+
+    // Default: Alt 2 [TERPILIH 2026-2036]
+    return {
+      badge: "TERPILIH 2026–2036",
+      tone: "tone-teal",
+      title: "Alt 2: Rumija (0 m2) + Tugu Jam + Overlap + Merge",
+      desc: "Optimasi penuh di dalam Rumija (0 m2 pembebasan lahan): ATCS 3-Fase Overlap 95d + Pelican 5d, penataan Pulau Tugu Jam/Slip Lane, Zipper Merge 60 m, median permanen & teluk halte.",
+      kpis: commonKpis,
+      defaultCam: { pos: [58, 165, 220], tgt: [32, 0, -40] },
+      hotspots: [
+        {
+          id: "a2_apill", num: 1, label: "ATCS Overlap 95d + Pelican 5d", area: "Simpang 3 & RHK Motor",
+          worldPos: pt(jx + 10, jy + 10, 7.8), camPos: [jx + 52, 54, -jy + 78], camTgt: [jx + 6, 0, -jy - 4],
+          desc: "Fase 1 Overlap menjalankan Utara & Selatan Lurus simultan (35d) + jendela All-Red Pelican 5d (PV2 > 1,7x10^9) dan RHK Motor presisi.",
+          impact: `DJ 2026 turun 0,982 -> ${fmt(pr.dj_2026, 3)} | Tundaan 48,52 -> ${fmt(pr.t_2026, 2)} det (LOS D).`,
+        },
+        {
+          id: "a2_tugu", num: 2, label: "Pulau Tugu Jam & Slip Lane", area: "Sudut Tenggara Simpang 3",
+          worldPos: pt(9.0, -20.5, 11.5), camPos: [42, 38, 56], camTgt: [12, 2, 16],
+          desc: "Penataan radius kanalisasi Pulau Segitiga Tugu Jam memisahkan arus Free Left Siliwangi -> Kartini secara aman dari antrean RHK Siliwangi WB.",
+          impact: "0 m2 Pembebasan Lahan | Mengurangi konflik silang sudut Tenggara.",
+        },
+        {
+          id: "a2_merge", num: 3, label: "Zipper Merge 60 m + Teluk Halte", area: "INTERAKSI SPACE (170,9 m N)",
+          worldPos: pt(mx - 8, my - 12, 7.0), camPos: [mx + 34, 58, -my + 102], camTgt: [mx - 14, 0, -my + 26],
+          desc: "Deliniator & marka Zipper Merge 1:15 (60 m) plus Teluk Halte Biskita mengurai penyatuan 2 lajur Underpass + 2 lajur Margonda NB -> 3 lajur.",
+          impact: `V/C Merge turun 0,858 -> ${fmt(mg.vc_2026, 3)} (LOS C) | Hemat waktu antrean signifikan.`,
+        },
+        {
+          id: "a2_med", num: 4, label: "Median Permanen & Drainase", area: "Jl. Siliwangi & Jl. Kartini",
+          worldPos: pt(94, -24, 5.5), camPos: [56, 68, 56], camTgt: [165, 0, 30],
+          desc: "Penggantian water barrier menjadi median beton permanen, marka garis kuning ganda Siliwangi, teluk halte Biskita, serta normalisasi drainase Kali Baru.",
+          impact: `Investasi ${invTxt} | NPV Rp10,58 M | BCR ${fmt(ek?.bcr, 2)} | IRR 24,1% | MCA ${fmt(mcaVal, 2)} (#1).`,
+        },
+      ],
+    };
+  }
+
+  function hideHotspotHovercard(immediate = false) {
+    const hc = document.getElementById("hotspotHovercard");
+    if (!hc) return;
+    clearTimeout(hovercardHideTimer);
+    const doHide = () => {
+      activeHoverTrigger = null;
+      if (typeof hc.hidePopover === "function") {
+        try { if (hc.matches(":popover-open")) hc.hidePopover(); } catch (e) { hc.style.display = "none"; }
+      } else {
+        hc.classList.remove(":popover-open");
+        hc.style.display = "none";
+      }
+    };
+    if (immediate) doHide();
+    else hovercardHideTimer = setTimeout(doHide, 170);
+  }
+
+  function showHotspotHovercard(hotspot, anchorEl) {
+    const hc = document.getElementById("hotspotHovercard");
+    if (!hc || !hotspot || !anchorEl) return;
+    clearTimeout(hovercardHideTimer);
+    activeHoverTrigger = anchorEl;
+    document.getElementById("hcTag").textContent = `TITIK #${hotspot.num}`;
+    document.getElementById("hcLoc").textContent = hotspot.area || "";
+    document.getElementById("hcTitle").textContent = hotspot.label || "";
+    document.getElementById("hcDesc").textContent = hotspot.desc || "";
+    document.getElementById("hcImpact").textContent = hotspot.impact || "";
+
+    if (typeof hc.showPopover === "function") {
+      try { if (!hc.matches(":popover-open")) hc.showPopover(); } catch (e) { hc.style.display = "block"; }
+    } else {
+      hc.classList.add(":popover-open");
+      hc.style.display = "block";
+    }
+
+    const r = anchorEl.getBoundingClientRect();
+    const hw = hc.offsetWidth || 312;
+    const hh = hc.offsetHeight || 168;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    let left = r.left + r.width * 0.5 - hw * 0.5;
+    left = Math.max(12, Math.min(vw - hw - 12, left));
+    let top = r.bottom + 10;
+    if (top + hh > vh - 12) top = r.top - hh - 10;
+    if (top < 12) top = 12;
+    hc.style.left = `${Math.round(left)}px`;
+    hc.style.top = `${Math.round(top)}px`;
+  }
+
+  function focusHotspot(hotspotId) {
+    const hs = activeHotspots.find((h) => h.id === hotspotId);
+    if (!hs) return;
+    hideHotspotHovercard(true);
+    flyCameraTo(hs.camPos, hs.camTgt, 820);
+    showToast(`Fokus #${hs.num}: ${hs.label} (${hs.area}).`, 3600);
+  }
+
+  function renderScenarioSpotlight(sc) {
+    const guide = buildScenarioGuide(sc);
+    activeHotspots = guide.hotspots || [];
+
+    const badge = document.getElementById("scCardBadge");
+    const title = document.getElementById("scCardTitle");
+    const desc = document.getElementById("scCardDesc");
+    const kpis = document.getElementById("scCardKpis");
+    const chips = document.getElementById("scCardChips");
+    if (badge) {
+      badge.textContent = guide.badge;
+      badge.className = `sc-badge ${guide.tone}`;
+    }
+    if (title) title.textContent = guide.title;
+    if (desc) desc.textContent = guide.desc;
+    if (kpis) {
+      kpis.innerHTML = guide.kpis
+        .map((k) => `<div class="sc-kpi-pill"><span>${k.lbl}</span><strong>${k.val}</strong></div>`)
+        .join("");
+    }
+    if (chips) {
+      chips.innerHTML = "";
+      activeHotspots.forEach((hs) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "sc-hotspot-chip";
+        btn.dataset.hotspotId = hs.id;
+        btn.innerHTML = `<span class="sc-chip-num">${hs.num}</span><span>${hs.label}</span>`;
+        btn.addEventListener("pointerenter", () => showHotspotHovercard(hs, btn));
+        btn.addEventListener("pointerleave", () => hideHotspotHovercard(false));
+        btn.addEventListener("focus", () => showHotspotHovercard(hs, btn));
+        btn.addEventListener("blur", () => hideHotspotHovercard(false));
+        btn.addEventListener("click", () => focusHotspot(hs.id));
+        chips.appendChild(btn);
+      });
+    }
+
+    // Build 3D projected pins in #hotspotLayer
+    const layer = document.getElementById("hotspotLayer");
+    if (layer) {
+      layer.innerHTML = "";
+      activeHotspots.forEach((hs) => {
+        const pin = document.createElement("button");
+        pin.type = "button";
+        pin.className = `hotspot-pin ${guide.tone}`;
+        pin.dataset.hotspotId = hs.id;
+        pin.setAttribute("aria-label", `Titik ${hs.num}: ${hs.label}`);
+        pin.innerHTML = `<span class="hotspot-num">${hs.num}</span><span>${hs.label}</span>`;
+        pin.addEventListener("pointerenter", () => showHotspotHovercard(hs, pin));
+        pin.addEventListener("pointerleave", () => hideHotspotHovercard(false));
+        pin.addEventListener("focus", () => showHotspotHovercard(hs, pin));
+        pin.addEventListener("blur", () => hideHotspotHovercard(false));
+        pin.addEventListener("click", () => focusHotspot(hs.id));
+        layer.appendChild(pin);
+      });
+    }
+    return guide;
+  }
+
+  function updateHotspotPins() {
+    const layer = document.getElementById("hotspotLayer");
+    if (!layer) return;
+    if (!CFG.showScenarioHotspots || activeHotspots.length === 0) {
+      if (layer.style.display !== "none") layer.style.display = "none";
+      return;
+    }
+    if (layer.style.display !== "block") layer.style.display = "block";
+    const w = layer.clientWidth;
+    const h = layer.clientHeight;
+    activeHotspots.forEach((hs, idx) => {
+      const el = layer.children[idx];
+      if (!el || !hs.worldPos) return;
+      const p = hs.worldPos.clone().project(camera);
+      if (p.z > 1 || p.x < -0.96 || p.x > 0.96 || p.y < -0.94 || p.y > 0.94) {
+        if (el.style.display !== "none") el.style.display = "none";
+      } else {
+        if (el.style.display !== "inline-flex") el.style.display = "inline-flex";
+        const px = (p.x * 0.5 + 0.5) * w;
+        const py = (-p.y * 0.5 + 0.5) * h;
+        const halfW = hs._halfW || (hs._halfW = (el.offsetWidth || 90) * 0.5 + 8);
+        const nx = Math.round(Math.max(halfW, Math.min(w - halfW, px)));
+        const ny = Math.round(Math.max(54, Math.min(h - 62, py)));
+        if (hs._lx !== nx) { el.style.left = `${nx}px`; hs._lx = nx; }
+        if (hs._ly !== ny) { el.style.top = `${ny}px`; hs._ly = ny; }
+      }
+    });
+  }
+
+  function hideScenarioOverlays(hidden) {
+    const card = document.getElementById("scenarioSpotlightCard");
+    if (card) card.hidden = Boolean(hidden);
+    CFG.showScenarioHotspots = !hidden;
+    updateHotspotPins();
+    if (hidden) hideHotspotHovercard(true);
+  }
+
+  /* ------------------------------------------------------------------------
+     Scenario & Camera Presets (5 Scenarios + 6 Unobstructed Camera Presets)
+     ------------------------------------------------------------------------ */
+  function applyScenarioSettings(sc, opts = {}) {
     const prevWasFlyover = CFG.scenario === "alt4";
     const nextIsFlyover = sc === "alt4";
     CFG.scenario = sc;
@@ -501,40 +867,52 @@
     document.getElementById("rngFriction").value = CFG.frictionPct;
     document.getElementById("lblFriction").textContent = `${CFG.frictionPct}%`;
     updatePhaseBreakdown();
+
+    const guide = renderScenarioSpotlight(sc);
+    if (opts.autoFly && CFG.autoZoomScenario && guide?.defaultCam) {
+      flyCameraTo(guide.defaultCam.pos, guide.defaultCam.tgt, 860);
+      showToast(`Skenario aktif: ${guide.title} — arahkan kursor pada pin angka untuk detail perubahan.`, 4200);
+    }
   }
 
-  function setCameraPreset(preset) {
+  function setCameraPreset(preset, animate = false) {
     CFG.camPreset = preset;
     document.querySelectorAll(".btn-cam").forEach((b) => b.classList.toggle("active", b.dataset.cam === preset));
 
     const [jx, jy] = worldRefs.juncXY;
     const [mx, my] = worldRefs.mergeXY;
+    let pos, tgt;
 
     if (preset === "iso") {
-      // Wide dramatic isometric overview capturing Simpang 3 + Underpass + Merge Nose + KRL + Siliwangi!
-      camera.position.set(55, 195, 255);
-      controls.target.set(35, 0, -45);
+      pos = [55, 195, 255];
+      tgt = [35, 0, -45];
     } else if (preset === "top") {
-      camera.position.set(25, 440, -15);
-      controls.target.set(25, 0, -25);
+      pos = [25, 440, -15];
+      tgt = [25, 0, -25];
     } else if (preset === "simpang") {
-      // Crisp close-up of Simpang 3 APILL + Tugu Jam + Pos Polisi + Pelican Zebras + Underpass wall!
-      camera.position.set(jx + 52, 54, -jy + 78);
-      controls.target.set(jx + 6, 0, -jy - 4);
+      pos = [jx + 52, 54, -jy + 78];
+      tgt = [jx + 6, 0, -jy - 4];
     } else if (preset === "merge") {
-      // Unobstructed overview of INTERAKSI SPACE Zebra + Chevron Gore + Zipper Taper 60m + Bendung 1 Kalibaru!
-      camera.position.set(mx + 34, 58, -my + 102);
-      controls.target.set(mx - 14, 0, -my + 26);
+      pos = [mx + 34, 58, -my + 102];
+      tgt = [mx - 14, 0, -my + 26];
     } else if (preset === "siliwangi") {
-      // Focus on Jl. Siliwangi bottleneck transition (4-lane mouth -> 2/2-TT toward Shell & Mardi Yuana)
-      camera.position.set(145, 58, 120);
-      controls.target.set(135, 0, 26);
+      // Unobstructed elevated corridor sightline looking straight along Jl. Siliwangi (4 -> 2/2-TT, ZERO building obstruction!)
+      pos = [56, 68, 56];
+      tgt = [178, 0, 30];
     } else if (preset === "kartini") {
-      // Focus on Jl. Raya Kartini 4/2-T South leg + Median Water Barrier/Permanent Concrete + KRL
-      camera.position.set(-15, 68, 215);
-      controls.target.set(-55, 0, 125);
+      pos = [-15, 68, 215];
+      tgt = [-55, 0, 125];
+    } else {
+      return;
     }
-    controls.update();
+
+    if (animate) flyCameraTo(pos, tgt, 680);
+    else {
+      cancelCamAnim();
+      camera.position.set(pos[0], pos[1], pos[2]);
+      controls.target.set(tgt[0], tgt[1], tgt[2]);
+      controls.update();
+    }
   }
 
   /* ------------------------------------------------------------------------
@@ -609,7 +987,23 @@
     btnL?.addEventListener("click", () => { const col = ws.classList.toggle("left-collapsed"); btnL.innerHTML = col ? "&#9654;" : "&#9664;"; triggerResize(); });
     btnR?.addEventListener("click", () => { const col = ws.classList.toggle("right-collapsed"); btnR.innerHTML = col ? "&#9664;" : "&#9654;"; triggerResize(); });
 
-    document.getElementById("scenarioSelect").addEventListener("change", (e) => applyScenarioSettings(e.target.value));
+    document.getElementById("scenarioSelect").addEventListener("change", (e) => applyScenarioSettings(e.target.value, { autoFly: true }));
+    document.getElementById("btnScZoomMain")?.addEventListener("click", () => {
+      const g = buildScenarioGuide(CFG.scenario);
+      if (g?.defaultCam) flyCameraTo(g.defaultCam.pos, g.defaultCam.tgt, 760);
+    });
+    document.getElementById("btnScToggleCollapse")?.addEventListener("click", (e) => {
+      const card = document.getElementById("scenarioSpotlightCard");
+      const collapsed = card.classList.toggle("collapsed");
+      e.target.innerHTML = collapsed ? "+" : "&minus;";
+      e.target.setAttribute("aria-expanded", collapsed ? "false" : "true");
+    });
+    const hcEl = document.getElementById("hotspotHovercard");
+    hcEl?.addEventListener("pointerenter", () => clearTimeout(hovercardHideTimer));
+    hcEl?.addEventListener("pointerleave", () => hideHotspotHovercard(false));
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") hideHotspotHovercard(true); });
+    renderer.domElement.addEventListener("pointerdown", cancelCamAnim);
+    renderer.domElement.addEventListener("wheel", cancelCamAnim, { passive: true });
     document.getElementById("lightSelect").addEventListener("change", (e) => {
       CFG.lighting = e.target.value;
       window.SIM3D.World.applySceneLighting(CFG.lighting, scene, lights, worldRefs);
@@ -630,7 +1024,7 @@
       showToast("Simulasi diatur ulang ke t = 00:00:00.");
     });
 
-    document.querySelectorAll(".btn-cam").forEach((btn) => btn.addEventListener("click", () => setCameraPreset(btn.dataset.cam)));
+    document.querySelectorAll(".btn-cam").forEach((btn) => btn.addEventListener("click", () => setCameraPreset(btn.dataset.cam, true)));
 
     document.getElementById("chkOverlap").addEventListener("change", (e) => { CFG.overlapEnabled = e.target.checked; updatePhaseBreakdown(); });
     document.getElementById("rngCycle").addEventListener("input", (e) => { CFG.cycleLen = parseInt(e.target.value, 10); document.getElementById("lblCycle").textContent = `${CFG.cycleLen} det`; updatePhaseBreakdown(); });
@@ -642,6 +1036,11 @@
     document.getElementById("chkSatellite").addEventListener("change", (e) => {
       CFG.showSatellite = e.target.checked;
       window.SIM3D.World.setSatelliteVisible(worldRefs, CFG.showSatellite);
+    });
+    document.getElementById("chkAutoZoomScenario")?.addEventListener("change", (e) => (CFG.autoZoomScenario = e.target.checked));
+    document.getElementById("chkScenarioHotspots")?.addEventListener("change", (e) => {
+      CFG.showScenarioHotspots = e.target.checked;
+      updateHotspotPins();
     });
     document.getElementById("chkLabelsMain").addEventListener("change", (e) => (CFG.showLabelsMain = e.target.checked));
     document.getElementById("chkLabelsDetail").addEventListener("change", (e) => (CFG.showLabelsDetail = e.target.checked));
@@ -807,7 +1206,12 @@
       getEngine: () => engine,
       getWorldRefs: () => worldRefs,
       setCameraPreset,
+      flyCameraTo,
+      focusHotspot,
+      hideScenarioOverlays,
+      getActiveHotspots: () => activeHotspots,
       setCustomCamera: (pos, tgt) => {
+        cancelCamAnim();
         camera.position.set(pos[0], pos[1], pos[2]);
         controls.target.set(tgt[0], tgt[1], tgt[2]);
         controls.update();
@@ -823,6 +1227,7 @@
         updateCompassNeedle();
         renderer.render(scene, camera);
         update2DLabels();
+        updateHotspotPins();
       },
     };
 
@@ -851,10 +1256,12 @@
         updateSignalVisuals();
       }
 
+      stepCameraAnim(now);
       controls.update();
       updateCompassNeedle();
       renderer.render(scene, camera);
       update2DLabels();
+      updateHotspotPins();
 
       fpsFrames++;
       if (now - fpsTimer >= 600) {

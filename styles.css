@@ -1003,6 +1003,350 @@ html, body {
 .tour-nav-right { display: flex; gap: 0.42rem; }
 
 /* ==========================================================================
+   Scenario Spotlight Card, 3D Hotspot Pins & Rich Hovercard (Modern Web Guidance)
+   ========================================================================== */
+.hotspot-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 14;
+}
+
+.hotspot-pin {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.34rem;
+  padding: 0.22rem 0.54rem 0.22rem 0.24rem;
+  border-radius: 999px;
+  border: 1.5px solid rgba(255, 255, 255, 0.92);
+  background: light-dark(rgba(15, 23, 42, 0.9), rgba(15, 23, 42, 0.94));
+  color: #f8fafc;
+  font-family: inherit;
+  font-size: 0.71rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.42);
+  transition: transform 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+}
+
+.hotspot-pin::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  transform: translateX(-50%);
+  border-width: 6px 5px 0 5px;
+  border-style: solid;
+  border-color: rgba(15, 23, 42, 0.92) transparent transparent transparent;
+}
+
+.hotspot-pin:hover,
+.hotspot-pin:focus-visible {
+  transform: translate(-50%, -108%) scale(1.06);
+  background: #0369a1;
+  box-shadow: 0 8px 22px rgba(2, 132, 199, 0.5);
+  z-index: 20;
+}
+
+.hotspot-num {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 19px;
+  block-size: 19px;
+  border-radius: 50%;
+  background: #10b981;
+  color: #ffffff;
+  font-size: 0.68rem;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.hotspot-pin.tone-red .hotspot-num { background: #ef4444; }
+.hotspot-pin.tone-amber .hotspot-num { background: #f59e0b; color: #0f172a; }
+.hotspot-pin.tone-teal .hotspot-num { background: #0d9488; }
+.hotspot-pin.tone-blue .hotspot-num { background: #2563eb; }
+.hotspot-pin.tone-purple .hotspot-num { background: #7c3aed; }
+
+.scenario-spotlight-card {
+  position: absolute;
+  top: 46px;
+  left: 14px;
+  z-index: 18;
+  inline-size: min(348px, calc(100% - 92px));
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-overlay);
+  color: var(--text-main);
+  box-shadow: var(--shadow-floating);
+  overflow: hidden;
+  transition: inline-size 0.2s ease, opacity 0.2s ease;
+}
+
+.scenario-spotlight-card.collapsed {
+  inline-size: auto;
+  max-inline-size: min(330px, calc(100% - 92px));
+}
+
+.scenario-spotlight-card.collapsed .sc-card-body {
+  display: none;
+}
+
+.sc-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+  padding: 0.44rem 0.62rem;
+  border-bottom: 1px solid var(--divider);
+  background: light-dark(rgba(255, 255, 255, 0.56), rgba(30, 41, 59, 0.55));
+}
+
+.scenario-spotlight-card.collapsed .sc-card-head {
+  border-bottom: none;
+}
+
+.sc-head-meta {
+  display: flex;
+  align-items: center;
+  gap: 0.38rem;
+  min-inline-size: 0;
+}
+
+.sc-badge {
+  flex-shrink: 0;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #ffffff;
+  background: #0d9488;
+}
+.sc-badge.tone-red { background: #dc2626; }
+.sc-badge.tone-amber { background: #d97706; }
+.sc-badge.tone-teal { background: #0d9488; }
+.sc-badge.tone-blue { background: #2563eb; }
+.sc-badge.tone-purple { background: #7c3aed; }
+
+.sc-title {
+  font-size: 0.77rem;
+  font-weight: 800;
+  line-height: 1.2;
+  color: var(--text-main);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sc-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.26rem;
+  flex-shrink: 0;
+}
+
+.sc-mini-btn {
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-elevated);
+  color: var(--text-main);
+  border-radius: 6px;
+  padding: 2px 7px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  box-shadow: var(--shadow-raised-sm);
+}
+.sc-mini-btn:hover { color: var(--accent-strong); border-color: var(--accent); }
+.sc-collapse-btn { inline-size: 22px; padding: 2px 0; text-align: center; }
+
+.sc-card-body {
+  padding: 0.5rem 0.66rem 0.56rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.44rem;
+}
+
+.sc-desc {
+  margin: 0;
+  font-size: 0.74rem;
+  line-height: 1.4;
+  color: var(--text-secondary);
+}
+
+.sc-kpi-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.3rem;
+}
+
+.sc-kpi-pill {
+  padding: 0.25rem 0.32rem;
+  border-radius: 7px;
+  background: var(--bg-inset);
+  border: 1px solid var(--divider);
+  text-align: center;
+}
+.sc-kpi-pill span {
+  display: block;
+  font-size: 0.59rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  text-transform: uppercase;
+}
+.sc-kpi-pill strong {
+  display: block;
+  font-size: 0.73rem;
+  font-weight: 800;
+  color: var(--text-main);
+}
+
+.sc-chips-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.28rem;
+}
+
+.sc-chips-hint {
+  font-size: 0.64rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.sc-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.28rem;
+}
+
+.sc-hotspot-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  border: 1px solid var(--divider);
+  background: var(--bg-elevated);
+  color: var(--text-main);
+  border-radius: 999px;
+  padding: 0.2rem 0.5rem 0.2rem 0.26rem;
+  font-size: 0.69rem;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  transition: border-color 0.15s ease, transform 0.14s ease, background 0.15s ease;
+}
+.sc-hotspot-chip:hover,
+.sc-hotspot-chip:focus-visible {
+  border-color: var(--accent);
+  color: var(--accent-strong);
+  transform: translateY(-1px);
+}
+.sc-chip-num {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 16px;
+  block-size: 16px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #ffffff;
+  font-size: 0.62rem;
+  font-weight: 800;
+}
+
+/* Rich Hovercard Popover (WCAG 1.4.13 + Modern Web Guidance @starting-style) */
+.hotspot-hovercard {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 0.68rem 0.82rem;
+  inline-size: min(318px, calc(100vw - 24px));
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--accent);
+  background: var(--bg-elevated);
+  color: var(--text-main);
+  box-shadow: var(--shadow-floating);
+  z-index: 900;
+  opacity: 0;
+  transform: translateY(4px) scale(0.97);
+}
+
+.hotspot-hovercard:is(:popover-open, .\:popover-open) {
+  display: block;
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+@starting-style {
+  .hotspot-hovercard:popover-open {
+    opacity: 0;
+    transform: translateY(6px) scale(0.96);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hotspot-hovercard {
+    transition: opacity 0.18s ease, transform 0.18s ease, display 0.18s ease, overlay 0.18s ease;
+    transition-behavior: allow-discrete;
+  }
+}
+
+.hc-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  margin-bottom: 0.28rem;
+}
+.hc-tag {
+  font-size: 0.61rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #ffffff;
+  background: linear-gradient(135deg, #0284c7, #0d9488);
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+.hc-loc {
+  font-size: 0.65rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+.hc-title {
+  display: block;
+  font-size: 0.83rem;
+  font-weight: 800;
+  color: var(--text-main);
+  margin-bottom: 0.24rem;
+}
+.hc-desc {
+  margin: 0 0 0.42rem;
+  font-size: 0.75rem;
+  line-height: 1.44;
+  color: var(--text-secondary);
+}
+.hc-impact {
+  padding: 0.34rem 0.5rem;
+  border-radius: 8px;
+  background: var(--bg-inset);
+  border-left: 3px solid var(--accent-teal);
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--text-main);
+}
+.hc-foot {
+  margin-top: 0.36rem;
+  font-size: 0.64rem;
+  font-weight: 700;
+  color: var(--accent-strong);
+}
+
+/* ==========================================================================
    Toast & Responsive Breakpoints
    ========================================================================== */
 .toast-banner {

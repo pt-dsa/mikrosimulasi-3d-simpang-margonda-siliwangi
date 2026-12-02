@@ -105,8 +105,8 @@
     },
     {
       target: "#tourTargetToolbar",
-      title: "Skenario Alt 0–3, Pencahayaan, Tahun & 24 Jam",
-      body: "Bandingkan Alt 0 Eksisting (115d) hingga Alt 2 Terpilih (ATCS Overlap 95d + Pelican 5d + Zipper Merge 1:15) dan Alt 3 (pelebaran Siliwangi 4/2-T), lengkap proyeksi 2026–2041 serta mode dinamis 24 jam.",
+      title: "Skenario Alt 0–4, Auto-Zoom & Hover Intervensi",
+      body: "Bandingkan 5 skenario (Alt 0 Eksisting, Alt 1 MRLL, Alt 2 Terpilih 2026–2036, Alt 3 Pelebaran Siliwangi, hingga Alt 4 Flyover 550m Roadmap >2036). Memilih skenario otomatis memfokuskan kamera ke lokasi perubahan beserta kartu info & pin hotspot 3D yang bisa di-hover.",
     },
     {
       target: "#tourTargetCamera",

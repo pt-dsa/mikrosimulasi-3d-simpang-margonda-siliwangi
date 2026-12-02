@@ -203,6 +203,8 @@
             <button type="button" class="info-btn" data-tip-title="Lapisan Toponimi, KRL & 5 Golongan" data-tip="Atur toponimi utama/detail, bangunan 3D OSM bebas tabrak jalan, animasi KRL Commuter Line lintas Jakarta Kota-Bogor, serta peta panas antrean & merge." aria-label="Informasi Overlay">i</button>
           </div>
           <label class="toggle-row"><input type="checkbox" id="chkSatellite" checked /><span>Citra Satelit 1:1 (Gmaps / Esri)</span></label>
+          <label class="toggle-row"><input type="checkbox" id="chkAutoZoomScenario" checked /><span>Auto-Zoom Lokasi saat Ganti Skenario</span></label>
+          <label class="toggle-row"><input type="checkbox" id="chkScenarioHotspots" checked /><span>Pin Hotspot Perubahan Skenario 3D</span></label>
           <label class="toggle-row"><input type="checkbox" id="chkLabelsMain" checked /><span>Toponimi Utama (Jalan &amp; Landmark)</span></label>
           <label class="toggle-row"><input type="checkbox" id="chkLabelsDetail" /><span>Toponimi Detail (Halte, Ruko &amp; Gang)</span></label>
           <label class="toggle-row"><input type="checkbox" id="chkBuildings" checked /><span>Massa Bangunan 3D OSM Real</span></label>
@@ -222,6 +224,7 @@
       <section class="viewport-wrap" id="tourTargetViewport">
         <canvas id="simCanvas"></canvas>
         <div id="labelLayer" class="label-layer"></div>
+        <div id="hotspotLayer" class="hotspot-layer" aria-label="Pin Titik Intervensi Skenario"></div>
 
         <!-- Panel Collapse Handles -->
         <button type="button" id="btnToggleLeft" class="panel-collapse-btn left" title="Sembunyikan/tampilkan panel kontrol kiri" aria-label="Toggle Panel Kiri">&#9664;</button>
@@ -233,6 +236,28 @@
           <span id="dataStatusText">Memuat basis data SSOT &amp; geometri OSM...</span>
           <span class="fps-chip" id="lblFps">60 FPS</span>
         </div>
+
+        <!-- Interactive Scenario Spotlight Info Card (Auto-updates on scenario change) -->
+        <aside class="scenario-spotlight-card" id="scenarioSpotlightCard" aria-label="Informasi Perubahan Skenario Aktif">
+          <div class="sc-card-head">
+            <div class="sc-head-meta">
+              <span class="sc-badge" id="scCardBadge">TERPILIH</span>
+              <strong class="sc-title" id="scCardTitle">Memuat skenario...</strong>
+            </div>
+            <div class="sc-head-actions">
+              <button type="button" id="btnScZoomMain" class="sc-mini-btn" title="Zoom kamera 3D ke lokasi utama perubahan skenario">Zoom</button>
+              <button type="button" id="btnScToggleCollapse" class="sc-mini-btn sc-collapse-btn" aria-expanded="true" title="Ciutkan atau bentangkan kartu skenario">&minus;</button>
+            </div>
+          </div>
+          <div class="sc-card-body" id="scCardBody">
+            <p class="sc-desc" id="scCardDesc"></p>
+            <div class="sc-kpi-row" id="scCardKpis"></div>
+            <div class="sc-chips-wrap">
+              <span class="sc-chips-hint">Arahkan kursor (hover) untuk detail &middot; Klik untuk Zoom 3D:</span>
+              <div class="sc-chips" id="scCardChips"></div>
+            </div>
+          </div>
+        </aside>
 
         <!-- Floating 3D Map Navigation Controls: North Compass + Pan/Orbit Mode + Zoom -->
         <div class="map-nav-widget" id="tourTargetMapNav" aria-label="Kontrol Navigasi Peta 3D">
@@ -487,6 +512,18 @@
   <div id="appTooltip" popover="hint" role="tooltip" class="neu-tooltip">
     <strong id="appTooltipTitle"></strong>
     <p id="appTooltipBody"></p>
+  </div>
+
+  <!-- Rich Hovercard for Scenario Intervention Hotspots (Modern Web Guidance popover="hint") -->
+  <div id="hotspotHovercard" popover="hint" role="tooltip" class="hotspot-hovercard">
+    <div class="hc-top">
+      <span class="hc-tag" id="hcTag">TITIK INTERVENSI</span>
+      <span class="hc-loc" id="hcLoc"></span>
+    </div>
+    <strong class="hc-title" id="hcTitle"></strong>
+    <p class="hc-desc" id="hcDesc"></p>
+    <div class="hc-impact" id="hcImpact"></div>
+    <div class="hc-foot">Klik pin / tombol untuk terbang (zoom) ke lokasi ini</div>
   </div>
 
   <!-- Interactive Guided Tour Overlay -->
