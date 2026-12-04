@@ -288,7 +288,7 @@
     const peakRatio = ssot.totals_24h.peak_kend > 0 ? totals.peak_kend / ssot.totals_24h.peak_kend : 1.0;
     ssot.hourly_24h = newHourly;
     ssot.totals_24h = totals;
-    ssot.status_sumber = `DATA TRAFFIC COUNTING TERIMPOR (${fileName}) — Rasio Puncak ${(peakRatio * 100).toFixed(1)}%`;
+    ssot.status_sumber = `DATA TRAFFIC COUNTING TERIMPOR (${fileName}) - Rasio Puncak ${(peakRatio * 100).toFixed(1)}%`;
 
     if (Array.isArray(ssot.turning)) {
       ssot.turning = ssot.turning.map((t) => {
@@ -474,6 +474,14 @@
     return "F";
   }
 
+  function normalizeConsultantLabel(str) {
+    return String(str || "")
+      .replace(/\[TERPILIH\]/g, "[REKOMENDASI]")
+      .replace(/\[Terpilih\]/g, "[Rekomendasi]")
+      .replace(/\bTERPILIH\b/g, "REKOMENDASI")
+      .replace(/\bTerpilih\b/g, "Rekomendasi");
+  }
+
   function getScenarioMetricsForYear(scenario, year = "2026", period = "sore", dynamicHour = 17, volScale = 1.0) {
     const ssot = store.activeBundle?.ssot || {};
     const idxMap = { alt0: 0, alt1: 1, alt2: 2, alt3: 3, alt4: 4 };
@@ -486,23 +494,29 @@
 
     const djPeak = Number(pr[`dj_${yrKey}`] ?? pr.dj_2026 ?? 0.659);
     const vcPeak = Number(mg[`vc_${yrKey}`] ?? mg.vc_2026 ?? 0.680);
-    // Interpolate exact SSOT peak delay & queue for intermediate years (2031, 2036, 2041) from 2026 & 2046 SSOT bounds
     const dj26 = Number(pr.dj_2026 ?? djPeak);
     const dj46 = Number(pr.dj_2046 ?? djPeak);
     const t26 = Number(pr.t_2026 ?? 31.46);
     const t46 = Number(pr.t_2046 ?? t26);
-    const q26 = Number(pr.q_len_2026_m ?? 70);
+    const q26 = Number(pr.q_len_2026_m ?? 75.6);
     const q46 = Number(pr.q_len_2046_m ?? q26);
+    const tm26 = Number(mg.t_merge_2026_det ?? 10.14);
+    const tm46 = Number(mg.t_merge_2046_det ?? tm26);
     const frac = dj46 > dj26 + 1e-4 ? Math.max(0, Math.min(1, (djPeak - dj26) / (dj46 - dj26))) : 0;
-    const curveFrac = Math.pow(frac, 1.45);
-    const tPeak = yrKey === "2026" ? t26 : yrKey === "2046" ? t46 : t26 + (t46 - t26) * curveFrac;
-    const qPeak = yrKey === "2026" ? q26 : yrKey === "2046" ? q46 : q26 + (q46 - q26) * curveFrac;
+    const curveFrac = Math.pow(frac, 1.35);
+
+    // Use EXACT SSOT delay per year (t_2026, t_2031, t_2036, t_2041, t_2046) whenever available!
+    const exactT = pr[`t_${yrKey}`];
+    const tPeak = exactT !== undefined && exactT !== null ? Number(exactT) : (yrKey === "2026" ? t26 : yrKey === "2046" ? t46 : t26 + (t46 - t26) * curveFrac);
+    const qPeak = yrKey === "2026" ? q26 : yrKey === "2046" ? q46 : q26 + (q46 - q26) * frac;
+    const tmPeak = yrKey === "2026" ? tm26 : yrKey === "2046" ? tm46 : tm26 + (tm46 - tm26) * curveFrac;
 
     const djEff = Number((djPeak * scalePeriod).toFixed(3));
     const vcEff = Number((vcPeak * scalePeriod).toFixed(3));
     const delayScale = scalePeriod < 0.99 ? Math.pow(scalePeriod, 1.25) : Math.pow(scalePeriod, 1.5);
     const tEff = Number(Math.max(6.5, tPeak * delayScale).toFixed(2));
     const qEff = Number(Math.max(8, qPeak * delayScale).toFixed(1));
+    const tmEff = Number(Math.max(3.5, tmPeak * delayScale).toFixed(2));
     const losPeak = yrKey === "2026" ? (pr.los_2026 || classifyLosFromDelay(tPeak)) : yrKey === "2046" ? (pr.los_2046 || classifyLosFromDelay(tPeak)) : classifyLosFromDelay(tPeak);
     const losEff = (period === "sore" && Math.abs(volScale - 1.0) < 0.01) ? losPeak : classifyLosFromDelay(tEff);
     const mergeLosEff = (period === "sore" && Math.abs(volScale - 1.0) < 0.01 && (yrKey === "2026" || yrKey === "2046"))
@@ -517,12 +531,48 @@
       tEff,
       qPeak: Number(qPeak.toFixed(1)),
       qEff,
+      tmPeak: Number(tmPeak.toFixed(2)),
+      tmEff,
       losPeak,
       losEff,
       vcPeak,
       vcEff,
       mergeLosEff,
+      taperM: Number(mg.taper_m || 20),
       snapshot: snap,
+    };
+  }
+
+  function getComparisonVsAlt0(scenario, year = "2026", period = "sore", dynamicHour = 17, volScale = 1.0) {
+    const base = getScenarioMetricsForYear("alt0", year, period, dynamicHour, volScale);
+    const cur = getScenarioMetricsForYear(scenario, year, period, dynamicHour, volScale);
+    const djDelta = Number((base.djEff - cur.djEff).toFixed(3));
+    const djDropPct = base.djEff > 0 ? Number(((djDelta / base.djEff) * 100).toFixed(1)) : 0;
+    const delayDeltaS = Number((base.tEff - cur.tEff).toFixed(1));
+    const delayDropPct = base.tEff > 0 ? Number(((delayDeltaS / base.tEff) * 100).toFixed(1)) : 0;
+    const queueDeltaM = Number((base.qEff - cur.qEff).toFixed(1));
+    const queueDropPct = base.qEff > 0 ? Number(((queueDeltaM / base.qEff) * 100).toFixed(1)) : 0;
+    const mergeVcDelta = Number((base.vcEff - cur.vcEff).toFixed(3));
+    const mergeDropPct = base.vcEff > 0 ? Number(((mergeVcDelta / base.vcEff) * 100).toFixed(1)) : 0;
+    return {
+      isBaseline: scenario === "alt0",
+      scenario,
+      year: cur.year,
+      base,
+      cur,
+      snapshot: cur.snapshot,
+      djDelta,
+      djDropPct,
+      delayDeltaS,
+      delayDropPct,
+      queueDeltaM,
+      queueDropPct,
+      mergeVcDelta,
+      mergeDropPct,
+      losFrom: base.losEff,
+      losTo: cur.losEff,
+      mergeLosFrom: base.mergeLosEff,
+      mergeLosTo: cur.mergeLosEff,
     };
   }
 
@@ -598,6 +648,8 @@
     getPeriodHourlyDemand,
     getPeriodSnapshot,
     getScenarioMetricsForYear,
+    getComparisonVsAlt0,
+    normalizeConsultantLabel,
     getEffectiveDemandRate,
     getUnderpassDemandRate,
     getScenarioSignalDesign,

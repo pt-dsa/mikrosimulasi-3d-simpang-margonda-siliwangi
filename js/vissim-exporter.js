@@ -1,5 +1,5 @@
 /* ==========================================================================
-   js/vissim-exporter.js — KAJIAN_1 (Simpang Jl. Margonda Raya - Jl. Siliwangi)
+   js/vissim-exporter.js - KAJIAN_1 (Simpang Jl. Margonda Raya - Jl. Siliwangi)
    Generator Paket Siap-Buka PTV VISSIM (.inpx XML + CSV + JSON + README)
    Pure Client-Side ZIP Encoder (STORE + IEEE CRC-32, Zero External Deps)
    ========================================================================== */
@@ -121,7 +121,7 @@
       .join(" | ");
 
     return `<?xml version="1.0" encoding="UTF-8"?>
-<!-- Paket Jaringan PTV VISSIM — Studi Kelayakan Simpang Jl. Margonda Raya - Jl. Siliwangi (ABT TA. 2026) -->
+<!-- Paket Jaringan PTV VISSIM - Studi Kelayakan Simpang Jl. Margonda Raya - Jl. Siliwangi (ABT TA. 2026) -->
 <!-- Pemberi Tugas: Bidang Bina Marga, DPUPR Kota Depok | Konsultan: PT. Dipha Spasia Aksata -->
 <!-- Skenario: ${xmlEsc(cfg.scenario.toUpperCase())} | Tahun: ${xmlEsc(cfg.year)} | Periode: ${xmlEsc(cfg.period)} | Merge Underpass: ${meta.underpass_merge_m || 170.92} m -->
 <!-- Matriks Arus Belok SSOT: ${xmlEsc(turningComment)} -->
@@ -329,7 +329,7 @@
     const demandUp = Math.round(window.SIM3D.SSOT.getUnderpassDemandRate(cfg.year, cfg.period, cfg.volScale));
     return [
       "================================================================================",
-      "PAKET IMPOR PTV VISSIM — STUDI KELAYAKAN SIMPANG MARGONDA - SILIWANGI (ABT 2026)",
+      "PAKET IMPOR PTV VISSIM - STUDI KELAYAKAN SIMPANG MARGONDA - SILIWANGI (ABT 2026)",
       "Objek: Simpang 3 Jl. Margonda Raya - Jl. Siliwangi + Underpass Dewi Sartika",
       "Instansi: Bidang Bina Marga, DPUPR Kota Depok | Konsultan: PT. Dipha Spasia Aksata",
       "================================================================================",
@@ -376,7 +376,7 @@
     if (fnEl) fnEl.textContent = inpxName;
 
     grid.innerHTML = `
-      <div class="vissim-stat"><span>Skenario &amp; Tahun</span><strong>${cfg.scenario.toUpperCase()} — Tahun ${cfg.year} (${cfg.period.toUpperCase()})</strong></div>
+      <div class="vissim-stat"><span>Skenario &amp; Tahun</span><strong>${cfg.scenario.toUpperCase()} - Tahun ${cfg.year} (${cfg.period.toUpperCase()})</strong></div>
       <div class="vissim-stat"><span>Volume Simpang + Underpass</span><strong>${demandSimp.toLocaleString("id-ID")} + ${demandUp.toLocaleString("id-ID")} kend/j</strong></div>
       <div class="vissim-stat"><span>Pengaturan APILL ATCS</span><strong>S=${p.cycleLen}d (${p.overlap ? "Overlap" : "3 Fase"} | F1 ${p.gNorth}d / F2 ${p.gSouth}d / F3 ${p.gEast}d)</strong></div>
       <div class="vissim-stat"><span>Pelican &amp; Car-Following</span><strong>Pelican ${p.pelican}d | Wiedemann-74</strong></div>

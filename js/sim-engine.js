@@ -1,21 +1,124 @@
 /* ==========================================================================
-   js/sim-engine.js — KAJIAN_1 (Simpang 3 Margonda-Siliwangi + Underpass + KRL)
-   - Lajur Kiri Indonesia (LHT) Mutlak: 0 kendaraan berhadapan di lajur sama
-   - 5 Golongan (SM, MP, Angkot Biru Depok, Bus Biskita Trans Depok, Truk KB)
-   - Arus 1-Arah Underpass Dewi Sartika (2 lajur bermotor naik U-trough ->
-     Zipper Merge kooperatif di depan INTERAKSI SPACE)
-   - APILL 3 Fase Murni (Alt 0: 115d, Alt 1: 100d) & 3 Fase Adaptif Overlap +
-     Pelican 5d (Alt 2: 95d, Alt 3: 90d) — ZERO red-light violations!
-   - Pejalan Kaki 3D: 100% STERIL dari zebra cross saat lampu kendaraan HIJAU!
-   - Kereta KRL Commuter Line 8-Gerbong (SF8) Realistis KAI Commuter pada
-     Rel Ganda Jakarta Kota - Bogor (artikulasi mulus mengikuti lengkung rel!)
+   js/sim-engine.js - KAJIAN_1 (Simpang 3 Margonda-Siliwangi + Underpass + KRL)
+   GENERASI v5.0:
+   - Ultra-Fast InstancedMesh Vehicle & Lighting Renderer (<15 draw calls untuk
+     hingga 420 kendaraan, 0 alokasi GC di render loop, O(N) headway!)
+   - Instant Steady-State Density Pre-Warmer saat ganti Tahun/Skenario/Periode
+   - Realisme Lampu Malam (Headlight + Sorot Aspal, Taillight/Rem + Pendar,
+     Lampu Sein Belok & Zipper Merge, serta Hazard Ganda Bus/Truk)
+   - Perbaikan Rute Alt 4 Flyover: kendaraan masuk penuh dari ujung utara
+     Jl. Margonda Raya / selatan Jl. Raya Kartini (tidak muncul mendadak di ramp)
+   - Lajur Kiri Indonesia (LHT) Mutlak + APILL Zero Red Violations + Pejalan
+     Kaki 3D Steril (pedVehicleCollisions == 0) + KRL Commuter Line SF8
    ========================================================================== */
 (() => {
   "use strict";
 
   window.SIM3D = window.SIM3D || {};
 
+  const MAX_VEH_INST = 420;
+  const MAX_LIGHT_INST = 900;
   const POOL = { ready: false, geo: {}, mat: {} };
+
+  /* ------------------------------------------------------------------------
+     Utility: Merge Static Colored Sub-Parts into 1 Non-Indexed BufferGeometry
+     ------------------------------------------------------------------------ */
+  function mergeColoredParts(parts) {
+    let totalVerts = 0;
+    const baked = [];
+    const tmpCol = new THREE.Color();
+    const tmpMat = new THREE.Matrix4();
+    const tmpQuat = new THREE.Quaternion();
+    const tmpScale = new THREE.Vector3(1, 1, 1);
+    const tmpPos = new THREE.Vector3();
+    const tmpEuler = new THREE.Euler();
+
+    for (const part of parts) {
+      let g = part.geo.index ? part.geo.toNonIndexed() : part.geo.clone();
+      tmpPos.set(part.x || 0, part.y || 0, part.z || 0);
+      tmpEuler.set(part.rx || 0, part.ry || 0, part.rz || 0);
+      tmpQuat.setFromEuler(tmpEuler);
+      tmpScale.set(part.sx || 1, part.sy || 1, part.sz || 1);
+      tmpMat.compose(tmpPos, tmpQuat, tmpScale);
+      g.applyMatrix4(tmpMat);
+      if (!g.attributes.normal) g.computeVertexNormals();
+      const posAttr = g.attributes.position;
+      const normAttr = g.attributes.normal;
+      totalVerts += posAttr.count;
+      tmpCol.setHex(part.color ?? 0xffffff);
+      baked.push({ posAttr, normAttr, r: tmpCol.r, g: tmpCol.g, b: tmpCol.b });
+      g.dispose();
+    }
+
+    const positions = new Float32Array(totalVerts * 3);
+    const normals = new Float32Array(totalVerts * 3);
+    const colors = new Float32Array(totalVerts * 3);
+    let offset = 0;
+
+    for (const b of baked) {
+      const n = b.posAttr.count;
+      for (let i = 0; i < n; i++) {
+        const j = (offset + i) * 3;
+        positions[j] = b.posAttr.getX(i);
+        positions[j + 1] = b.posAttr.getY(i);
+        positions[j + 2] = b.posAttr.getZ(i);
+        normals[j] = b.normAttr.getX(i);
+        normals[j + 1] = b.normAttr.getY(i);
+        normals[j + 2] = b.normAttr.getZ(i);
+        colors[j] = b.r;
+        colors[j + 1] = b.g;
+        colors[j + 2] = b.b;
+      }
+      offset += n;
+    }
+
+    const merged = new THREE.BufferGeometry();
+    merged.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+    merged.setAttribute("normal", new THREE.BufferAttribute(normals, 3));
+    merged.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+    merged.computeBoundingSphere();
+    return merged;
+  }
+
+  /* ------------------------------------------------------------------------
+     Procedural Light Textures for Night Realism (Balanced Visibility)
+     ------------------------------------------------------------------------ */
+  function makeHeadlightBeamTexture() {
+    const cvs = document.createElement("canvas");
+    cvs.width = 128;
+    cvs.height = 128;
+    const ctx = cvs.getContext("2d");
+    ctx.clearRect(0, 0, 128, 128);
+    // Soft twin-beam cone widening forward from bottom (y=124) toward top (y=4)
+    const grad = ctx.createLinearGradient(0, 124, 0, 6);
+    grad.addColorStop(0.0, "rgba(255, 252, 224, 0.85)");
+    grad.addColorStop(0.28, "rgba(254, 243, 199, 0.44)");
+    grad.addColorStop(0.70, "rgba(253, 230, 138, 0.14)");
+    grad.addColorStop(1.0, "rgba(253, 230, 138, 0.0)");
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(42, 126);
+    ctx.lineTo(86, 126);
+    ctx.lineTo(124, 8);
+    ctx.lineTo(4, 8);
+    ctx.closePath();
+    ctx.fill();
+    return new THREE.CanvasTexture(cvs);
+  }
+
+  function makeRadialGlowTexture(innerRgba, midRgba, outerRgba) {
+    const cvs = document.createElement("canvas");
+    cvs.width = 64;
+    cvs.height = 64;
+    const ctx = cvs.getContext("2d");
+    const g = ctx.createRadialGradient(32, 32, 2, 32, 32, 31);
+    g.addColorStop(0.0, innerRgba);
+    g.addColorStop(0.42, midRgba);
+    g.addColorStop(1.0, outerRgba);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 64, 64);
+    return new THREE.CanvasTexture(cvs);
+  }
 
   function initPool() {
     if (POOL.ready) return;
@@ -23,39 +126,44 @@
     const g = POOL.geo;
     const m = POOL.mat;
 
-    m.tire = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.92 });
-    m.glassDark = new THREE.MeshStandardMaterial({ color: 0x1e3a5f, roughness: 0.16, metalness: 0.65 });
-    m.headlight = new THREE.MeshBasicMaterial({ color: 0xfef9c3 });
-    m.brakeOff = new THREE.MeshBasicMaterial({ color: 0x5c1111 });
-    m.brakeOn = new THREE.MeshBasicMaterial({ color: 0xff2424 });
-    m.turnOff = new THREE.MeshBasicMaterial({ color: 0x5c3a0a });
-    m.turnOn = new THREE.MeshBasicMaterial({ color: 0xffb703 });
-    m.grille = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.6 });
+    // Shared Fast Lambert & Basic Materials (3x cheaper fragment ALU than PBR Standard on iGPUs!)
+    m.vehPainted = new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true });
+    m.vehTrim = new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true });
+    m.vehFixed = new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true });
 
-    m.mpColors = [0xf8fafc, 0xcbd5e1, 0x475569, 0x1e293b, 0x991b1b, 0x1e3a8a].map(
-      (hex) => new THREE.MeshStandardMaterial({ color: hex, roughness: 0.34, metalness: 0.38 })
-    );
-    m.smBody = [0x1e293b, 0xdc2626, 0x0284c7, 0xfacc15, 0xf8fafc].map(
-      (hex) => new THREE.MeshStandardMaterial({ color: hex, roughness: 0.42 })
-    );
-    m.jacket = [0x15803d, 0x1e293b, 0x334155, 0x0369a1, 0x7c2d12].map(
-      (hex) => new THREE.MeshStandardMaterial({ color: hex, roughness: 0.78 })
-    );
-    m.helmet = [0xf8fafc, 0x111827, 0x0284c7, 0xdc2626].map(
-      (hex) => new THREE.MeshStandardMaterial({ color: hex, roughness: 0.25, metalness: 0.15 })
-    );
+    m.headBulbMat = new THREE.MeshBasicMaterial({ color: 0xfffbeb });
+    m.brakeBulbMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    m.turnHaloMat = new THREE.MeshBasicMaterial({
+      map: makeRadialGlowTexture("rgba(255,210,30,1.0)", "rgba(255,165,0,0.68)", "rgba(255,140,0,0.0)"),
+      color: 0xffb703,
+      transparent: true,
+      opacity: 0.96,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    m.headBeamMat = new THREE.MeshBasicMaterial({
+      map: makeHeadlightBeamTexture(),
+      color: 0xfef9c3,
+      transparent: true,
+      opacity: 0.56,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    m.tailGlowMat = new THREE.MeshBasicMaterial({
+      map: makeRadialGlowTexture("rgba(255,60,60,0.95)", "rgba(239,35,35,0.45)", "rgba(220,20,20,0.0)"),
+      color: 0xff2a2a,
+      transparent: true,
+      opacity: 0.62,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
 
-    m.angkotBlue = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.42, metalness: 0.18 });
-    m.angkotTop = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.38 });
-    m.angkotStripe = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.4 });
-
-    m.busWhite = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.38 });
-    m.busBlue = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.38 });
-    m.busOrange = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.4 });
-    m.busAc = new THREE.MeshStandardMaterial({ color: 0xdbeafe, roughness: 0.5 });
-
-    m.truckCab = new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.45, metalness: 0.15 });
-    m.truckCargo = new THREE.MeshStandardMaterial({ color: 0xdbe3ec, roughness: 0.68 });
+    // Color palettes for per-instance tinting (MP & SM)
+    m.mpPalette = [0xf8fafc, 0xcbd5e1, 0x475569, 0x1e293b, 0x991b1b, 0x1e3a8a].map((h) => new THREE.Color(h));
+    m.smPalette = [0x1e293b, 0xdc2626, 0x0284c7, 0xfacc15, 0xf8fafc].map((h) => new THREE.Color(h));
 
     // Pedestrian materials
     m.pedShirts = [0x0284c7, 0xea580c, 0x16a34a, 0x9333ea, 0xe11d48, 0xf59e0b].map(
@@ -64,7 +172,7 @@
     m.pedPants = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.85 });
     m.pedSkin = new THREE.MeshStandardMaterial({ color: 0xd9a074, roughness: 0.7 });
 
-    // Realistic KAI Commuter Line (JR 205 / TM 6000) materials
+    // KRL Commuter Line materials
     m.krlSteel = new THREE.MeshStandardMaterial({ color: 0xdbe2ea, roughness: 0.28, metalness: 0.68 });
     m.krlRed = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.35, metalness: 0.25 });
     m.krlYellow = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.35, metalness: 0.15 });
@@ -77,288 +185,222 @@
     m.krlLedRear = new THREE.MeshBasicMaterial({ color: 0xff1e1e });
     m.krlDestBoard = new THREE.MeshBasicMaterial({ color: 0xf97316 });
 
-    g.wheelCar = new THREE.CylinderGeometry(0.3, 0.3, 0.2, 10); g.wheelCar.rotateZ(Math.PI / 2);
-    g.wheelHeavy = new THREE.CylinderGeometry(0.42, 0.42, 0.26, 10); g.wheelHeavy.rotateZ(Math.PI / 2);
-    g.wheelSm = new THREE.CylinderGeometry(0.23, 0.23, 0.11, 8); g.wheelSm.rotateZ(Math.PI / 2);
+    // Base Wheel primitives
+    const wCar = new THREE.CylinderGeometry(0.30, 0.30, 0.20, 8); wCar.rotateZ(Math.PI / 2);
+    const wHeavy = new THREE.CylinderGeometry(0.42, 0.42, 0.26, 8); wHeavy.rotateZ(Math.PI / 2);
+    const wSm = new THREE.CylinderGeometry(0.23, 0.23, 0.11, 7); wSm.rotateZ(Math.PI / 2);
 
-    g.smFrame = new THREE.BoxGeometry(0.42, 0.44, 1.5);
-    g.smFairing = new THREE.BoxGeometry(0.48, 0.54, 0.4);
-    g.smBar = new THREE.BoxGeometry(0.64, 0.06, 0.07);
-    g.smTorso = new THREE.BoxGeometry(0.42, 0.56, 0.32);
-    g.smHelmet = new THREE.SphereGeometry(0.19, 9, 8);
-
-    g.mpLower = new THREE.BoxGeometry(1.7, 0.62, 4.15);
-    g.mpCabin = new THREE.BoxGeometry(1.5, 0.56, 2.3);
-    g.mpWind = new THREE.BoxGeometry(1.52, 0.42, 2.1);
-    g.mpBumper = new THREE.BoxGeometry(1.74, 0.22, 0.2);
-
-    g.auBody = new THREE.BoxGeometry(1.58, 0.88, 3.85);
-    g.auUpper = new THREE.BoxGeometry(1.5, 0.68, 3.25);
-    g.auGlass = new THREE.BoxGeometry(1.53, 0.48, 2.85);
-    g.auStripe = new THREE.BoxGeometry(1.61, 0.17, 3.87);
-
-    g.busLower = new THREE.BoxGeometry(2.2, 1.05, 8.1);
-    g.busUpper = new THREE.BoxGeometry(2.16, 1.3, 7.95);
-    g.busGlass = new THREE.BoxGeometry(2.21, 0.88, 7.3);
-    g.busStripe = new THREE.BoxGeometry(2.23, 0.26, 8.12);
-    g.busAc = new THREE.BoxGeometry(1.3, 0.26, 2.6);
-
-    g.kbCab = new THREE.BoxGeometry(2.05, 1.88, 2.05);
-    g.kbCabGlass = new THREE.BoxGeometry(2.08, 0.68, 1.15);
-    g.kbBox = new THREE.BoxGeometry(2.16, 2.35, 4.9);
-    g.kbChassis = new THREE.BoxGeometry(1.8, 0.4, 6.9);
-
-    g.lightStrip = new THREE.BoxGeometry(0.3, 0.13, 0.08);
-    g.turnBulb = new THREE.BoxGeometry(0.16, 0.13, 0.09);
-  }
-
-  function createVehicleMesh(type) {
-    initPool();
-    const g = POOL.geo;
-    const m = POOL.mat;
-    const grp = new THREE.Group();
-    const brakeMeshes = [];
-    const turnLeftMeshes = [];
-    const turnRightMeshes = [];
-    let length = 4.15;
-    let width = 1.72;
-
-    const addWheels = (wheelGeo, wHalfX, zPositions, yCenter) => {
-      for (const sx of [-wHalfX, wHalfX]) {
-        for (const sz of zPositions) {
-          const w = new THREE.Mesh(wheelGeo, m.tire);
-          w.position.set(sx, yCenter, sz);
-          grp.add(w);
-        }
+    const makeWheelParts = (wGeo, hx, zs, yc) => {
+      const arr = [];
+      for (const sx of [-hx, hx]) {
+        for (const sz of zs) arr.push({ geo: wGeo, x: sx, y: yc, z: sz, color: 0x111827 });
       }
+      return arr;
     };
 
-    if (type === "sm") {
-      length = 1.85; width = 0.68;
-      const bodyMat = m.smBody[Math.floor(Math.random() * m.smBody.length)];
-      const jacketMat = m.jacket[Math.floor(Math.random() * m.jacket.length)];
-      const helmetMat = m.helmet[Math.floor(Math.random() * m.helmet.length)];
-      const frame = new THREE.Mesh(g.smFrame, bodyMat); frame.position.set(0, 0.46, 0);
-      const fairing = new THREE.Mesh(g.smFairing, bodyMat); fairing.position.set(0, 0.74, 0.5);
-      const bar = new THREE.Mesh(g.smBar, m.grille); bar.position.set(0, 1.0, 0.42);
-      const torso = new THREE.Mesh(g.smTorso, jacketMat); torso.position.set(0, 1.09, -0.06); torso.rotation.x = 0.14;
-      const helmet = new THREE.Mesh(g.smHelmet, helmetMat); helmet.position.set(0, 1.52, -0.02);
-      const wf = new THREE.Mesh(g.wheelSm, m.tire); wf.position.set(0, 0.23, 0.6);
-      const wr = new THREE.Mesh(g.wheelSm, m.tire); wr.position.set(0, 0.23, -0.6);
-      const head = new THREE.Mesh(g.turnBulb, m.headlight); head.position.set(0, 0.84, 0.74);
-      const brake = new THREE.Mesh(g.turnBulb, m.brakeOff); brake.position.set(0, 0.66, -0.78);
-      brakeMeshes.push(brake);
-      grp.add(frame, fairing, bar, torso, helmet, wf, wr, head, brake);
-    } else if (type === "au") {
-      length = 3.9; width = 1.6;
-      const body = new THREE.Mesh(g.auBody, m.angkotBlue); body.position.set(0, 0.76, 0);
-      const upper = new THREE.Mesh(g.auUpper, m.angkotTop); upper.position.set(0, 1.5, -0.14);
-      const glass = new THREE.Mesh(g.auGlass, m.glassDark); glass.position.set(0, 1.48, -0.11);
-      const stripe = new THREE.Mesh(g.auStripe, m.angkotStripe); stripe.position.set(0, 0.94, 0);
-      grp.add(body, upper, glass, stripe);
-      addWheels(g.wheelCar, 0.72, [-1.2, 1.2], 0.3);
-    } else if (type === "bus") {
-      length = 8.2; width = 2.22;
-      const lower = new THREE.Mesh(g.busLower, m.busBlue); lower.position.set(0, 0.92, 0);
-      const upper = new THREE.Mesh(g.busUpper, m.busWhite); upper.position.set(0, 2.08, 0);
-      const glass = new THREE.Mesh(g.busGlass, m.glassDark); glass.position.set(0, 2.08, 0.12);
-      const stripe = new THREE.Mesh(g.busStripe, m.busOrange); stripe.position.set(0, 1.38, 0);
-      const ac = new THREE.Mesh(g.busAc, m.busAc); ac.position.set(0, 2.84, 0.2);
-      grp.add(lower, upper, glass, stripe, ac);
-      addWheels(g.wheelHeavy, 1.02, [-2.55, 2.55], 0.42);
-    } else if (type === "kb") {
-      length = 7.2; width = 2.18;
-      const chassis = new THREE.Mesh(g.kbChassis, m.grille); chassis.position.set(0, 0.54, 0);
-      const cab = new THREE.Mesh(g.kbCab, m.truckCab); cab.position.set(0, 1.5, 2.4);
-      const cabGlass = new THREE.Mesh(g.kbCabGlass, m.glassDark); cabGlass.position.set(0, 1.85, 2.74);
-      const cargo = new THREE.Mesh(g.kbBox, m.truckCargo); cargo.position.set(0, 1.82, -1.1);
-      grp.add(chassis, cab, cabGlass, cargo);
-      addWheels(g.wheelHeavy, 0.98, [-2.4, -1.45, 2.35], 0.42);
-    } else {
-      length = 4.2; width = 1.72;
-      const bodyMat = m.mpColors[Math.floor(Math.random() * m.mpColors.length)];
-      const lower = new THREE.Mesh(g.mpLower, bodyMat); lower.position.set(0, 0.6, 0);
-      const cabin = new THREE.Mesh(g.mpCabin, bodyMat); cabin.position.set(0, 1.16, -0.2);
-      const wind = new THREE.Mesh(g.mpWind, m.glassDark); wind.position.set(0, 1.14, -0.16);
-      const bumperF = new THREE.Mesh(g.mpBumper, m.grille); bumperF.position.set(0, 0.42, 2.02);
-      grp.add(lower, cabin, wind, bumperF);
-      addWheels(g.wheelCar, 0.78, [-1.28, 1.28], 0.3);
-    }
+    // 1. SM (Sepeda Motor) - Split Painted Body + Trim/Rider
+    g.smBody = mergeColoredParts([
+      { geo: new THREE.BoxGeometry(0.42, 0.44, 1.50), y: 0.46, color: 0xffffff },
+      { geo: new THREE.BoxGeometry(0.48, 0.54, 0.40), y: 0.74, z: 0.50, color: 0xffffff },
+    ]);
+    g.smTrim = mergeColoredParts([
+      { geo: new THREE.BoxGeometry(0.64, 0.06, 0.07), y: 1.00, z: 0.42, color: 0x1e293b },
+      { geo: new THREE.BoxGeometry(0.42, 0.56, 0.32), y: 1.09, z: -0.06, rx: 0.14, color: 0x15803d },
+      { geo: new THREE.SphereGeometry(0.19, 7, 6), y: 1.52, z: -0.02, color: 0x111827 },
+      { geo: wSm, y: 0.23, z: 0.60, color: 0x111827 },
+      { geo: wSm, y: 0.23, z: -0.60, color: 0x111827 },
+    ]);
 
-    if (type !== "sm") {
-      const ly = type === "bus" || type === "kb" ? 0.88 : 0.64;
-      for (const sx of [-width * 0.33, width * 0.33]) {
-        const hl = new THREE.Mesh(g.lightStrip, m.headlight); hl.position.set(sx, ly, length * 0.495);
-        const bl = new THREE.Mesh(g.lightStrip, m.brakeOff); bl.position.set(sx, ly + 0.04, -length * 0.495);
-        brakeMeshes.push(bl);
-        grp.add(hl, bl);
-      }
-      const tlF = new THREE.Mesh(g.turnBulb, m.turnOff); tlF.position.set(width * 0.44, ly, length * 0.47);
-      const tlR = new THREE.Mesh(g.turnBulb, m.turnOff); tlR.position.set(width * 0.44, ly, -length * 0.47);
-      turnLeftMeshes.push(tlF, tlR);
-      const trF = new THREE.Mesh(g.turnBulb, m.turnOff); trF.position.set(-width * 0.44, ly, length * 0.47);
-      const trR = new THREE.Mesh(g.turnBulb, m.turnOff); trR.position.set(-width * 0.44, ly, -length * 0.47);
-      turnRightMeshes.push(trF, trR);
-      grp.add(tlF, tlR, trF, trR);
-    }
+    // 2. MP (Mobil Pribadi / MPV) - Split Painted Body + Trim/Glass/Wheels
+    g.mpBody = mergeColoredParts([
+      { geo: new THREE.BoxGeometry(1.70, 0.62, 4.15), y: 0.60, color: 0xffffff },
+      { geo: new THREE.BoxGeometry(1.50, 0.56, 2.30), y: 1.16, z: -0.20, color: 0xffffff },
+    ]);
+    g.mpTrim = mergeColoredParts([
+      { geo: new THREE.BoxGeometry(1.52, 0.42, 2.10), y: 1.14, z: -0.16, color: 0x1e3a5f },
+      { geo: new THREE.BoxGeometry(1.74, 0.22, 0.20), y: 0.42, z: 2.02, color: 0x1e293b },
+      ...makeWheelParts(wCar, 0.78, [-1.28, 1.28], 0.30),
+    ]);
 
-    grp.userData = { length, brakeMeshes, turnLeftMeshes, turnRightMeshes, braking: false };
-    return grp;
+    // 3. AU (Angkot Biru Depok) - Single Merged Colored Mesh!
+    g.auFull = mergeColoredParts([
+      { geo: new THREE.BoxGeometry(1.58, 0.88, 3.85), y: 0.76, color: 0x0ea5e9 },
+      { geo: new THREE.BoxGeometry(1.50, 0.68, 3.25), y: 1.50, z: -0.14, color: 0x38bdf8 },
+      { geo: new THREE.BoxGeometry(1.53, 0.48, 2.85), y: 1.48, z: -0.11, color: 0x1e3a5f },
+      { geo: new THREE.BoxGeometry(1.61, 0.17, 3.87), y: 0.94, color: 0xfacc15 },
+      ...makeWheelParts(wCar, 0.72, [-1.20, 1.20], 0.30),
+    ]);
+
+    // 4. Bus Biskita Trans Depok - Single Merged Colored Mesh!
+    g.busFull = mergeColoredParts([
+      { geo: new THREE.BoxGeometry(2.20, 1.05, 8.10), y: 0.92, color: 0x0284c7 },
+      { geo: new THREE.BoxGeometry(2.16, 1.30, 7.95), y: 2.08, color: 0xf8fafc },
+      { geo: new THREE.BoxGeometry(2.21, 0.88, 7.30), y: 2.08, z: 0.12, color: 0x1e3a5f },
+      { geo: new THREE.BoxGeometry(2.23, 0.26, 8.12), y: 1.38, color: 0xf97316 },
+      { geo: new THREE.BoxGeometry(1.30, 0.26, 2.60), y: 2.84, z: 0.20, color: 0xdbeafe },
+      ...makeWheelParts(wHeavy, 1.02, [-2.55, 2.55], 0.42),
+    ]);
+
+    // 5. KB (Truk / Kendaraan Berat) - Single Merged Colored Mesh!
+    g.kbFull = mergeColoredParts([
+      { geo: new THREE.BoxGeometry(1.80, 0.40, 6.90), y: 0.54, color: 0x1e293b },
+      { geo: new THREE.BoxGeometry(2.05, 1.88, 2.05), y: 1.50, z: 2.40, color: 0xea580c },
+      { geo: new THREE.BoxGeometry(2.08, 0.68, 1.15), y: 1.85, z: 2.74, color: 0x1e3a5f },
+      { geo: new THREE.BoxGeometry(2.16, 2.35, 4.90), y: 1.82, z: -1.10, color: 0xdbe3ec },
+      ...makeWheelParts(wHeavy, 0.98, [-2.40, -1.45, 2.35], 0.42),
+    ]);
+
+    // Light primitive geometries (instanced!)
+    g.lightBulb = new THREE.BoxGeometry(0.32, 0.14, 0.10);
+    g.beamPlane = new THREE.PlaneGeometry(1, 1);
+    g.beamPlane.rotateX(-Math.PI / 2);
+    g.beamPlane.rotateY(Math.PI);
+    g.glowQuad = new THREE.PlaneGeometry(1, 1);
+    g.glowQuad.rotateX(-Math.PI / 2);
+    // Crossed billboard halo for turn/hazard bulbs so visible from top-down AND oblique Ikhtisar!
+    const hPlane1 = new THREE.PlaneGeometry(0.92, 0.92);
+    const hPlane2 = new THREE.PlaneGeometry(0.92, 0.92);
+    hPlane2.rotateX(-Math.PI / 2);
+    const hPlane3 = new THREE.PlaneGeometry(0.92, 0.92);
+    hPlane3.rotateY(Math.PI / 2);
+    g.turnHalo = mergeColoredParts([
+      { geo: hPlane1, color: 0xffffff },
+      { geo: hPlane2, color: 0xffffff },
+      { geo: hPlane3, color: 0xffffff },
+    ]);
+    // Keep UVs on crossed halo cleanly using simple horizontal + vertical sphere glow
+    g.turnHalo.dispose();
+    g.turnHalo = new THREE.SphereGeometry(0.28, 7, 6);
+
+    wCar.dispose();
+    wHeavy.dispose();
+    wSm.dispose();
+    hPlane1.dispose();
+    hPlane2.dispose();
+    hPlane3.dispose();
   }
+
+  const VEH_DIMS = {
+    sm: { length: 1.85, width: 0.68, ly: 0.72, beamW: 2.6, beamL: 6.5 },
+    mp: { length: 4.20, width: 1.72, ly: 0.64, beamW: 4.6, beamL: 10.5 },
+    au: { length: 3.90, width: 1.60, ly: 0.64, beamW: 4.4, beamL: 9.8 },
+    kb: { length: 7.20, width: 2.18, ly: 0.88, beamW: 5.8, beamL: 12.8 },
+    bus: { length: 8.20, width: 2.22, ly: 0.88, beamW: 6.0, beamL: 13.5 },
+  };
 
   /* ------------------------------------------------------------------------
-     Realistic 8-Car KAI Commuter Line (KRL Jabodetabek JR 205) Builder!
+     Realistic 8-Car KAI Commuter Line (KRL Jabodetabek JR 205) - Merged 1 Draw Call/Car!
      ------------------------------------------------------------------------ */
-  function createKrlCarMesh(isLeadCab, isTailCab, hasPantograph) {
+  function createKrlCarGeo(isLeadCab, isTailCab, hasPantograph) {
     initPool();
-    const m = POOL.mat;
-    const car = new THREE.Group();
     const carLen = 18.8;
     const carW = 2.86;
-
-    // Underframe & Twin Bogies with 4 wheelsets
-    const under = new THREE.Mesh(new THREE.BoxGeometry(carW * 0.86, 0.55, carLen - 0.6), m.krlUnder);
-    under.position.y = 0.72;
-    car.add(under);
-    for (const bz of [-6.2, 6.2]) {
-      const bogie = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.52, 2.7), m.krlUnder);
-      bogie.position.set(0, 0.48, bz);
-      car.add(bogie);
-    }
-
-    // Stainless Steel Main Body
-    const body = new THREE.Mesh(new THREE.BoxGeometry(carW, 2.78, carLen), m.krlSteel);
-    body.position.y = 2.38;
-    body.castShadow = true;
-    car.add(body);
-
-    // Signature KAI Commuter Red & Yellow Livery Stripes along both sides
-    const redBand = new THREE.Mesh(new THREE.BoxGeometry(carW + 0.04, 0.62, carLen + 0.02), m.krlRed);
-    redBand.position.y = 1.48;
-    const yellowTrim = new THREE.Mesh(new THREE.BoxGeometry(carW + 0.05, 0.14, carLen + 0.03), m.krlYellow);
-    yellowTrim.position.y = 1.84;
-    const upperRed = new THREE.Mesh(new THREE.BoxGeometry(carW + 0.04, 0.22, carLen + 0.02), m.krlRed);
-    upperRed.position.y = 3.55;
-    car.add(redBand, yellowTrim, upperRed);
-
-    // Dark Tinted Passenger Windows & 4 Sliding Doors per side
-    const winBand = new THREE.Mesh(new THREE.BoxGeometry(carW + 0.03, 0.98, carLen - 1.4), m.krlWindow);
-    winBand.position.y = 2.62;
-    car.add(winBand);
-
-    // Door mullions / stainless door frames (4 double doors per side)
+    const parts = [
+      { geo: new THREE.BoxGeometry(carW * 0.86, 0.55, carLen - 0.6), y: 0.72, color: 0x1e293b },
+      { geo: new THREE.BoxGeometry(2.2, 0.52, 2.7), y: 0.48, z: -6.2, color: 0x1e293b },
+      { geo: new THREE.BoxGeometry(2.2, 0.52, 2.7), y: 0.48, z: 6.2, color: 0x1e293b },
+      { geo: new THREE.BoxGeometry(carW, 2.78, carLen), y: 2.38, color: 0xdbe2ea },
+      { geo: new THREE.BoxGeometry(carW + 0.04, 0.62, carLen + 0.02), y: 1.48, color: 0xdc2626 },
+      { geo: new THREE.BoxGeometry(carW + 0.05, 0.14, carLen + 0.03), y: 1.84, color: 0xfacc15 },
+      { geo: new THREE.BoxGeometry(carW + 0.04, 0.22, carLen + 0.02), y: 3.55, color: 0xdc2626 },
+      { geo: new THREE.BoxGeometry(carW + 0.03, 0.98, carLen - 1.4), y: 2.62, color: 0x0f2942 },
+      { geo: new THREE.BoxGeometry(carW * 0.92, 0.34, carLen - 0.2), y: 3.92, color: 0x94a3b8 },
+      { geo: new THREE.BoxGeometry(1.78, 0.38, 3.4), y: 4.24, z: -3.6, color: 0xdbe2ea },
+      { geo: new THREE.BoxGeometry(1.78, 0.38, 3.4), y: 4.24, z: 3.6, color: 0xdbe2ea },
+    ];
     for (const dz of [-6.6, -2.2, 2.2, 6.6]) {
-      const door = new THREE.Mesh(new THREE.BoxGeometry(carW + 0.05, 2.05, 1.32), m.krlSteel);
-      door.position.set(0, 2.15, dz);
-      const doorWin = new THREE.Mesh(new THREE.BoxGeometry(carW + 0.07, 0.88, 0.96), m.krlWindow);
-      doorWin.position.set(0, 2.58, dz);
-      car.add(door, doorWin);
+      parts.push({ geo: new THREE.BoxGeometry(carW + 0.05, 2.05, 1.32), y: 2.15, z: dz, color: 0xdbe2ea });
+      parts.push({ geo: new THREE.BoxGeometry(carW + 0.07, 0.88, 0.96), y: 2.58, z: dz, color: 0x0f2942 });
     }
-
-    // Rounded Roof + 2 Rooftop AC Compressor Units
-    const roof = new THREE.Mesh(new THREE.BoxGeometry(carW * 0.92, 0.34, carLen - 0.2), m.krlRoof);
-    roof.position.y = 3.92;
-    car.add(roof);
-    for (const az of [-3.6, 3.6]) {
-      const ac = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.38, 3.4), m.krlSteel);
-      ac.position.set(0, 4.24, az);
-      car.add(ac);
-    }
-
-    // Diamond Pantograph reaching up to overhead catenary wire (y = 5.58m!)
     if (hasPantograph) {
-      const pBase = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.14, 1.1), m.krlUnder);
-      pBase.position.set(0, 4.14, 0);
-      const arm1 = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.45, 0.1), m.krlPanto);
-      arm1.position.set(0, 4.78, -0.35); arm1.rotation.x = 0.48;
-      const arm2 = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.45, 0.1), m.krlPanto);
-      arm2.position.set(0, 4.78, 0.35); arm2.rotation.x = -0.48;
-      const collector = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.08, 0.18), m.krlPanto);
-      collector.position.set(0, 5.42, 0);
-      car.add(pBase, arm1, arm2, collector);
+      parts.push(
+        { geo: new THREE.BoxGeometry(1.1, 0.14, 1.1), y: 4.14, color: 0x1e293b },
+        { geo: new THREE.BoxGeometry(0.1, 1.45, 0.1), y: 4.78, z: -0.35, rx: 0.48, color: 0x475569 },
+        { geo: new THREE.BoxGeometry(0.1, 1.45, 0.1), y: 4.78, z: 0.35, rx: -0.48, color: 0x475569 },
+        { geo: new THREE.BoxGeometry(1.65, 0.08, 0.18), y: 5.42, color: 0x475569 }
+      );
     }
-
-    // Inter-car Articulated Gangway Bellows
     if (!isTailCab) {
-      const gw = new THREE.Mesh(new THREE.BoxGeometry(1.7, 2.35, 0.9), m.krlGangway);
-      gw.position.set(0, 2.25, -carLen * 0.5 - 0.35);
-      car.add(gw);
+      parts.push({ geo: new THREE.BoxGeometry(1.7, 2.35, 0.9), y: 2.25, z: -carLen * 0.5 - 0.35, color: 0x334155 });
     }
-
-    // Lead/Tail Cab Front Mask (KAI Commuter Red Face + Yellow Bumper + LED Headlights/Tail Lights!)
-    const decorateCab = (zSign, isFront) => {
-      const face = new THREE.Mesh(new THREE.BoxGeometry(carW + 0.02, 2.82, 0.25), m.krlRed);
-      face.position.set(0, 2.38, zSign * (carLen * 0.5));
-      const cabWin = new THREE.Mesh(new THREE.BoxGeometry(carW * 0.84, 1.02, 0.3), m.krlWindow);
-      cabWin.position.set(0, 2.75, zSign * (carLen * 0.5 + 0.03));
-      const dest = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.24, 0.32), m.krlDestBoard);
-      dest.position.set(0, 3.45, zSign * (carLen * 0.5 + 0.04));
-      const yMask = new THREE.Mesh(new THREE.BoxGeometry(carW + 0.04, 0.52, 0.28), m.krlYellow);
-      yMask.position.set(0, 1.45, zSign * (carLen * 0.5 + 0.03));
-      const skirt = new THREE.Mesh(new THREE.BoxGeometry(carW * 0.88, 0.52, 0.4), m.krlUnder);
-      skirt.position.set(0, 0.72, zSign * (carLen * 0.5 + 0.08));
-      const lightMat = isFront ? m.krlLedFront : m.krlLedRear;
-      for (const lx of [-0.92, 0.92]) {
-        const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.22, 0.14), lightMat);
-        lamp.position.set(lx, 1.75, zSign * (carLen * 0.5 + 0.14));
-        car.add(lamp);
-      }
-      car.add(face, cabWin, dest, yMask, skirt);
+    const pushCab = (zSign, isFront) => {
+      parts.push(
+        { geo: new THREE.BoxGeometry(carW + 0.02, 2.82, 0.25), y: 2.38, z: zSign * (carLen * 0.5), color: 0xdc2626 },
+        { geo: new THREE.BoxGeometry(carW * 0.84, 1.02, 0.3), y: 2.75, z: zSign * (carLen * 0.5 + 0.03), color: 0x0f2942 },
+        { geo: new THREE.BoxGeometry(1.3, 0.24, 0.32), y: 3.45, z: zSign * (carLen * 0.5 + 0.04), color: 0xf97316 },
+        { geo: new THREE.BoxGeometry(carW + 0.04, 0.52, 0.28), y: 1.45, z: zSign * (carLen * 0.5 + 0.03), color: 0xfacc15 },
+        { geo: new THREE.BoxGeometry(carW * 0.88, 0.52, 0.4), y: 0.72, z: zSign * (carLen * 0.5 + 0.08), color: 0x1e293b },
+        { geo: new THREE.BoxGeometry(0.36, 0.22, 0.14), x: -0.92, y: 1.75, z: zSign * (carLen * 0.5 + 0.14), color: isFront ? 0xfef08a : 0xff1e1e },
+        { geo: new THREE.BoxGeometry(0.36, 0.22, 0.14), x: 0.92, y: 1.75, z: zSign * (carLen * 0.5 + 0.14), color: isFront ? 0xfef08a : 0xff1e1e }
+      );
     };
+    if (isLeadCab) pushCab(1, true);
+    if (isTailCab) pushCab(-1, false);
 
-    if (isLeadCab) decorateCab(1, true);
-    if (isTailCab) decorateCab(-1, false);
+    const mergedGeo = mergeColoredParts(parts);
+    parts.forEach((p) => p.geo.dispose());
+    return mergedGeo;
+  }
 
-    return car;
+  function createKrlInstances(krlTrainGroup) {
+    initPool();
+    const instLead = new THREE.InstancedMesh(createKrlCarGeo(true, false, false), POOL.mat.vehFixed, 4);
+    const instPanto = new THREE.InstancedMesh(createKrlCarGeo(false, false, true), POOL.mat.vehFixed, 8);
+    const instMid = new THREE.InstancedMesh(createKrlCarGeo(false, false, false), POOL.mat.vehFixed, 8);
+    const instTail = new THREE.InstancedMesh(createKrlCarGeo(false, true, false), POOL.mat.vehFixed, 4);
+    [instLead, instPanto, instMid, instTail].forEach((im) => {
+      im.count = 0;
+      im.castShadow = true;
+      im.frustumCulled = false;
+      im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      krlTrainGroup.add(im);
+    });
+    return { lead: instLead, panto: instPanto, mid: instMid, tail: instTail };
   }
 
   function createKrlTrainset(trackHelper, startS, speedMs) {
-    const numCars = 8; // SF8 realistic Commuter Line Jabodetabek formation!
-    const carPitch = 19.4; // 18.8m car + 0.6m articulated gangway gap
+    const numCars = 8;
+    const carPitch = 19.4;
+    const carKinds = [];
     const cars = [];
     for (let i = 0; i < numCars; i++) {
-      const mesh = createKrlCarMesh(i === 0, i === numCars - 1, i === 1 || i === 3 || i === 6);
-      cars.push(mesh);
+      carKinds.push(i === 0 ? "lead" : i === numCars - 1 ? "tail" : (i === 1 || i === 3 || i === 6) ? "panto" : "mid");
+      cars.push({ visible: false });
     }
-    return { trackHelper, headS: startS, speedMs, carPitch, cars };
+    return { trackHelper, headS: startS, speedMs, carPitch, carKinds, cars };
   }
 
   /* ------------------------------------------------------------------------
-     3D Articulated Pedestrian Agent Builder (Natural Walking Stride + Zero Clip!)
+     3D Articulated Pedestrian InstancedMesh Renderer (4 Draw Calls Total!)
      ------------------------------------------------------------------------ */
-  function createPedestrianMesh(idx) {
-    initPool();
-    const m = POOL.mat;
-    const g = new THREE.Group();
-    const shirtMat = m.pedShirts[idx % m.pedShirts.length];
-
+  function createPedestrianInstances(pedestrianGroup, maxPeds = 32) {
     const legGeo = new THREE.BoxGeometry(0.14, 0.78, 0.16);
     legGeo.translate(0, -0.39, 0);
-    const legL = new THREE.Mesh(legGeo, m.pedPants);
-    legL.position.set(-0.10, 0.78, 0);
-    const legR = new THREE.Mesh(legGeo, m.pedPants);
-    legR.position.set(0.10, 0.78, 0);
-
-    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.58, 0.24), shirtMat);
-    torso.position.y = 1.07;
-
     const armGeo = new THREE.BoxGeometry(0.11, 0.50, 0.12);
     armGeo.translate(0, -0.22, 0);
-    const armL = new THREE.Mesh(armGeo, shirtMat);
-    armL.position.set(-0.25, 1.28, 0);
-    const armR = new THREE.Mesh(armGeo, shirtMat);
-    armR.position.set(0.25, 1.28, 0);
+    const torsoGeo = new THREE.BoxGeometry(0.38, 0.58, 0.24);
+    const headGeo = new THREE.SphereGeometry(0.15, 7, 6);
 
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.15, 8, 8), m.pedSkin);
-    head.position.y = 1.52;
+    const shirtMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.75 });
+    const pantsMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.85 });
+    const skinMat = new THREE.MeshStandardMaterial({ color: 0xd9a074, roughness: 0.7 });
 
-    g.add(legL, legR, torso, armL, armR, head);
-    g.userData = { legL, legR, armL, armR };
-    return g;
+    const instTorso = new THREE.InstancedMesh(torsoGeo, shirtMat, maxPeds);
+    const instHead = new THREE.InstancedMesh(headGeo, skinMat, maxPeds);
+    const instLegs = new THREE.InstancedMesh(legGeo, pantsMat, maxPeds * 2);
+    const instArms = new THREE.InstancedMesh(armGeo, shirtMat, maxPeds * 2);
+    [instTorso, instHead, instLegs, instArms].forEach((im) => {
+      im.count = 0;
+      im.frustumCulled = false;
+      im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      pedestrianGroup.add(im);
+    });
+    const palette = [0x0284c7, 0xea580c, 0x16a34a, 0x9333ea, 0xe11d48, 0xf59e0b].map((c) => new THREE.Color(c));
+    return { instTorso, instHead, instLegs, instArms, palette };
   }
 
   /* ------------------------------------------------------------------------
-     Build Real OSM LHT Routes (Zero Head-On, Exact Elevation on Underpass!)
+     Zero-Allocation Polyline Sampling & Route Builders
      ------------------------------------------------------------------------ */
   function buildVariableOffsetPolyline3D(pts3D, latFn, sampleStep = 2.2) {
     const curve = new THREE.CatmullRomCurve3(pts3D, false, "centripetal", 0.35);
@@ -396,7 +438,7 @@
     return buildVariableOffsetPolyline3D(pts3D, () => laneOffsetLeft, sampleStep);
   }
 
-  function sampleRoute(poly, s, lateralLeftShift = 0) {
+  function sampleRouteInto(poly, s, lateralLeftShift, outPos, outDir) {
     const cl = Math.max(0, Math.min(poly.totalLen, s));
     const cum = poly.cum;
     let lo = 0, hi = cum.length - 2;
@@ -407,13 +449,33 @@
     }
     const segLen = Math.max(0.001, cum[lo + 1] - cum[lo]);
     const t = (cl - cum[lo]) / segLen;
-    const pos = new THREE.Vector3().lerpVectors(poly.pts[lo], poly.pts[lo + 1], t);
-    const dir = new THREE.Vector3().subVectors(poly.pts[lo + 1], poly.pts[lo]).normalize();
+    const pA = poly.pts[lo];
+    const pB = poly.pts[lo + 1];
+    outPos.set(
+      pA.x + (pB.x - pA.x) * t,
+      pA.y + (pB.y - pA.y) * t,
+      pA.z + (pB.z - pA.z) * t
+    );
+    let dx = pB.x - pA.x;
+    let dy = pB.y - pA.y;
+    let dz = pB.z - pA.z;
+    const dLen = Math.hypot(dx, dy, dz) || 1;
+    dx /= dLen; dy /= dLen; dz /= dLen;
+    outDir.set(dx, dy, dz);
+
     if (lateralLeftShift !== 0) {
-      const hDir = new THREE.Vector3(dir.x, 0, dir.z).normalize();
-      const leftVec = new THREE.Vector3(hDir.z, 0, -hDir.x);
-      pos.addScaledVector(leftVec, lateralLeftShift);
+      const hLen = Math.hypot(dx, dz) || 1;
+      const hx = dx / hLen;
+      const hz = dz / hLen;
+      outPos.x += hz * lateralLeftShift;
+      outPos.z += -hx * lateralLeftShift;
     }
+  }
+
+  function sampleRoute(poly, s, lateralLeftShift = 0) {
+    const pos = new THREE.Vector3();
+    const dir = new THREE.Vector3();
+    sampleRouteInto(poly, s, lateralLeftShift, pos, dir);
     return { pos, dir };
   }
 
@@ -429,12 +491,29 @@
     return arr;
   }
 
+  function offsetPointsLeft(pts, latOffset) {
+    if (!pts.length) return [];
+    return pts.map((p, idx, arr) => {
+      const pPrev = arr[Math.max(0, idx - 1)];
+      const pNext = arr[Math.min(arr.length - 1, idx + 1)];
+      const dx = pNext.x - pPrev.x;
+      const dz = pNext.z - pPrev.z;
+      const hLen = Math.hypot(dx, dz);
+      if (hLen < 1e-5) return p.clone();
+      const leftX = dz / hLen;
+      const leftZ = -dx / hLen;
+      return new THREE.Vector3(p.x + leftX * latOffset, p.y, p.z + leftZ * latOffset);
+    });
+  }
+
   function findClosestS(poly, targetVec3) {
     let bestS = 0, bestD = 1e9;
+    const p = new THREE.Vector3();
+    const d = new THREE.Vector3();
     for (let s = 0; s <= poly.totalLen; s += 1.5) {
-      const p = sampleRoute(poly, s, 0).pos;
-      const d = Math.hypot(p.x - targetVec3.x, p.z - targetVec3.z);
-      if (d < bestD) { bestD = d; bestS = s; }
+      sampleRouteInto(poly, s, 0, p, d);
+      const dist = Math.hypot(p.x - targetVec3.x, p.z - targetVec3.z);
+      if (dist < bestD) { bestD = dist; bestS = s; }
     }
     return bestS;
   }
@@ -451,7 +530,6 @@
     const eastCarStopPt = rhk.east?.carStopPt || pt(29.8, -19.2, 0.08);
 
     const routes = [];
-
     const smoothStep = (s, s0, s1) => {
       if (s <= s0) return 0;
       if (s >= s1) return 1;
@@ -459,7 +537,7 @@
       return u * u * (3 - 2 * u);
     };
 
-    // 1A & 1B. UTARA LURUS (Jl. Margonda SB 2 straight lanes -> Jl. Raya Kartini SB 2 lanes; at-grade for Alt 0-3, elevated in Alt 4!)
+    // 1A & 1B. UTARA LURUS (Jl. Margonda SB -> Jl. Raya Kartini SB; at-grade in Alt 0-3!)
     const utaraLurusBase = [
       ...sliceHelper(h.margondaSB, 0, h.margondaSB.totalLen, 12),
       ...sliceHelper(h.kartiniSB, 6, h.kartiniSB.totalLen, 12),
@@ -486,23 +564,9 @@
     }
 
     // 1C. UTARA BKi (Jl. Margonda SB outer east lane -> Jl. Siliwangi EB -> 2/2-TT North/Left lane!)
-    const silEBpts = sliceHelper(h.siliwangiEast, 4, h.siliwangiEast.totalLen, 12).map((p, idx, arr) => {
-      const pN = arr[Math.min(arr.length - 1, idx + 1)];
-      const pP = arr[Math.max(0, idx - 1)];
-      const d = new THREE.Vector3().subVectors(pN, pP).setY(0).normalize();
-      const leftV = new THREE.Vector3(d.z, 0, -d.x); // North side of Siliwangi EB (LHT!)
-      return p.clone().addScaledVector(leftV, 1.85);
-    });
+    const silEBpts = offsetPointsLeft(sliceHelper(h.siliwangiEast, 4, h.siliwangiEast.totalLen, 12), 1.85);
     const utaraBkiPts = [
-      ...sliceHelper(h.margondaSB, 0, h.margondaSB.totalLen - 22, 12).map((p, idx, arr) => {
-        const pN = arr[Math.min(arr.length - 1, idx + 1)];
-        const d = new THREE.Vector3().subVectors(pN, p).setY(0);
-        if (d.lengthSq() > 1e-6) {
-          d.normalize();
-          return p.clone().addScaledVector(new THREE.Vector3(d.z, 0, -d.x), 2.95);
-        }
-        return p.clone();
-      }),
+      ...offsetPointsLeft(sliceHelper(h.margondaSB, 0, h.margondaSB.totalLen - 22, 12), 2.95),
       ...sliceHelper(h.margondaBKi, 2, h.margondaBKi.totalLen, 6),
       ...sliceHelper(h.siliwangiMouthEB, 2, h.siliwangiMouthEB.totalLen, 8),
       ...silEBpts,
@@ -513,16 +577,14 @@
     routes.push({
       id: "UTARA_BKI", group: "simpang", onlyMode: "all", rateShare: 0.14, maxVeh: 22, poly: polyUBki,
       phaseGroup: "north", mergeLaneKey: "siliwangi_eb",
-      turnType: "left", turnWindow: [stopUBkiSm - 22, stopUBkiSm + 36],
+      turnType: "left", turnWindow: [stopUBkiSm - 26, stopUBkiSm + 38],
       stops: [{ s: stopUBkiCar, sSm: stopUBkiSm, leg: "north" }],
       juncBox: [stopUBkiSm + 1.0, stopUBkiSm + 30.0],
       frictionZone: [stopUBkiSm + 45, stopUBkiSm + 150],
       mergeS: null,
     });
 
-    // 2A & 2B. SELATAN LURUS 2-LAJUR (Kartini NB 2 lanes -> Margonda NB -> clean lane mapping post-merge!)
-    //   - L1 (left NB lane): merges via cooperative zipper into Margonda NB Lane 2 (middle, lat = 0.0)
-    //   - L2 (right NB lane): flows smoothly into Margonda NB Lane 3 (inner-right next to median, lat = -2.2)
+    // 2A & 2B. SELATAN LURUS 2-LAJUR (Kartini NB -> Margonda NB -> Zipper Merge!)
     const selLurusBase = [
       ...sliceHelper(h.kartiniNB, 0, h.kartiniNB.totalLen, 12),
       ...sliceHelper(h.margondaNB, 6, h.margondaNB.totalLen, 12),
@@ -539,7 +601,9 @@
       const stopSel = findClosestS(poly, southStopPt);
       const mergeSel = findClosestS(poly, mergePt);
       routes.push({
-        id: lid, group: "simpang", onlyMode: "atgrade", rateShare: share, maxVeh: 22, poly, turnType: null,
+        id: lid, group: "simpang", onlyMode: "atgrade", rateShare: share, maxVeh: 22, poly,
+        turnType: lid === "SELATAN_LURUS_L1" ? "right" : null,
+        turnWindow: lid === "SELATAN_LURUS_L1" ? [mergeSel - 22, mergeSel + 32] : null,
         phaseGroup: "southStraight", mergeLaneKey: mKey,
         stops: [{ s: stopSel, sSm: stopSel, leg: "southStraight" }],
         juncBox: [stopSel + 1.0, stopSel + 34.0],
@@ -548,17 +612,9 @@
       });
     }
 
-    // 2C. SELATAN BKa (Jl. Raya Kartini NB right lane -> smooth protected BKa to Jl. Siliwangi EB!)
+    // 2C. SELATAN BKa (Jl. Raya Kartini NB right lane -> protected BKa to Jl. Siliwangi EB!)
     const selBkaPts = [
-      ...sliceHelper(h.kartiniNB, 0, h.kartiniNB.totalLen - 10, 12).map((p, idx, arr) => {
-        const pN = arr[Math.min(arr.length - 1, idx + 1)];
-        const d = new THREE.Vector3().subVectors(pN, p).setY(0);
-        if (d.lengthSq() > 1e-6) {
-          d.normalize();
-          return p.clone().addScaledVector(new THREE.Vector3(d.z, 0, -d.x), -1.55);
-        }
-        return p.clone();
-      }),
+      ...offsetPointsLeft(sliceHelper(h.kartiniNB, 0, h.kartiniNB.totalLen - 10, 12), -1.55),
       pt(worldRefs.juncXY[0] + 6, worldRefs.juncXY[1] - 4, 0.08),
       ...sliceHelper(h.siliwangiMouthEB, 0, h.siliwangiMouthEB.totalLen, 8),
       ...silEBpts,
@@ -568,42 +624,28 @@
     routes.push({
       id: "SELATAN_BKA", group: "simpang", onlyMode: "all", rateShare: 0.09, maxVeh: 18, poly: polySelBka,
       phaseGroup: "southRight", mergeLaneKey: "siliwangi_eb",
-      turnType: "right", turnWindow: [stopSelR - 18, stopSelR + 38],
+      turnType: "right", turnWindow: [stopSelR - 24, stopSelR + 40],
       stops: [{ s: stopSelR, sSm: stopSelR, leg: "southRight" }],
       juncBox: [stopSelR + 1.0, stopSelR + 36.0],
       frictionZone: null,
       mergeS: null,
     });
 
-    // 3A. TIMUR BKi — FREE LEFT SLIP LANE (Siliwangi WB South/Left lane -> south of Pulau Tugu Jam -> Kartini SB!)
-    const silWBpts = sliceHelper(h.siliwangiEast, h.siliwangiEast.totalLen, 6, 12).map((p, idx, arr) => {
-      const pN = arr[Math.min(arr.length - 1, idx + 1)];
-      const pP = arr[Math.max(0, idx - 1)];
-      const d = new THREE.Vector3().subVectors(pN, pP).setY(0).normalize();
-      const leftV = new THREE.Vector3(d.z, 0, -d.x); // South side of Siliwangi WB (LHT!)
-      return p.clone().addScaledVector(leftV, 1.85);
-    });
+    // 3A. TIMUR BKi - FREE LEFT SLIP LANE (Siliwangi WB -> south of Pulau Tugu Jam -> Kartini SB!)
+    const silWBpts = offsetPointsLeft(sliceHelper(h.siliwangiEast, h.siliwangiEast.totalLen, 6, 12), 1.85);
     const timurBkiPts = [
       ...silWBpts,
       pt(46.0, -21.8, 0.08),
       ...sliceHelper(h.siliwangiBKi, 0, h.siliwangiBKi.totalLen, 5),
-      ...sliceHelper(h.kartiniSB, 32, h.kartiniSB.totalLen, 12).map((p, idx, arr) => {
-        const pN = arr[Math.min(arr.length - 1, idx + 1)];
-        const d = new THREE.Vector3().subVectors(pN, p).setY(0);
-        if (d.lengthSq() > 1e-6) {
-          d.normalize();
-          return p.clone().addScaledVector(new THREE.Vector3(d.z, 0, -d.x), 1.5);
-        }
-        return p.clone();
-      }),
+      ...offsetPointsLeft(sliceHelper(h.kartiniSB, 32, h.kartiniSB.totalLen, 12), 1.5),
     ];
     const polyTBki = buildOffsetPolyline3D(timurBkiPts, 0.1);
     const stopTBki = findClosestS(polyTBki, pt(24.0, -22.5, 0.08));
     routes.push({
-      id: "TIMUR_BKI", group: "simpang", onlyMode: "all", rateShare: 0.1, maxVeh: 18, poly: polyTBki,
+      id: "TIMUR_BKI", group: "simpang", onlyMode: "all", rateShare: 0.10, maxVeh: 18, poly: polyTBki,
       phaseGroup: "freeLeft", mergeLaneKey: "kartini_sb_l1",
-      turnType: "left", turnWindow: [stopTBki - 18, stopTBki + 32],
-      stops: [], // Free Left Channelized Slip Lane south of Pulau Tugu Jam!
+      turnType: "left", turnWindow: [stopTBki - 22, stopTBki + 34],
+      stops: [],
       juncBox: null,
       frictionZone: [stopTBki - 110, stopTBki - 30],
       mergeS: null,
@@ -625,7 +667,7 @@
     routes.push({
       id: "TIMUR_BKA", group: "simpang", onlyMode: "all", rateShare: 0.13, maxVeh: 22, poly: polyTBka,
       phaseGroup: "east", mergeLaneKey: "margonda_nb_l3",
-      turnType: "right", turnWindow: [stopTBkaSm - 20, stopTBkaSm + 42],
+      turnType: "right", turnWindow: [stopTBkaSm - 24, stopTBkaSm + 44],
       stops: [{ s: stopTBkaCar, sSm: stopTBkaSm, leg: "east" }],
       juncBox: [stopTBkaSm + 1.0, stopTBkaSm + 36.0],
       frictionZone: [stopTBkaCar - 110, stopTBkaCar - 25],
@@ -633,7 +675,7 @@
     });
 
     const midblockPt = pt(82.0, 127.0, 0.08);
-    // 4A & 4B. UNDERPASS DEWI SARTIKA 1-ARAH (Full Continuous Route: Jl. Dewi Sartika West -> Portal Barat -> Tunnel -> 18 Louvers -> Ramp -> 3-Lane Merge!)
+    // 4A & 4B. UNDERPASS DEWI SARTIKA 1-ARAH
     const margPostMergePts = sliceHelper(h.margondaNB, worldRefs.sMergeOnMargondaNB + 6, h.margondaNB.totalLen, 12);
     const upFullBase = [
       ...sliceHelper(h.upSurfaceW, 0, h.upSurfaceW.totalLen, 10),
@@ -655,7 +697,9 @@
       const mergeS = findClosestS(poly, mergePt);
       const midStopS = findClosestS(poly, midblockPt) - 3.2;
       routes.push({
-        id: uid, group: "underpass", onlyMode: "all", rateShare: share, maxVeh: 42, poly, turnType: null,
+        id: uid, group: "underpass", onlyMode: "all", rateShare: share, maxVeh: 42, poly,
+        turnType: uid === "UNDERPASS_L2" ? "right" : null,
+        turnWindow: uid === "UNDERPASS_L2" ? [mergeS - 24, mergeS + 28] : null,
         phaseGroup: "underpass", mergeLaneKey: mKey,
         tunnelHideRange: [tunnelStartSApprox, tunnelEndSApprox],
         stops: [{ s: midStopS, sSm: midStopS, leg: "midblock" }],
@@ -665,7 +709,7 @@
       });
     }
 
-    // Attach synchronized Midblock Pelican stop line at Zebra INTERAKSI SPACE to Northbound & Southbound Margonda routes!
+    // Synchronized Midblock Pelican at Zebra INTERAKSI SPACE
     for (const rt of routes) {
       if (rt.id.startsWith("SELATAN_LURUS") || rt.id === "TIMUR_BKA" || rt.id.startsWith("UTARA_LURUS") || rt.id === "UTARA_BKI") {
         const ms = findClosestS(rt.poly, midblockPt) - 3.6;
@@ -675,28 +719,63 @@
       }
     }
 
-    // 5A-5D. ALT 4 FLYOVER UTARA-SELATAN (4/2-T Elevasi +6.8m Bebas Hambatan APILL, aktif hanya saat scenario === "alt4"!)
+    // 5A-5D. ALT 4 FLYOVER UTARA-SELATAN (FIXED v5.0: FULL CONTINUOUS CORRIDOR APPROACH & DEPARTURE!)
+    // Vehicles spawn cleanly at the far north edge of Jl. Margonda Raya (or far south edge of Jl. Raya Kartini),
+    // drive along surface lanes, climb seamlessly onto the +6.8m Flyover ramp, cross Simpang 3, descend, and exit!
     if (h.flyoverCenter) {
-      const foPtsSB = sliceHelper(h.flyoverCenter, 0, h.flyoverCenter.totalLen, 10);
-      const foPtsNB = sliceHelper(h.flyoverCenter, h.flyoverCenter.totalLen, 0, 10);
+      const foSBBase = sliceHelper(h.flyoverCenter, 0, h.flyoverCenter.totalLen, 10);
+      const foNBBase = sliceHelper(h.flyoverCenter, h.flyoverCenter.totalLen, 0, 10);
+
+      // Surface approaches & departures (leaving ~16m transition zone for smooth CatmullRom alignment onto ramp)
+      const sMargEndSB = Math.max(16, h.margondaSB.totalLen - 292);
+      const sKartStartSB = Math.min(h.kartiniSB.totalLen - 16, 292);
+      const sKartEndNB = Math.max(16, h.kartiniNB.totalLen - 292);
+      const sMargStartNB = Math.min(h.margondaNB.totalLen - 16, 292);
+
+      const margApproachSB = sliceHelper(h.margondaSB, 0, sMargEndSB, 12);
+      const kartDepartSB = sliceHelper(h.kartiniSB, sKartStartSB, h.kartiniSB.totalLen, 12);
+      const kartApproachNB = sliceHelper(h.kartiniNB, 0, sKartEndNB, 12);
+      const margDepartNB = sliceHelper(h.margondaNB, sMargStartNB, h.margondaNB.totalLen, 12);
+
+      const foSbL1Pts = [
+        ...offsetPointsLeft(margApproachSB, 0.2),
+        ...offsetPointsLeft(foSBBase, 4.5),
+        ...offsetPointsLeft(kartDepartSB, 1.5),
+      ];
+      const foSbL2Pts = [
+        ...offsetPointsLeft(margApproachSB, -2.35),
+        ...offsetPointsLeft(foSBBase, 1.8),
+        ...offsetPointsLeft(kartDepartSB, -1.55),
+      ];
+      const foNbL1Pts = [
+        ...offsetPointsLeft(kartApproachNB, 1.45),
+        ...offsetPointsLeft(foNBBase, 4.5),
+        ...offsetPointsLeft(margDepartNB, 0.0),
+      ];
+      const foNbL2Pts = [
+        ...offsetPointsLeft(kartApproachNB, -1.45),
+        ...offsetPointsLeft(foNBBase, 1.8),
+        ...offsetPointsLeft(margDepartNB, -2.15),
+      ];
+
       routes.push({
-        id: "FLYOVER_SB_L1", group: "simpang", onlyMode: "flyover", rateShare: 0.18, maxVeh: 24,
-        poly: buildOffsetPolyline3D(foPtsSB, 4.5), phaseGroup: "flyover", mergeLaneKey: "fo_sb_1",
+        id: "FLYOVER_SB_L1", group: "simpang", onlyMode: "flyover", rateShare: 0.18, maxVeh: 28,
+        poly: buildOffsetPolyline3D(foSbL1Pts, 0), phaseGroup: "flyover", mergeLaneKey: "fo_sb_1",
         turnType: null, stops: [], juncBox: null, frictionZone: null, mergeS: null,
       });
       routes.push({
-        id: "FLYOVER_SB_L2", group: "simpang", onlyMode: "flyover", rateShare: 0.16, maxVeh: 24,
-        poly: buildOffsetPolyline3D(foPtsSB, 1.8), phaseGroup: "flyover", mergeLaneKey: "fo_sb_2",
+        id: "FLYOVER_SB_L2", group: "simpang", onlyMode: "flyover", rateShare: 0.16, maxVeh: 28,
+        poly: buildOffsetPolyline3D(foSbL2Pts, 0), phaseGroup: "flyover", mergeLaneKey: "fo_sb_2",
         turnType: null, stops: [], juncBox: null, frictionZone: null, mergeS: null,
       });
       routes.push({
-        id: "FLYOVER_NB_L1", group: "simpang", onlyMode: "flyover", rateShare: 0.11, maxVeh: 22,
-        poly: buildOffsetPolyline3D(foPtsNB, 4.5), phaseGroup: "flyover", mergeLaneKey: "fo_nb_1",
+        id: "FLYOVER_NB_L1", group: "simpang", onlyMode: "flyover", rateShare: 0.11, maxVeh: 26,
+        poly: buildOffsetPolyline3D(foNbL1Pts, 0), phaseGroup: "flyover", mergeLaneKey: "fo_nb_1",
         turnType: null, stops: [], juncBox: null, frictionZone: null, mergeS: null,
       });
       routes.push({
-        id: "FLYOVER_NB_L2", group: "simpang", onlyMode: "flyover", rateShare: 0.09, maxVeh: 22,
-        poly: buildOffsetPolyline3D(foPtsNB, 1.8), phaseGroup: "flyover", mergeLaneKey: "fo_nb_2",
+        id: "FLYOVER_NB_L2", group: "simpang", onlyMode: "flyover", rateShare: 0.09, maxVeh: 26,
+        poly: buildOffsetPolyline3D(foNbL2Pts, 0), phaseGroup: "flyover", mergeLaneKey: "fo_nb_2",
         turnType: null, stops: [], juncBox: null, frictionZone: null, mergeS: null,
       });
     }
@@ -705,21 +784,20 @@
   }
 
   /* ------------------------------------------------------------------------
-     Exact 3-Leg APILL Phase Engine (Alt 0: 115d, Alt 1: 100d, Alt 2: 95d Overlap
-     + Pelican 5d, Alt 3: 90d Overlap + Pelican 5d)
+     Exact 3-Leg APILL Phase Engine
      ------------------------------------------------------------------------ */
   function computePhaseDurations(cfg) {
     const amber = 3;
     const allRed = 2;
-    const lost = 3 * (amber + allRed); // 15s
+    const lost = 3 * (amber + allRed);
     const pelican = Math.max(0, Math.min(10, Number(cfg.pelicanSec || 0)));
     const cycleLen = Math.max(70, Number(cfg.cycleLen || 95));
     const availGreen = Math.max(36, cycleLen - lost - pelican);
     const gNorth = Math.max(20, Math.min(availGreen - 20, Number(cfg.greenNorth || 35)));
     const rem = availGreen - gNorth;
     const gSouth = cfg.overlapEnabled
-      ? Math.max(12, Math.round(rem * 0.375)) // Alt 2: 15s protected (total straight = 35+15+5 = 55s!)
-      : Math.max(14, Math.round(rem * 0.52)); // Alt 0/1: 31s / 27s
+      ? Math.max(12, Math.round(rem * 0.375))
+      : Math.max(14, Math.round(rem * 0.52));
     const gEast = Math.max(12, rem - gSouth);
     return { cycleLen, gNorth, gSouth, gEast, amber, allRed, lost, pelican, overlap: Boolean(cfg.overlapEnabled) };
   }
@@ -729,19 +807,15 @@
     const C = p.cycleLen;
     const t = ((simTime % C) + C) % C;
 
-    // Phase 1: North (and South Straight if overlap!)
     const f1End = p.gNorth;
     const f1Amb = f1End + p.amber;
     const f1Clr = f1Amb + p.allRed;
-    // Phase 2: South Full Protected (Straight + BKa)
     const f2End = f1Clr + p.gSouth;
     const f2Amb = f2End + p.amber;
     const f2Clr = f2Amb + p.allRed;
-    // Phase 3: East Siliwangi (BKi + BKa)
     const f3End = f2Clr + p.gEast;
     const f3Amb = f3End + p.amber;
     const f3Clr = f3Amb + p.allRed;
-    // Pelican All-Red Pedestrian Protection Window [f3Clr .. C)
     const pedActive = p.pelican > 0 && t >= f3Clr;
     const pedRem = pedActive ? Math.max(0, C - t) : 0;
 
@@ -750,10 +824,8 @@
       if (t < f1Amb) return { state: "AMBER", rem: Math.ceil(f1Amb - t), pedActive: false, pedRem: 0 };
       return { state: "RED", rem: Math.ceil(C - t), pedActive, pedRem };
     }
-
     if (leg === "southStraight") {
       if (p.overlap) {
-        // Simultaneous with Phase 1 + continues through Phase 2!
         if (t < f2End) return { state: "GREEN", rem: Math.ceil(f2End - t), pedActive: false, pedRem: 0 };
         if (t < f2Amb) return { state: "AMBER", rem: Math.ceil(f2Amb - t), pedActive: false, pedRem: 0 };
         return { state: "RED", rem: Math.ceil(C - t), pedActive, pedRem };
@@ -763,16 +835,13 @@
       const rem = t < f1Clr ? f1Clr - t : C - t + f1Clr;
       return { state: "RED", rem: Math.ceil(rem), pedActive, pedRem };
     }
-
     if (leg === "southRight") {
       if (t >= f1Clr && t < f2End) return { state: "GREEN", rem: Math.ceil(f2End - t), pedActive: false, pedRem: 0 };
       if (t >= f2End && t < f2Amb) return { state: "AMBER", rem: Math.ceil(f2Amb - t), pedActive: false, pedRem: 0 };
       const rem = t < f1Clr ? f1Clr - t : C - t + f1Clr;
       return { state: "RED", rem: Math.ceil(rem), pedActive, pedRem };
     }
-
     if (leg === "midblock") {
-      // Synchronized Midblock Pelican at Zebra INTERAKSI SPACE (48s cycle: 34s GREEN, 3s AMBER, 11s RED -> safe 9s ped crossing!)
       const mC = 48;
       const mt = ((simTime % mC) + mC) % mC;
       if (mt < 34) return { state: "GREEN", rem: Math.ceil(34 - mt), pedActive: false, pedRem: 0 };
@@ -780,8 +849,6 @@
       const midPedOn = mt >= 38.2 && mt < 47.2;
       return { state: "RED", rem: Math.ceil(mC - mt), pedActive: midPedOn, pedRem: midPedOn ? Math.max(0, 47.2 - mt) : 0 };
     }
-
-    // leg === "east"
     if (t >= f2Clr && t < f3End) return { state: "GREEN", rem: Math.ceil(f3End - t), pedActive: false, pedRem: 0 };
     if (t >= f3End && t < f3Amb) return { state: "AMBER", rem: Math.ceil(f3Amb - t), pedActive: false, pedRem: 0 };
     const rem = t < f2Clr ? f2Clr - t : C - t + f2Clr;
@@ -789,32 +856,66 @@
   }
 
   /* ------------------------------------------------------------------------
-     Main Simulation Engine (Vehicles + Sterile Pelican Pedestrians + KRL!)
+     Main Simulation Engine (InstancedMesh Vehicles + Lights + Instant Pre-Warm)
      ------------------------------------------------------------------------ */
   function createEngine(vehicleGroup, worldRefs) {
+    initPool();
     const routes = buildCorridorRoutes(worldRefs);
+    const g = POOL.geo;
+    const m = POOL.mat;
 
-    // Initialize 20 realistic articulated 3D pedestrians (5 per zebra cross, staggered on raised sidewalks/Pulau Tugu Jam!)
+    // 7 InstancedMeshes for ALL vehicle bodies (SM, MP, AU, Bus, KB) -> 7 draw calls total!
+    const inst = {
+      smBody: new THREE.InstancedMesh(g.smBody, m.vehPainted, MAX_VEH_INST),
+      smTrim: new THREE.InstancedMesh(g.smTrim, m.vehTrim, MAX_VEH_INST),
+      mpBody: new THREE.InstancedMesh(g.mpBody, m.vehPainted, MAX_VEH_INST),
+      mpTrim: new THREE.InstancedMesh(g.mpTrim, m.vehTrim, MAX_VEH_INST),
+      auFull: new THREE.InstancedMesh(g.auFull, m.vehFixed, MAX_VEH_INST),
+      busFull: new THREE.InstancedMesh(g.busFull, m.vehFixed, 64),
+      kbFull: new THREE.InstancedMesh(g.kbFull, m.vehFixed, 96),
+      // 5 InstancedMeshes for ALL vehicle lights & night beams -> 5 draw calls total!
+      headBulbs: new THREE.InstancedMesh(g.lightBulb, m.headBulbMat, MAX_LIGHT_INST),
+      brakeBulbs: new THREE.InstancedMesh(g.lightBulb, m.brakeBulbMat, MAX_LIGHT_INST),
+      turnHalos: new THREE.InstancedMesh(g.turnHalo, m.turnHaloMat, MAX_LIGHT_INST),
+      headBeams: new THREE.InstancedMesh(g.beamPlane, m.headBeamMat, MAX_VEH_INST),
+      tailGlows: new THREE.InstancedMesh(g.glowQuad, m.tailGlowMat, MAX_VEH_INST),
+    };
+    Object.values(inst).forEach((im) => {
+      im.count = 0;
+      im.frustumCulled = false;
+      im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      vehicleGroup.add(im);
+    });
+    // Pre-init instanceColor on tinted meshes
+    const whiteCol = new THREE.Color(0xffffff);
+    const brakeColOn = new THREE.Color(0xff1e1e);
+    const brakeColNight = new THREE.Color(0xb91c1c);
+    const brakeColOff = new THREE.Color(0x521212);
+    inst.smBody.setColorAt(0, whiteCol);
+    inst.mpBody.setColorAt(0, whiteCol);
+    inst.brakeBulbs.setColorAt(0, brakeColOff);
+
+    // Pedestrians (20 articulated off-asphalt rendered in ONLY 4 InstancedMesh draw calls!)
+    const pedInst = createPedestrianInstances(worldRefs.pedestrianGroup, 32);
     const pedestrians = [];
     (worldRefs.zebraMeta || []).forEach((zm, zIdx) => {
       for (let i = 0; i < 5; i++) {
-        const mesh = createPedestrianMesh(zIdx * 5 + i);
         const startAtA = i < 3;
         const laneShift = ((i % 3) - 1) * 0.62;
         const pStart = startAtA ? zm.pA.clone() : zm.pB.clone();
         pStart.addScaledVector(zm.dir, laneShift);
         const yWait = startAtA ? (zm.waitAY || 0.18) : (zm.waitBY || 0.18);
-        mesh.position.set(pStart.x, yWait, pStart.z);
-        worldRefs.pedestrianGroup.add(mesh);
+        const posVec = new THREE.Vector3(pStart.x, yWait, pStart.z);
         pedestrians.push({
           zebraId: zm.id,
           zm,
-          mesh,
-          dirSign: startAtA ? 1 : -1, // 1: A->B, -1: B->A
-          u: startAtA ? 0.0 : 1.0,    // 0.0 = raised sidewalk A, 1.0 = raised sidewalk B / Pulau Tugu Jam
+          colorIdx: (zIdx * 5 + i) % pedInst.palette.length,
+          mesh: { position: posVec },
+          dirSign: startAtA ? 1 : -1,
+          u: startAtA ? 0.0 : 1.0,
           laneShift,
-          speedMs: 1.45 + (i % 3) * 0.18, // Natural varied walking speed (1.45 - 1.81 m/s)
-          staggerDelay: (i % 3) * 0.65,   // Natural staggered departure instead of robotic lockstep!
+          speedMs: 1.45 + (i % 3) * 0.18,
+          staggerDelay: (i % 3) * 0.65,
           waitTimer: 0,
           crossing: false,
           walkPhase: i * 1.4,
@@ -823,12 +924,12 @@
       }
     });
 
-    // Initialize 2 Realistic 8-Car KRL Commuter Line Trainsets (Southbound Bogor + Northbound Jakarta Kota)
+    // KRL Commuter Line SF8 trainsets (4 InstancedMesh total for ALL 16 cars!)
+    const krlInst = createKrlInstances(worldRefs.krlTrainGroup);
     const krlTrains = [
-      createKrlTrainset(worldRefs.helpers.krlSB, 430, 15.2), // ~55 km/h smooth crossing over Underpass!
-      createKrlTrainset(worldRefs.helpers.krlNB, 360, 14.5), // ~52 km/h smooth northbound toward Jakarta!
+      createKrlTrainset(worldRefs.helpers.krlSB, 430, 15.2),
+      createKrlTrainset(worldRefs.helpers.krlNB, 360, 14.5),
     ];
-    krlTrains.forEach((tr) => tr.cars.forEach((c) => worldRefs.krlTrainGroup.add(c)));
 
     const state = {
       simTime: 0,
@@ -844,10 +945,71 @@
       simpangDelayAccum: 0,
       simpangPassedCount: 0,
       followVehicle: null,
+      lightMetrics: {
+        headlightBeams: 0,
+        brakeCount: 0,
+        turnActiveCount: 0,
+        hazardActiveCount: 0,
+      },
     };
 
+    // Reusable scratch objects (ZERO per-frame allocation!)
+    const _dummy = new THREE.Object3D();
+    const _pedPos = new THREE.Vector3();
+    const _spawnPos = new THREE.Vector3();
+    const _spawnDir = new THREE.Vector3();
+    const _upVec = new THREE.Vector3(0, 1, 0);
+    const _originVec = new THREE.Vector3(0, 0, 0);
+    const _lookMtx = new THREE.Matrix4();
+    const _qBase = new THREE.Quaternion();
+    const _vForward = new THREE.Vector3();
+
+    function createVehicleData(route, vType, sStart, vInit) {
+      const dims = VEH_DIMS[vType] || VEH_DIMS.mp;
+      const v0Base = route.group === "underpass"
+        ? (vType === "sm" ? 14.8 : 13.4)
+        : (vType === "sm" ? 13.6 : vType === "kb" || vType === "bus" ? 10.8 : 12.4);
+      const baseLat = vType === "sm" ? (Math.random() < 0.5 ? 0.36 : -0.36) : 0;
+      const pos = new THREE.Vector3();
+      const dir = new THREE.Vector3(0, 0, 1);
+      sampleRouteInto(route.poly, sStart, baseLat, pos, dir);
+      const colorIdx = vType === "sm"
+        ? Math.floor(Math.random() * m.smPalette.length)
+        : Math.floor(Math.random() * m.mpPalette.length);
+      const veh = {
+        id: state.nextVehId++,
+        type: vType,
+        route,
+        s: sStart,
+        v: Number.isFinite(vInit) ? vInit : v0Base * 0.85,
+        v0: v0Base * (0.93 + Math.random() * 0.14),
+        acc: 0,
+        len: dims.length,
+        width: dims.width,
+        colorIdx,
+        _pos: pos,
+        _dir: dir,
+        visible: true,
+        // Lightweight compatibility proxy for scripts inspecting v.mesh.position / v.mesh.visible
+        mesh: { position: pos, visible: true },
+        baseLat,
+        lateralOffset: baseLat,
+        pauseTimer: 0,
+        pausedDone: false,
+        waitTime: 0,
+        braking: false,
+        turnSignal: null, // "left" | "right" | null
+        hazard: false,
+      };
+      if (route.tunnelHideRange) {
+        const vis = sStart < route.tunnelHideRange[0] || sStart > route.tunnelHideRange[1];
+        veh.visible = vis;
+        veh.mesh.visible = vis;
+      }
+      return veh;
+    }
+
     function reset(initialHour = 17.0) {
-      state.vehicles.forEach((v) => vehicleGroup.remove(v.mesh));
       state.vehicles = [];
       state.simTime = 0;
       state.dynamicHour = Number.isFinite(initialHour) ? initialHour : 17.0;
@@ -868,15 +1030,6 @@
       });
     }
 
-    function reseedForContext(cfg, wRefs, targetHour, warmupSteps = 56) {
-      reset(targetHour);
-      let lastStats = null;
-      for (let i = 0; i < warmupSteps; i++) {
-        lastStats = step(0.25, cfg, wRefs);
-      }
-      return lastStats;
-    }
-
     function pickVehicleType() {
       const comp = window.SIM3D.SSOT.getComposition();
       const r = Math.random();
@@ -894,71 +1047,137 @@
       return Math.max(0.08, Number(snap.totalFactor || 1.0));
     }
 
+    /* ----------------------------------------------------------------------
+       TASK 3: INSTANT STEADY-STATE DENSITY SEEDER (Pre-Warm Instan Frame #1!)
+       Directly populates every active route according to (Scenario, Year, Period)
+       then runs fast headless physics settle so queues & density are 100% live immediately!
+       ---------------------------------------------------------------------- */
+    function reseedForContext(cfg, wRefs, targetHour, settleSteps = 72) {
+      reset(targetHour);
+      // Start at a realistic mid-cycle timestamp so red queues & green discharge are both visibly active!
+      state.simTime = 28.0;
+
+      const intensity = getDemandIntensity(cfg);
+      const isFlyover = cfg.scenario === "alt4";
+      const met = window.SIM3D.SSOT.getScenarioMetricsForYear
+        ? window.SIM3D.SSOT.getScenarioMetricsForYear(cfg.scenario, cfg.year, cfg.period, state.dynamicHour, cfg.volScale)
+        : { djEff: 0.7 };
+      const congestionMul = Math.max(0.55, Math.min(1.65, 0.65 + (met.djEff || 0.7) * 0.55));
+      const maxActive = Math.round(Math.max(48, Math.min(390, 220 * Math.pow(intensity, 0.92))));
+      const routeCapMul = Math.max(0.32, Math.min(1.85, Math.pow(intensity, 0.95)));
+
+      // Deterministic direct spatial placement along every active route
+      for (const route of routes) {
+        if (route.onlyMode === "flyover" && !isFlyover) continue;
+        if (route.onlyMode === "atgrade" && isFlyover) continue;
+
+        const dynMaxVeh = Math.max(3, Math.round((route.maxVeh || 24) * routeCapMul));
+        const targetCount = Math.min(
+          dynMaxVeh,
+          Math.max(3, Math.round(dynMaxVeh * Math.min(0.92, 0.44 * Math.pow(intensity, 0.65) * congestionMul)))
+        );
+
+        const st0 = route.stops.find((st) => st.leg !== "midblock") || null;
+        const sig0 = st0 ? getSignalState(state.simTime, cfg, st0.leg) : { state: "GREEN" };
+        const isRedNow = st0 && sig0.state === "RED";
+
+        // Build safe candidate positions (skipping conflict juncBox to guarantee 0 collisions & 0 red violations!)
+        const placedS = [];
+        const baseStep = Math.max(9.5, (route.poly.totalLen - 35) / Math.max(1, targetCount));
+
+        // If leg is currently RED, pack a realistic queue behind its stop line first!
+        if (isRedNow && st0) {
+          const queueTarget = Math.min(Math.ceil(targetCount * 0.58), Math.max(2, Math.round(5 * intensity * congestionMul)));
+          let qCursor = st0.s - 3.5;
+          for (let q = 0; q < queueTarget && qCursor > 18; q++) {
+            const vType = q === 0 && st0.sSm > st0.s + 1.5 ? "sm" : pickVehicleType();
+            const vLen = (VEH_DIMS[vType] || VEH_DIMS.mp).length;
+            const sPos = q === 0 && vType === "sm" && st0.sSm ? st0.sSm - vLen * 0.5 - 0.6 : qCursor;
+            if (placedS.every((ps) => Math.abs(ps - sPos) > vLen + 2.6)) {
+              const veh = createVehicleData(route, vType, sPos, 0.0);
+              veh.waitTime = 6.0 + q * 1.4;
+              veh.braking = true;
+              state.vehicles.push(veh);
+              placedS.push(sPos);
+              qCursor = sPos - vLen - 2.8;
+            }
+          }
+        }
+
+        // Distribute remaining cruising vehicles cleanly along the full route
+        for (let k = 0; k < targetCount && state.vehicles.length < maxActive; k++) {
+          const frac = (k + 0.35 + (k % 3) * 0.12) / Math.max(1, targetCount);
+          const sPos = 14.0 + frac * (route.poly.totalLen - 32.0);
+          // Skip inside junction conflict box or right across a RED stop line
+          if (route.juncBox && sPos >= route.juncBox[0] - 5 && sPos <= route.juncBox[1] + 5) continue;
+          if (st0 && Math.abs(sPos - st0.s) < 9.0) continue;
+          if (placedS.some((ps) => Math.abs(ps - sPos) < Math.min(10.5, baseStep * 0.55))) continue;
+
+          const vType = pickVehicleType();
+          const veh = createVehicleData(route, vType, sPos, undefined);
+          // Avoid spawning on top of another cross-route vehicle at merge/shared exit
+          const overlap = state.vehicles.some((ov) =>
+            Math.abs(ov._pos.y - veh._pos.y) < 1.8 &&
+            Math.hypot(ov._pos.x - veh._pos.x, ov._pos.z - veh._pos.z) < 7.8
+          );
+          if (!overlap) {
+            state.vehicles.push(veh);
+            placedS.push(sPos);
+          }
+        }
+      }
+
+      // Stage 2: Fast headless physics settle (skip GPU matrix upload until final step!)
+      let lastStats = null;
+      const steps = Math.max(24, Number(settleSteps) || 72);
+      for (let i = 0; i < steps; i++) {
+        lastStats = step(0.25, cfg, wRefs, i < steps - 1);
+      }
+      return lastStats;
+    }
+
     function spawnVehicles(cfg) {
       const demandSimp = window.SIM3D.SSOT.getEffectiveDemandRate(cfg.year, cfg.period, cfg.volScale, state.dynamicHour);
       const demandUp = window.SIM3D.SSOT.getUnderpassDemandRate(cfg.year, cfg.period, cfg.volScale, state.dynamicHour);
       const intensity = getDemandIntensity(cfg);
-      // Scale active vehicle ceiling dynamically with Year (2026->2046 +73.7%) & Period (dini hari/siang/pagi/sore)
-      // so 2026 vs 2046 and Siang vs Puncak Sore exhibit unmistakable visual density & queue differentiation!
       const maxActive = Math.round(Math.max(40, Math.min(390, 215 * Math.pow(intensity, 0.92))));
       if (state.vehicles.length >= maxActive) return;
 
-      // Count active vehicles per route so NO approach can ever starve another leg!
       const routeCounts = {};
-      for (const v of state.vehicles) {
-        routeCounts[v.route.id] = (routeCounts[v.route.id] || 0) + 1;
+      for (let i = 0; i < state.vehicles.length; i++) {
+        const rid = state.vehicles[i].route.id;
+        routeCounts[rid] = (routeCounts[rid] || 0) + 1;
       }
 
       const isFlyover = cfg.scenario === "alt4";
       const routeCapMul = Math.max(0.32, Math.min(1.85, Math.pow(intensity, 0.95)));
       const minSpawnClear = Math.max(6.2, 10.2 - Math.max(0, intensity - 1.0) * 3.8);
 
-      for (const route of routes) {
+      for (let rIdx = 0; rIdx < routes.length; rIdx++) {
+        const route = routes[rIdx];
         if (route.onlyMode === "flyover" && !isFlyover) continue;
         if (route.onlyMode === "atgrade" && isFlyover) continue;
         const dynMaxVeh = Math.max(3, Math.round((route.maxVeh || 24) * routeCapMul));
         if ((routeCounts[route.id] || 0) >= dynMaxVeh) continue;
 
         const baseDemand = route.group === "underpass" ? demandUp : demandSimp;
-        // Modulate visual arrival rate cleanly around 2026 peak (intensity=1.0 -> ~0.82x visual base) so 2046 (+73.7%) clearly packs queues!
         const ratePerSec = (baseDemand * route.rateShare * 0.88) / 3600.0;
         const minGapTime = 1.0 / Math.max(0.03, ratePerSec);
         const last = state.lastSpawn[route.id] || -10;
         if (state.simTime - last >= minGapTime * (0.76 + Math.random() * 0.48)) {
-          const spawnPos = sampleRoute(route.poly, 1.0, 0).pos;
-          const blocked = state.vehicles.some((v) => {
-            if (v.route.id === route.id && v.s < minSpawnClear + 2.2) return true;
-            if (Math.abs(v.mesh.position.y - spawnPos.y) > 2.0) return false;
-            const d2 = v.mesh.position.distanceTo(spawnPos);
-            return d2 < minSpawnClear;
-          });
+          sampleRouteInto(route.poly, 1.0, 0, _spawnPos, _spawnDir);
+          let blocked = false;
+          for (let j = 0; j < state.vehicles.length; j++) {
+            const v = state.vehicles[j];
+            if (v.route.id === route.id && v.s < minSpawnClear + 2.2) { blocked = true; break; }
+            if (Math.abs(v._pos.y - _spawnPos.y) > 2.0) continue;
+            const dx = v._pos.x - _spawnPos.x;
+            const dz = v._pos.z - _spawnPos.z;
+            if (dx * dx + dz * dz < minSpawnClear * minSpawnClear) { blocked = true; break; }
+          }
           if (!blocked) {
             const vType = pickVehicleType();
-            const mesh = createVehicleMesh(vType);
-            const v0Base = route.group === "underpass"
-              ? (vType === "sm" ? 14.8 : 13.4)
-              : (vType === "sm" ? 13.6 : vType === "kb" || vType === "bus" ? 10.8 : 12.4);
-            // Motorcycles keep disciplined sub-lane position (strictly inside lane markings!)
-            const baseLat = vType === "sm" ? (Math.random() < 0.5 ? 0.36 : -0.36) : 0;
-            const veh = {
-              id: state.nextVehId++,
-              type: vType,
-              route,
-              s: 1.0,
-              v: v0Base * 0.85,
-              v0: v0Base * (0.93 + Math.random() * 0.14),
-              len: mesh.userData.length,
-              mesh,
-              baseLat,
-              lateralOffset: baseLat,
-              pauseTimer: 0,
-              pausedDone: false,
-              waitTime: 0,
-            };
-            const smp = sampleRoute(route.poly, veh.s, veh.lateralOffset);
-            mesh.position.copy(smp.pos);
-            mesh.lookAt(smp.pos.clone().add(smp.dir));
-            vehicleGroup.add(mesh);
+            const veh = createVehicleData(route, vType, 1.0, undefined);
             state.vehicles.push(veh);
             routeCounts[route.id] = (routeCounts[route.id] || 0) + 1;
             state.lastSpawn[route.id] = state.simTime;
@@ -974,20 +1193,12 @@
       const sE = getSignalState(state.simTime, cfg, "east");
       const sMid = getSignalState(state.simTime, cfg, "midblock");
 
-      // Each zebra has its own realistic conflict-free pedestrian GREEN signal!
-      // 1. Zebra INTERAKSI SPACE: synchronized 48s Midblock Pelican (vehicles stop on RED!)
-      if (zebraId === "zebra_interaksi") {
-        return { green: sMid.pedActive, rem: sMid.pedRem };
-      }
-      // 2. Zebra Selatan (Kartini): conflict-free during Pelican All-Red, OR when Kartini NB & Margonda SB are both RED
-      //    (plus live gap guard & two-way vehicle yield for any turning vehicles).
+      if (zebraId === "zebra_interaksi") return { green: sMid.pedActive, rem: sMid.pedRem };
       if (zebraId === "zebra_selatan") {
         if (sN.pedActive) return { green: true, rem: sN.pedRem };
         const safe = sSL.state === "RED" && sSR.state === "RED" && sN.state === "RED";
         return { green: safe, rem: safe ? Math.min(sSL.rem, sSR.rem, sN.rem) : 0 };
       }
-      // 3. Zebra Utara (Margonda) & Zebra Timur (Siliwangi WB):
-      //    Protected during Pelican All-Red (Alt 2/3/4), OR when conflicting entry leg is RED (with live vehicle-clearance guard!)
       if (zebraId === "zebra_utara") {
         if (sN.pedActive) return { green: true, rem: sN.pedRem };
         const safe = sN.state === "RED" && sSL.state === "RED" && sE.state === "RED";
@@ -995,7 +1206,6 @@
       }
       if (zebraId === "zebra_timur") {
         if (sN.pedActive) return { green: true, rem: sN.pedRem };
-        // Zebra Timur crosses Siliwangi WB entry (in front of RHK Motor), completely free whenever East is RED!
         const safe = sE.state === "RED";
         return { green: safe, rem: safe ? sE.rem : 0 };
       }
@@ -1003,36 +1213,36 @@
     }
 
     function isZebraClearOfVehicles(zm) {
-      // Returns true ONLY if no moving vehicle is within 12.5m of the zebra corridor (guaranteed 0% collision!)
-      for (const v of state.vehicles) {
-        if (!v._pos || !v.mesh.visible || v._pos.y > 1.5) continue;
+      for (let i = 0; i < state.vehicles.length; i++) {
+        const v = state.vehicles[i];
+        if (!v.visible || v._pos.y > 1.5 || v.v <= 0.8) continue;
         const dx = v._pos.x - zm.center.x;
         const dz = v._pos.z - zm.center.z;
         const alongD = Math.abs(dx * zm.along.x + dz * zm.along.z);
         const perpD = Math.abs(dx * zm.dir.x + dz * zm.dir.z);
-        if (alongD < zm.halfWidth + 4.5 && perpD < 12.5 && v.v > 0.8) {
-          return false;
-        }
+        if (alongD < zm.halfWidth + 4.5 && perpD < 12.5) return false;
       }
       return true;
     }
 
     function updatePedestrians(dt, cfg) {
       const zebraGreenState = {};
-      for (const zm of (worldRefs.zebraMeta || [])) {
+      const zmList = worldRefs.zebraMeta || [];
+      for (let i = 0; i < zmList.length; i++) {
+        const zm = zmList[i];
         const zg = getZebraPedGreenWindow(zm.id, cfg);
         zebraGreenState[zm.id] = zg;
         const mats = worldRefs.pedSignalByZebra?.[zm.id] || [];
-        mats.forEach((m) => m.color.setHex(zg.green ? 0x22ff66 : 0xef4444));
+        for (let j = 0; j < mats.length; j++) mats[j].color.setHex(zg.green ? 0x22ff66 : 0xef4444);
       }
 
-      for (const ped of state.pedestrians) {
+      for (let i = 0; i < state.pedestrians.length; i++) {
+        const ped = state.pedestrians[i];
         const zm = ped.zm;
-        const totalSpan = Math.max(6.0, ped.zm.pA.distanceTo(ped.zm.pB));
+        const totalSpan = Math.max(6.0, zm.span || zm.pA.distanceTo(zm.pB));
         const zg = zebraGreenState[ped.zebraId] || { green: false, rem: 0 };
 
         if (!ped.crossing) {
-          // Standing calmly on raised concrete sidewalk / Pulau Tugu Jam waiting for safe pedestrian GREEN!
           ped.waitTimer += dt;
           const timeNeeded = totalSpan / Math.max(1.2, ped.speedMs);
           const hasEnoughTime = zg.rem >= Math.min(timeNeeded * 0.65, 3.2);
@@ -1042,84 +1252,318 @@
         }
 
         if (ped.crossing) {
-          // Walk naturally across; if pedestrian signal turned red mid-crossing, briskly finish to opposite sidewalk!
           const briskMul = zg.green ? 1.0 : 1.45;
           const du = (ped.speedMs * briskMul * dt) / totalSpan;
           ped.u += ped.dirSign * du;
           ped.walkPhase += dt * 9.5 * briskMul;
           if (ped.dirSign === 1 && ped.u >= 1.0) {
-            ped.u = 1.0;
-            ped.dirSign = -1;
-            ped.crossing = false;
-            ped.waitTimer = -1.5; // Brief realistic pause on opposite sidewalk before returning!
+            ped.u = 1.0; ped.dirSign = -1; ped.crossing = false; ped.waitTimer = -1.5;
           } else if (ped.dirSign === -1 && ped.u <= 0.0) {
-            ped.u = 0.0;
-            ped.dirSign = 1;
-            ped.crossing = false;
-            ped.waitTimer = -1.5;
+            ped.u = 0.0; ped.dirSign = 1; ped.crossing = false; ped.waitTimer = -1.5;
           }
         }
 
         ped.onAsphalt = ped.u > 0.07 && ped.u < 0.93;
 
-        const pos = new THREE.Vector3().lerpVectors(zm.pA, zm.pB, ped.u);
-        pos.addScaledVector(zm.dir, ped.laneShift);
-        // Smooth vertical step down from raised sidewalk / island curb onto asphalt zebra!
+        _pedPos.lerpVectors(zm.pA, zm.pB, ped.u);
+        _pedPos.addScaledVector(zm.dir, ped.laneShift);
         let yBase = 0.085;
         if (ped.u <= 0.07) yBase = zm.waitAY || 0.18;
         else if (ped.u >= 0.93) yBase = zm.waitBY || 0.18;
         const bob = ped.crossing ? Math.abs(Math.sin(ped.walkPhase)) * 0.06 : 0;
-        ped.mesh.position.set(pos.x, yBase + bob, pos.z);
+        ped.mesh.position.set(_pedPos.x, yBase + bob, _pedPos.z);
 
         const target = ped.dirSign === 1 ? zm.pB : zm.pA;
-        ped.mesh.lookAt(target.x, yBase, target.z);
+        const yaw = Math.atan2(target.x - _pedPos.x, target.z - _pedPos.z);
+        const sinY = Math.sin(yaw);
+        const cosY = Math.cos(yaw);
+        const rightX = cosY;
+        const rightZ = -sinY;
+        const swing = ped.crossing ? Math.sin(ped.walkPhase) * 0.52 : 0;
+        const shirtCol = pedInst.palette[ped.colorIdx];
 
-        // Articulated natural leg & arm stride animation!
-        const ud = ped.mesh.userData;
-        if (ud && ud.legL) {
-          const swing = ped.crossing ? Math.sin(ped.walkPhase) * 0.52 : 0;
-          ud.legL.rotation.x = swing;
-          ud.legR.rotation.x = -swing;
-          ud.armL.rotation.x = -swing * 0.7;
-          ud.armR.rotation.x = swing * 0.7;
-        }
+        // Torso
+        _dummy.position.set(_pedPos.x, yBase + bob + 1.07, _pedPos.z);
+        _dummy.rotation.set(0, yaw, 0);
+        _dummy.scale.set(1, 1, 1);
+        _dummy.updateMatrix();
+        pedInst.instTorso.setMatrixAt(i, _dummy.matrix);
+        pedInst.instTorso.setColorAt(i, shirtCol);
+
+        // Head
+        _dummy.position.set(_pedPos.x, yBase + bob + 1.52, _pedPos.z);
+        _dummy.updateMatrix();
+        pedInst.instHead.setMatrixAt(i, _dummy.matrix);
+
+        // Left & Right Legs (articulated stride!)
+        _dummy.position.set(_pedPos.x - rightX * 0.10, yBase + bob + 0.78, _pedPos.z - rightZ * 0.10);
+        _dummy.rotation.set(swing, yaw, 0, "YXZ");
+        _dummy.updateMatrix();
+        pedInst.instLegs.setMatrixAt(i * 2, _dummy.matrix);
+
+        _dummy.position.set(_pedPos.x + rightX * 0.10, yBase + bob + 0.78, _pedPos.z + rightZ * 0.10);
+        _dummy.rotation.set(-swing, yaw, 0, "YXZ");
+        _dummy.updateMatrix();
+        pedInst.instLegs.setMatrixAt(i * 2 + 1, _dummy.matrix);
+
+        // Left & Right Arms (articulated counter-swing!)
+        _dummy.position.set(_pedPos.x - rightX * 0.25, yBase + bob + 1.28, _pedPos.z - rightZ * 0.25);
+        _dummy.rotation.set(-swing * 0.7, yaw, 0, "YXZ");
+        _dummy.updateMatrix();
+        pedInst.instArms.setMatrixAt(i * 2, _dummy.matrix);
+        pedInst.instArms.setColorAt(i * 2, shirtCol);
+
+        _dummy.position.set(_pedPos.x + rightX * 0.25, yBase + bob + 1.28, _pedPos.z + rightZ * 0.25);
+        _dummy.rotation.set(swing * 0.7, yaw, 0, "YXZ");
+        _dummy.updateMatrix();
+        pedInst.instArms.setMatrixAt(i * 2 + 1, _dummy.matrix);
+        pedInst.instArms.setColorAt(i * 2 + 1, shirtCol);
       }
+      const nPed = state.pedestrians.length;
+      pedInst.instTorso.count = nPed; pedInst.instTorso.instanceMatrix.needsUpdate = true; if (pedInst.instTorso.instanceColor) pedInst.instTorso.instanceColor.needsUpdate = true;
+      pedInst.instHead.count = nPed; pedInst.instHead.instanceMatrix.needsUpdate = true;
+      pedInst.instLegs.count = nPed * 2; pedInst.instLegs.instanceMatrix.needsUpdate = true;
+      pedInst.instArms.count = nPed * 2; pedInst.instArms.instanceMatrix.needsUpdate = true; if (pedInst.instArms.instanceColor) pedInst.instArms.instanceColor.needsUpdate = true;
     }
 
-    function updateKrlTrains(dt, cfg) {
+    function updateKrlTrains(dt) {
       if (!worldRefs.krlTrainGroup.visible) return;
-      for (const tr of state.krlTrains) {
+      const counts = { lead: 0, panto: 0, mid: 0, tail: 0 };
+      for (let tIdx = 0; tIdx < state.krlTrains.length; tIdx++) {
+        const tr = state.krlTrains[tIdx];
         const totalTrack = tr.trackHelper.totalLen;
-        const trainLen = tr.cars.length * tr.carPitch;
-        const loopLen = totalTrack + trainLen + 140; // realistic spacing between passing KRL trainsets
+        const trainLen = tr.carKinds.length * tr.carPitch;
+        const loopLen = totalTrack + trainLen + 140;
         tr.headS = (tr.headS + tr.speedMs * dt) % loopLen;
 
-        tr.cars.forEach((carMesh, idx) => {
+        for (let idx = 0; idx < tr.carKinds.length; idx++) {
           const carS = tr.headS - idx * tr.carPitch;
           if (carS < -10 || carS > totalTrack + 10) {
-            carMesh.visible = false;
-            return;
+            tr.cars[idx].visible = false;
+            continue;
           }
-          carMesh.visible = true;
+          tr.cars[idx].visible = true;
           const clampedS = Math.max(0.5, Math.min(totalTrack - 0.5, carS));
           const smp = tr.trackHelper.sampleAtS(clampedS);
           const smpFront = tr.trackHelper.sampleAtS(Math.min(totalTrack, clampedS + 3.0));
-          carMesh.position.set(smp.pos.x, 0.28, smp.pos.z);
-          carMesh.lookAt(smpFront.pos.x, 0.28, smpFront.pos.z);
-        });
+          const kind = tr.carKinds[idx];
+          const im = krlInst[kind];
+          const ci = counts[kind];
+          if (ci < im.instanceMatrix.count) {
+            _dummy.position.set(smp.pos.x, 0.28, smp.pos.z);
+            _dummy.scale.set(1, 1, 1);
+            _dummy.lookAt(smpFront.pos.x, 0.28, smpFront.pos.z);
+            _dummy.updateMatrix();
+            im.setMatrixAt(ci, _dummy.matrix);
+            counts[kind] = ci + 1;
+          }
+        }
+      }
+      for (const k in krlInst) {
+        krlInst[k].count = counts[k];
+        krlInst[k].instanceMatrix.needsUpdate = true;
       }
     }
 
-    function step(dt, cfg, wRefs) {
+    /* ----------------------------------------------------------------------
+       TASK 4 & 6: Ultra-Fast Single-Pass InstancedMesh Upload (Vehicles + Lights)
+       ---------------------------------------------------------------------- */
+    function syncVehicleInstances(cfg) {
+      const isNight = cfg.lighting === "night";
+      const isSunset = cfg.lighting === "sunset";
+      const beamsOn = isNight || isSunset;
+      const blinkOn = Math.floor(state.simTime * 3.6) % 2 === 0; // ~1.8 Hz turn/hazard blink!
+
+      // Tune light opacities cleanly per lighting mode (Balanced Visibility)
+      m.headBeamMat.opacity = isNight ? 0.58 : isSunset ? 0.26 : 0.0;
+      m.tailGlowMat.opacity = isNight ? 0.72 : isSunset ? 0.42 : 0.28;
+      m.turnHaloMat.opacity = isNight ? 0.98 : 0.88;
+
+      let cSm = 0, cMp = 0, cAu = 0, cBus = 0, cKb = 0;
+      let cHead = 0, cBrake = 0, cTurn = 0, cBeam = 0, cTailGlow = 0;
+      let brakeCount = 0, turnActiveCount = 0, hazardActiveCount = 0;
+
+      for (let i = 0; i < state.vehicles.length; i++) {
+        const v = state.vehicles[i];
+        if (!v.visible) continue;
+        const pos = v._pos;
+        const dir = v._dir;
+
+        // Compute vehicle orientation quaternion matching mesh.lookAt(pos + dir) (+Z forward, zero alloc!)
+        _vForward.set(dir.x, dir.y, dir.z).normalize();
+        _lookMtx.lookAt(_vForward, _originVec, _upVec);
+        _qBase.setFromRotationMatrix(_lookMtx);
+
+        // Horizontal right vector (for left/right lamp offsets; +X local is left in Three.js lookAt +Z!)
+        const hLen = Math.hypot(dir.x, dir.z) || 1;
+        const fwdX = dir.x / hLen;
+        const fwdZ = dir.z / hLen;
+        // In Three.js when +Z = forward, local +X = (-fwdZ, 0, fwdX) [vehicle LEFT in driver view!]
+        const leftX = fwdZ;
+        const leftZ = -fwdX;
+        const yawY = Math.atan2(fwdX, fwdZ);
+
+        // 1. Body Instance
+        _dummy.position.copy(pos);
+        _dummy.quaternion.copy(_qBase);
+        _dummy.scale.set(1, 1, 1);
+        _dummy.updateMatrix();
+
+        if (v.type === "sm") {
+          if (cSm < MAX_VEH_INST) {
+            inst.smBody.setMatrixAt(cSm, _dummy.matrix);
+            inst.smBody.setColorAt(cSm, m.smPalette[v.colorIdx % m.smPalette.length]);
+            inst.smTrim.setMatrixAt(cSm, _dummy.matrix);
+            cSm++;
+          }
+        } else if (v.type === "mp") {
+          if (cMp < MAX_VEH_INST) {
+            inst.mpBody.setMatrixAt(cMp, _dummy.matrix);
+            inst.mpBody.setColorAt(cMp, m.mpPalette[v.colorIdx % m.mpPalette.length]);
+            inst.mpTrim.setMatrixAt(cMp, _dummy.matrix);
+            cMp++;
+          }
+        } else if (v.type === "au") {
+          if (cAu < MAX_VEH_INST) {
+            inst.auFull.setMatrixAt(cAu, _dummy.matrix);
+            cAu++;
+          }
+        } else if (v.type === "bus") {
+          if (cBus < 64) {
+            inst.busFull.setMatrixAt(cBus, _dummy.matrix);
+            cBus++;
+          }
+        } else if (v.type === "kb") {
+          if (cKb < 96) {
+            inst.kbFull.setMatrixAt(cKb, _dummy.matrix);
+            cKb++;
+          }
+        }
+
+        const dims = VEH_DIMS[v.type] || VEH_DIMS.mp;
+        const halfL = dims.length * 0.495;
+        const ly = dims.ly;
+        const isSm = v.type === "sm";
+
+        // 2. Headlight Bulbs (1 for SM, 2 for 4-wheelers)
+        if (cHead + 2 < MAX_LIGHT_INST) {
+          if (isSm) {
+            _dummy.position.set(pos.x + fwdX * 0.74, pos.y + 0.84, pos.z + fwdZ * 0.74);
+            _dummy.quaternion.copy(_qBase);
+            _dummy.scale.set(0.65, 0.9, 1);
+            _dummy.updateMatrix();
+            inst.headBulbs.setMatrixAt(cHead++, _dummy.matrix);
+          } else {
+            const hx = dims.width * 0.33;
+            for (const sgn of [-1, 1]) {
+              _dummy.position.set(pos.x + fwdX * halfL + leftX * (hx * sgn), pos.y + ly, pos.z + fwdZ * halfL + leftZ * (hx * sgn));
+              _dummy.quaternion.copy(_qBase);
+              _dummy.scale.set(1, 1, 1);
+              _dummy.updateMatrix();
+              inst.headBulbs.setMatrixAt(cHead++, _dummy.matrix);
+            }
+          }
+        }
+
+        // 3. Brake / Taillight Bulbs + Red Rear Glow Halo
+        if (v.braking) brakeCount++;
+        const bCol = v.braking ? brakeColOn : beamsOn ? brakeColNight : brakeColOff;
+        if (cBrake + 2 < MAX_LIGHT_INST) {
+          if (isSm) {
+            _dummy.position.set(pos.x - fwdX * 0.78, pos.y + 0.66, pos.z - fwdZ * 0.78);
+            _dummy.quaternion.copy(_qBase);
+            _dummy.scale.set(0.62, 0.9, 1);
+            _dummy.updateMatrix();
+            inst.brakeBulbs.setMatrixAt(cBrake, _dummy.matrix);
+            inst.brakeBulbs.setColorAt(cBrake, bCol);
+            cBrake++;
+          } else {
+            const hx = dims.width * 0.33;
+            for (const sgn of [-1, 1]) {
+              _dummy.position.set(pos.x - fwdX * halfL + leftX * (hx * sgn), pos.y + ly + 0.04, pos.z - fwdZ * halfL + leftZ * (hx * sgn));
+              _dummy.quaternion.copy(_qBase);
+              _dummy.scale.set(1.08, 1.08, 1);
+              _dummy.updateMatrix();
+              inst.brakeBulbs.setMatrixAt(cBrake, _dummy.matrix);
+              inst.brakeBulbs.setColorAt(cBrake, bCol);
+              cBrake++;
+            }
+          }
+        }
+
+        // 4. Night / Sunset Headlight Ground Beams (Additive Cone on Asphalt!)
+        if (beamsOn && cBeam < MAX_VEH_INST) {
+          const beamOffset = halfL + dims.beamL * 0.48;
+          _dummy.position.set(pos.x + fwdX * beamOffset, pos.y + 0.14, pos.z + fwdZ * beamOffset);
+          _dummy.rotation.set(0, yawY, 0);
+          _dummy.scale.set(dims.beamW, 1, dims.beamL);
+          _dummy.updateMatrix();
+          inst.headBeams.setMatrixAt(cBeam++, _dummy.matrix);
+        }
+
+        // 5. Taillight / Brake Ground Glow (always visible when braking at night/sunset, subtle when braking by day)
+        if ((v.braking || isNight) && cTailGlow < MAX_VEH_INST) {
+          const gScale = v.braking ? (isSm ? 2.1 : 3.6) : (isSm ? 1.2 : 2.2);
+          _dummy.position.set(pos.x - fwdX * (halfL + 0.75), pos.y + 0.15, pos.z - fwdZ * (halfL + 0.75));
+          _dummy.rotation.set(0, yawY, 0);
+          _dummy.scale.set(gScale, 1, gScale * 1.15);
+          _dummy.updateMatrix();
+          inst.tailGlows.setMatrixAt(cTailGlow++, _dummy.matrix);
+        }
+
+        // 6. Dynamic Turn Signals & Heavy-Vehicle Dual Hazard Lights (Blinking ~1.8 Hz, Balanced Visibility!)
+        if (v.hazard) hazardActiveCount++;
+        else if (v.turnSignal) turnActiveCount++;
+
+        if (blinkOn && (v.hazard || v.turnSignal) && cTurn + 4 < MAX_LIGHT_INST) {
+          const sides = v.hazard ? [1, -1] : v.turnSignal === "left" ? [1] : [-1];
+          const hx = isSm ? 0.34 : dims.width * 0.48;
+          const hz = isSm ? 0.56 : dims.length * 0.47;
+          const haloScale = v.hazard ? 1.55 : isSm ? 0.85 : 1.18;
+          for (const sgn of sides) {
+            for (const fSign of [1, -1]) {
+              _dummy.position.set(
+                pos.x + fwdX * (hz * fSign) + leftX * (hx * sgn),
+                pos.y + ly + 0.14,
+                pos.z + fwdZ * (hz * fSign) + leftZ * (hx * sgn)
+              );
+              _dummy.rotation.set(0, 0, 0);
+              _dummy.scale.set(haloScale, haloScale, haloScale);
+              _dummy.updateMatrix();
+              inst.turnHalos.setMatrixAt(cTurn++, _dummy.matrix);
+            }
+          }
+        }
+      }
+
+      inst.smBody.count = cSm; inst.smBody.instanceMatrix.needsUpdate = true; if (inst.smBody.instanceColor) inst.smBody.instanceColor.needsUpdate = true;
+      inst.smTrim.count = cSm; inst.smTrim.instanceMatrix.needsUpdate = true;
+      inst.mpBody.count = cMp; inst.mpBody.instanceMatrix.needsUpdate = true; if (inst.mpBody.instanceColor) inst.mpBody.instanceColor.needsUpdate = true;
+      inst.mpTrim.count = cMp; inst.mpTrim.instanceMatrix.needsUpdate = true;
+      inst.auFull.count = cAu; inst.auFull.instanceMatrix.needsUpdate = true;
+      inst.busFull.count = cBus; inst.busFull.instanceMatrix.needsUpdate = true;
+      inst.kbFull.count = cKb; inst.kbFull.instanceMatrix.needsUpdate = true;
+      inst.headBulbs.count = cHead; inst.headBulbs.instanceMatrix.needsUpdate = true;
+      inst.brakeBulbs.count = cBrake; inst.brakeBulbs.instanceMatrix.needsUpdate = true; if (inst.brakeBulbs.instanceColor) inst.brakeBulbs.instanceColor.needsUpdate = true;
+      inst.turnHalos.count = cTurn; inst.turnHalos.instanceMatrix.needsUpdate = true;
+      inst.headBeams.count = cBeam; inst.headBeams.instanceMatrix.needsUpdate = true;
+      inst.tailGlows.count = cTailGlow; inst.tailGlows.instanceMatrix.needsUpdate = true;
+
+      state.lightMetrics.headlightBeams = cBeam;
+      state.lightMetrics.brakeCount = brakeCount;
+      state.lightMetrics.turnActiveCount = turnActiveCount;
+      state.lightMetrics.hazardActiveCount = hazardActiveCount;
+    }
+
+    function step(dt, cfg, wRefs, skipRenderSync = false) {
       state.simTime += dt;
       if (cfg.period === "cycle24") {
-        // 1 simulated hour every 20 sim-seconds in 24h dynamic mode
         state.dynamicHour = (state.dynamicHour + dt / 20.0) % 24.0;
       }
 
       spawnVehicles(cfg);
       updatePedestrians(dt, cfg);
-      updateKrlTrains(dt, cfg);
+      updateKrlTrains(dt);
 
       const juncXY = wRefs.juncXY || [8.5, -6.0];
       const mergeXY = wRefs.mergeXY || [109.83, 178.96];
@@ -1127,43 +1571,55 @@
       const hasLayby = cfg.scenario === "alt2" || cfg.scenario === "alt3" || cfg.scenario === "alt4";
       const hasZipperMerge = cfg.scenario === "alt2" || cfg.scenario === "alt3" || cfg.scenario === "alt4";
       const intensity = getDemandIntensity(cfg);
-      // Reflect real PKJI 2023 congestion moderation under horizon demand growth (2031-2046) vs free-flow off-peak (Siang/Dini Hari)
       const overloadPenalty = intensity > 1.05 ? Math.max(0.68, 1.0 - (intensity - 1.05) * 0.34) : Math.min(1.12, 1.0 + (1.0 - intensity) * 0.14);
       const capacityBonus = (cfg.scenario === "alt4" ? 1.24 : cfg.scenario === "alt3" ? 1.18 : cfg.scenario === "alt2" ? 1.14 : cfg.scenario === "alt1" ? 0.96 : 0.80) * overloadPenalty;
-      const blinkOn = Math.floor(state.simTime * 3.2) % 2 === 0;
 
-      // Pre-cache world position & heading + which signal phase groups currently occupy the Simpang 3 conflict box!
+      // Pre-compute signal states ONCE per substep (5 lookups instead of 1,500!)
+      const sigCache = {
+        north: getSignalState(state.simTime, cfg, "north"),
+        southStraight: getSignalState(state.simTime, cfg, "southStraight"),
+        southRight: getSignalState(state.simTime, cfg, "southRight"),
+        east: getSignalState(state.simTime, cfg, "east"),
+        midblock: getSignalState(state.simTime, cfg, "midblock"),
+      };
+
+      // Pre-cache positions, active junction box occupancy, and O(N) grouping by route AND mergeLaneKey!
       const activeInJuncBox = { north: false, southStraight: false, southRight: false, east: false };
-      for (const v of state.vehicles) {
-        const cur = sampleRoute(v.route.poly, v.s, v.lateralOffset);
-        v._pos = cur.pos;
-        v._dir = cur.dir;
+      const byRoute = {};
+      const byMergeKey = {};
+      let mergeBusyCount = 0;
+
+      for (let i = 0; i < state.vehicles.length; i++) {
+        const v = state.vehicles[i];
+        sampleRouteInto(v.route.poly, v.s, v.lateralOffset, v._pos, v._dir);
         if (v.route.juncBox && v.s >= v.route.juncBox[0] && v.s <= v.route.juncBox[1]) {
           if (v.route.phaseGroup && v.route.phaseGroup in activeInJuncBox) {
             activeInJuncBox[v.route.phaseGroup] = true;
           }
         }
-      }
+        if (v.route.mergeS !== null && Math.abs(v.s - v.route.mergeS) < 26) mergeBusyCount++;
 
-      const byRoute = {};
-      for (const v of state.vehicles) {
-        if (!byRoute[v.route.id]) byRoute[v.route.id] = [];
-        byRoute[v.route.id].push(v);
+        const rid = v.route.id;
+        if (!byRoute[rid]) byRoute[rid] = [];
+        byRoute[rid].push(v);
+
+        const mk = v.route.mergeLaneKey;
+        if (mk) {
+          if (!byMergeKey[mk]) byMergeKey[mk] = [];
+          byMergeKey[mk].push(v);
+        }
       }
       for (const rid in byRoute) byRoute[rid].sort((a, b) => b.s - a.s);
 
-      // Count active vehicles inside Merge Zone to simulate realistic cooperative zipper merge vs Alt 0 conflict
-      let mergeBusyCount = 0;
-      for (const v of state.vehicles) {
-        if (v.route.mergeS !== null && Math.abs(v.s - v.route.mergeS) < 26) mergeBusyCount++;
+      // Collect currently crossing pedestrians ONCE per substep (usually 0..6)
+      const activePeds = [];
+      for (let i = 0; i < state.pedestrians.length; i++) {
+        if (state.pedestrians[i].onAsphalt) activePeds.push(state.pedestrians[i]);
       }
 
-      // Helper: Does phaseGroup A conflict physically inside Simpang 3 with phaseGroup B?
       function phasesConflict(pgA, pgB) {
         if (!pgA || !pgB || pgA === pgB) return false;
-        // North & SouthStraight are compatible in Overlap mode (parallel non-crossing movements!)
         if ((pgA === "north" && pgB === "southStraight") || (pgA === "southStraight" && pgB === "north")) return false;
-        // SouthStraight & SouthRight are compatible (same Kartini NB approach!)
         if ((pgA === "southStraight" && pgB === "southRight") || (pgA === "southRight" && pgB === "southStraight")) return false;
         return true;
       }
@@ -1178,38 +1634,39 @@
         for (let i = 0; i < list.length; i++) {
           const v = list[i];
           const lead = i > 0 ? list[i - 1] : null;
+          const isHeavy = v.type === "bus" || v.type === "kb";
 
-          // 1. Side friction pause (Angkot ngetem / parkir di mulut Siliwangi & Margonda — never inside intersection!)
+          // 1. Side friction pause (Angkot ngetem / Bus berhenti di teluk halte)
           const inJunc = v.route.juncBox && v.s >= v.route.juncBox[0] - 8 && v.s <= v.route.juncBox[1] + 6;
           if (!inJunc && !v.pausedDone && v.route.frictionZone && v.s > v.route.frictionZone[0] && v.s < v.route.frictionZone[1]) {
-            const prob = (v.type === "au" && !hasLayby ? 0.35 : 0.03) * frictionFactor;
-            if (Math.random() < prob * dt * 0.28) {
-              v.pauseTimer = v.type === "au" && !hasLayby ? 2.4 + Math.random() * 2.4 : 1.0 + Math.random() * 1.2;
+            const prob = v.type === "bus" ? 0.55 : (v.type === "au" && !hasLayby ? 0.35 : 0.03) * frictionFactor;
+            if (Math.random() < prob * dt * 0.32) {
+              v.pauseTimer = v.type === "bus" ? 3.2 + Math.random() * 2.5 : v.type === "au" && !hasLayby ? 2.4 + Math.random() * 2.4 : 1.0 + Math.random() * 1.2;
               v.pausedDone = true;
             }
           }
 
           let targetLat = v.baseLat;
+          let nearStopOrConflict = false;
           if (v.pauseTimer > 0) {
             targetLat = 0.72;
             v.pauseTimer -= dt;
+            const prevV = v.v;
             v.v = Math.max(0, v.v - 5.0 * dt);
+            v.acc = (v.v - prevV) / Math.max(0.01, dt);
             v.waitTime += dt;
-            setBraking(v, true);
+            v.braking = true;
           } else {
             let gap = 999;
             let dv = 0;
 
-            // Active RHK Motor Behavior: On approaches with a dedicated Red RHK box (sSm > s),
-            // motorcycles (sm) may filter smoothly past a stopped 4-wheel lead vehicle behind the RHK rear line
-            // to occupy the front Red RHK zone cleanly!
+            // Active RHK Motor Behavior
             let effectiveLead = lead;
             if (v.type === "sm" && lead && lead.type !== "sm" && v.route.stops.length > 0) {
               const st0 = v.route.stops[0];
               if (st0.sSm > st0.s + 1.5 && lead.v < 0.8 && lead.s <= st0.s + 0.5 && v.s > st0.s - 28.0) {
-                const sig0 = getSignalState(state.simTime, cfg, st0.leg);
+                const sig0 = sigCache[st0.leg] || getSignalState(state.simTime, cfg, st0.leg);
                 if (sig0.state === "RED") {
-                  // Find nearest SM ahead of us instead of stopping behind the 4-wheeler!
                   let nextSmLead = null;
                   for (let j = i - 1; j >= 0; j--) {
                     if (list[j].type === "sm") { nextSmLead = list[j]; break; }
@@ -1225,46 +1682,46 @@
               dv = v.v - effectiveLead.v;
             }
 
-            // 1B. DEADLOCK-FREE SINGLE-WINNER CROSS-ROUTE FOLLOWING (Shared merge/exit lanes only!)
-            // Strict asymmetric tie-break (fwd > 1.2m OR (fwd > -0.35m && ov.id < v.id)) guarantees
-            // it is MATHEMATICALLY IMPOSSIBLE for 2 adjacent vehicles to deadlock each other!
-            if (v.route.mergeLaneKey && v._pos && v._dir) {
-              for (const ov of state.vehicles) {
-                if (ov === v || ov.route.id === v.route.id) continue;
-                if (ov.route.mergeLaneKey !== v.route.mergeLaneKey) continue;
-                if (!ov._pos || !ov._dir) continue;
-                if (Math.abs(ov._pos.y - v._pos.y) > 2.0) continue;
-                const dot = v._dir.x * ov._dir.x + v._dir.z * ov._dir.z;
-                if (dot < 0.86) continue;
-                const dx = ov._pos.x - v._pos.x;
-                const dz = ov._pos.z - v._pos.z;
-                const fwd = dx * v._dir.x + dz * v._dir.z;
-                if (fwd > 22.0) continue;
-                const lat = Math.abs(dx * v._dir.z - dz * v._dir.x);
-                if (lat < 1.85) {
-                  const ovHasPriority = fwd > 1.2 || (fwd > -0.35 && ov.id < v.id);
-                  if (ovHasPriority) {
-                    const crossGap = Math.max(0.25, Math.max(0.4, fwd) - (ov.len * 0.5 + v.len * 0.5));
-                    if (crossGap < gap) {
-                      gap = crossGap;
-                      dv = v.v - ov.v;
+            // 1B. O(N) DEADLOCK-FREE SINGLE-WINNER CROSS-ROUTE FOLLOWING (Only vehicles in same mergeLaneKey!)
+            if (v.route.mergeLaneKey) {
+              const bucket = byMergeKey[v.route.mergeLaneKey];
+              if (bucket && bucket.length > 1) {
+                for (let b = 0; b < bucket.length; b++) {
+                  const ov = bucket[b];
+                  if (ov === v || ov.route.id === v.route.id) continue;
+                  if (Math.abs(ov._pos.y - v._pos.y) > 2.0) continue;
+                  const dot = v._dir.x * ov._dir.x + v._dir.z * ov._dir.z;
+                  if (dot < 0.86) continue;
+                  const dx = ov._pos.x - v._pos.x;
+                  const dz = ov._pos.z - v._pos.z;
+                  const fwd = dx * v._dir.x + dz * v._dir.z;
+                  if (fwd > 22.0) continue;
+                  const lat = Math.abs(dx * v._dir.z - dz * v._dir.x);
+                  if (lat < 1.85) {
+                    const ovHasPriority = fwd > 1.2 || (fwd > -0.35 && ov.id < v.id);
+                    if (ovHasPriority) {
+                      const crossGap = Math.max(0.25, Math.max(0.4, fwd) - (ov.len * 0.5 + v.len * 0.5));
+                      if (crossGap < gap) {
+                        gap = crossGap;
+                        dv = v.v - ov.v;
+                      }
                     }
                   }
                 }
               }
             }
 
-            // 2. STRICT 3-LEG APILL COMPLIANCE + ACTIVE RHK DUAL STOP LINE + CONFLICT CLEARANCE!
+            // 2. STRICT 3-LEG APILL COMPLIANCE + ACTIVE RHK + CONFLICT CLEARANCE
             let hardStopAt = null;
-            for (const st of v.route.stops) {
+            for (let si = 0; si < v.route.stops.length; si++) {
+              const st = v.route.stops[si];
               const stopLineS = v.type === "sm" && st.sSm ? st.sSm : st.s;
               const distToLine = stopLineS - (v.s + v.len * 0.5);
               if (distToLine > -0.6 && distToLine < 85) {
-                const sig = getSignalState(state.simTime, cfg, st.leg);
+                if (distToLine < 38) nearStopOrConflict = true;
+                const sig = sigCache[st.leg] || getSignalState(state.simTime, cfg, st.leg);
                 let mustStop = sig.state === "RED" || (sig.state === "AMBER" && distToLine > 6.5);
 
-                // Keep-Clear & Conflict Clearance: If GREEN just started, wait briefly behind stop line
-                // ONLY while a conflicting phase's vehicle is still clearing the intersection box!
                 if (!mustStop && sig.state === "GREEN" && distToLine > 0.0 && distToLine < 14.0) {
                   for (const pg in activeInJuncBox) {
                     if (activeInJuncBox[pg] && phasesConflict(v.route.phaseGroup, pg)) {
@@ -1272,7 +1729,6 @@
                       break;
                     }
                   }
-                  // Keep-Clear Exit: Don't enter Simpang 3 if vehicle ahead is halted inside the box!
                   if (!mustStop && lead && lead.v < 0.8 && v.route.juncBox && lead.s >= v.route.juncBox[0] && lead.s <= v.route.juncBox[1] && (lead.s - stopLineS) < v.len + 3.5) {
                     mustStop = true;
                   }
@@ -1287,11 +1743,10 @@
             }
 
             // 2B. TWO-WAY PEDESTRIAN SAFETY YIELD (0% Pedestrian-Vehicle Collisions!)
-            // If any pedestrian is currently crossing on a zebra ahead (including curved turns), yield & brake cleanly!
             let pedEmergencyYield = false;
-            if (v._pos && v._dir && v._pos.y < 1.5) {
-              for (const ped of state.pedestrians) {
-                if (!ped.onAsphalt) continue;
+            if (activePeds.length > 0 && v._pos.y < 1.5) {
+              for (let pi = 0; pi < activePeds.length; pi++) {
+                const ped = activePeds[pi];
                 const pdx = ped.mesh.position.x - v._pos.x;
                 const pdz = ped.mesh.position.z - v._pos.z;
                 const pfwd = pdx * v._dir.x + pdz * v._dir.z;
@@ -1310,20 +1765,18 @@
               }
             }
 
-            // 3. Cooperative Zipper Merge Moderation at INTERAKSI SPACE (never stops flow to 0!)
+            // 3. Cooperative Zipper Merge Moderation
             let mergeSlowFactor = 1.0;
             if (v.route.mergeS !== null) {
               const dMerge = v.route.mergeS - v.s;
               if (dMerge > -12 && dMerge < 36) {
-                if (!hasZipperMerge && mergeBusyCount >= 3) {
-                  mergeSlowFactor = 0.58; // Alt 0 friction without 1:15 taper
-                } else if (hasZipperMerge && mergeBusyCount >= 5) {
-                  mergeSlowFactor = 0.88; // Alt 2 smooth cooperative zipper merge
-                }
+                nearStopOrConflict = true;
+                if (!hasZipperMerge && mergeBusyCount >= 3) mergeSlowFactor = 0.58;
+                else if (hasZipperMerge && mergeBusyCount >= 5) mergeSlowFactor = 0.88;
               }
             }
 
-            // 4. Responsive IDM Car-Following Acceleration (brisk Green discharge, natural spacing!)
+            // 4. IDM Car-Following
             const s0 = hardStopAt !== null ? 0.45 : 1.65;
             const T = (v.type === "sm" ? 0.92 : 1.08) / capacityBonus;
             const aMax = (v.type === "sm" ? 3.25 : 2.65) * capacityBonus;
@@ -1332,36 +1785,38 @@
             const vDes = v.v0 * mergeSlowFactor * (1.0 - 0.14 * frictionFactor * (hasLayby ? 0.35 : 1.0));
             let acc = aMax * (1 - Math.pow(v.v / Math.max(2.5, vDes), 4) - Math.pow(sStar / Math.max(0.25, gap), 2));
 
-            // Green-light crisp launch assist: if clearly free ahead (gap > 3.5m) & not stopping, ensure instant move!
             if (hardStopAt === null && gap > 3.5 && v.v < 2.0 && acc < 1.2) {
               acc = Math.max(acc, 1.8);
             }
 
             const prevV = v.v;
             v.v = pedEmergencyYield ? 0 : Math.max(0, Math.min(vDes * 1.12, v.v + acc * dt));
+            v.acc = (v.v - prevV) / Math.max(0.01, dt);
             let nextS = v.s + v.v * dt;
             if (hardStopAt !== null && v.s <= hardStopAt + 0.45 && nextS > hardStopAt) {
               nextS = hardStopAt;
               v.v = 0;
             }
             v.s = nextS;
-            setBraking(v, v.v < prevV - 0.05 || v.v < 0.85);
+            v.braking = v.v < prevV - 0.05 || v.v < 0.85;
           }
 
           v.lateralOffset += (targetLat - v.lateralOffset) * Math.min(1, dt * 4.5);
 
-          if (v.route.turnType && v.route.turnWindow) {
-            const inTurn = v.s >= v.route.turnWindow[0] && v.s <= v.route.turnWindow[1];
-            const matOn = inTurn && blinkOn ? POOL.mat.turnOn : POOL.mat.turnOff;
-            if (v.route.turnType === "left") v.mesh.userData.turnLeftMeshes.forEach((tm) => (tm.material = matOn));
-            else v.mesh.userData.turnRightMeshes.forEach((tm) => (tm.material = matOn));
-          }
+          // TASK 4: Dynamic Turn Signals & Heavy-Vehicle Dual Hazard Lights
+          const inTurnWin = v.route.turnType && v.route.turnWindow && v.s >= v.route.turnWindow[0] && v.s <= v.route.turnWindow[1];
+          const pullingOver = v.pauseTimer > 0 && !isHeavy;
+          v.hazard = isHeavy && (
+            v.pauseTimer > 0 ||
+            v.acc < -1.1 ||
+            (v.v < 1.8 && (nearStopOrConflict || inTurnWin))
+          );
+          v.turnSignal = v.hazard ? null : (inTurnWin ? v.route.turnType : pullingOver ? "left" : null);
 
           if (v.v < 2.3) {
             v.waitTime += dt;
-            const posNow = sampleRoute(v.route.poly, v.s, v.lateralOffset).pos;
-            if (Math.hypot(posNow.x - juncXY[0], -posNow.z - juncXY[1]) < 150) simpQ += v.len + 1.6;
-            if (Math.hypot(posNow.x - mergeXY[0], -posNow.z - mergeXY[1]) < 85) mergeQ += v.len + 1.6;
+            if (Math.hypot(v._pos.x - juncXY[0], -v._pos.z - juncXY[1]) < 150) simpQ += v.len + 1.6;
+            if (Math.hypot(v._pos.x - mergeXY[0], -v._pos.z - mergeXY[1]) < 85) mergeQ += v.len + 1.6;
           }
           speedSum += v.v;
 
@@ -1370,29 +1825,33 @@
             state.throughputCount++;
             state.totalDelayAccum += v.waitTime;
             state.passedCount++;
-            // Measure Simpang 3 APILL delay strictly on signalized Simpang 3 legs (+ PKJI 2023 geometric delay TG!)
             if (v.route.stops && v.route.stops.some((st) => st.leg !== "midblock")) {
               const geomDelay = v.route.turnType ? 6.8 : 4.6;
               state.simpangDelayAccum += v.waitTime + geomDelay;
               state.simpangPassedCount++;
             }
           } else {
-            const smp = sampleRoute(v.route.poly, v.s, v.lateralOffset);
-            v.mesh.position.copy(smp.pos);
-            v.mesh.lookAt(smp.pos.clone().add(smp.dir));
-            // Hide vehicle cleanly while driving inside the closed concrete box tunnel under KRL tracks!
+            sampleRouteInto(v.route.poly, v.s, v.lateralOffset, v._pos, v._dir);
             if (v.route.tunnelHideRange) {
-              v.mesh.visible = v.s < v.route.tunnelHideRange[0] || v.s > v.route.tunnelHideRange[1];
+              const vis = v.s < v.route.tunnelHideRange[0] || v.s > v.route.tunnelHideRange[1];
+              v.visible = vis;
+              v.mesh.visible = vis;
+            } else {
+              v.visible = true;
+              v.mesh.visible = true;
             }
           }
         }
       }
 
-      for (const rem of toRemove) {
-        if (state.followVehicle === rem) state.followVehicle = null;
-        vehicleGroup.remove(rem.mesh);
-        const idx = state.vehicles.indexOf(rem);
-        if (idx >= 0) state.vehicles.splice(idx, 1);
+      if (toRemove.length > 0) {
+        const remSet = new Set(toRemove);
+        if (state.followVehicle && remSet.has(state.followVehicle)) state.followVehicle = null;
+        state.vehicles = state.vehicles.filter((v) => !remSet.has(v));
+      }
+
+      if (!skipRenderSync) {
+        syncVehicleInstances(cfg);
       }
 
       if (cfg.showHeatmap && wRefs.heatmapGroup?.userData?.hmSimp) {
@@ -1400,9 +1859,9 @@
         wRefs.heatmapGroup.userData.hmMerge.material.opacity = Math.min(0.65, 0.12 + mergeQ / 120);
       }
 
-      // Live Simpang 3 delay combines passed signalized vehicles + currently queued signalized vehicles for immediate responsiveness!
       let activeSigWait = 0, activeSigCount = 0;
-      for (const v of state.vehicles) {
+      for (let i = 0; i < state.vehicles.length; i++) {
+        const v = state.vehicles[i];
         if (v.route.stops && v.route.stops.some((st) => st.leg !== "midblock") && v.waitTime > 0.5) {
           activeSigWait += v.waitTime + (v.route.turnType ? 6.8 : 4.6);
           activeSigCount++;
@@ -1421,19 +1880,13 @@
       };
     }
 
-    function setBraking(v, isBraking) {
-      if (v.mesh.userData.braking === isBraking) return;
-      v.mesh.userData.braking = isBraking;
-      const targetMat = isBraking ? POOL.mat.brakeOn : POOL.mat.brakeOff;
-      v.mesh.userData.brakeMeshes.forEach((bm) => (bm.material = targetMat));
-    }
-
     return {
       state,
       routes,
       reset,
       reseedForContext,
       step,
+      syncVehicleInstances,
       getSignalState: (cfg, leg) => getSignalState(state.simTime, cfg, leg),
       computePhaseDurations,
     };

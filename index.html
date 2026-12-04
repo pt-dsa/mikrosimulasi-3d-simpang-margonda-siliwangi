@@ -38,12 +38,12 @@
         <div class="ctrl-group">
           <span class="ctrl-lbl">
             Skenario
-            <button type="button" class="info-btn" data-tip-title="Pemilihan Skenario Penanganan (Alt 0 - Alt 4)" data-tip="Bandingkan 5 skenario khas Simpang Margonda-Siliwangi: Alt 0 Eksisting (115d), Alt 1 (MRLL 100d), Alt 2 Terpilih 2026-2036 (Rumija 0 m2 + Pulau Tugu Jam + ATCS Overlap 95d + Pelican 5d + Zipper Merge 60m), Alt 3 (Pelebaran Siliwangi 4/2-T + Lahan), dan Alt 4 (Flyover Utara-Selatan 550m, Roadmap >2036 APBN/KPBU)." aria-label="Informasi Skenario">i</button>
+            <button type="button" class="info-btn" data-tip-title="Pemilihan Skenario Penanganan (Alt 0 - Alt 4)" data-tip="Bandingkan 5 skenario khas Simpang Margonda-Siliwangi: Alt 0 Eksisting (115d), Alt 1 (MRLL 100d), Alt 2 Rekomendasi 2026-2036 (Rumija 0 m2 + Pulau Tugu Jam + ATCS Overlap 95d + Pelican 5d + Zipper Merge 60m), Alt 3 (Pelebaran Siliwangi 4/2-T + Lahan), dan Alt 4 (Flyover Utara-Selatan 550m, Roadmap >2036 APBN/KPBU)." aria-label="Informasi Skenario">i</button>
           </span>
           <select id="scenarioSelect" aria-label="Pilih Skenario">
             <option value="alt0">Alt 0: Eksisting (Without Project, S=115d)</option>
             <option value="alt1">Alt 1: MRLL + Re-timing 3 Fase (S=100d)</option>
-            <option value="alt2" selected>Alt 2: Rumija + Tugu Jam + ATCS Overlap + Merge [Terpilih]</option>
+            <option value="alt2" selected>Alt 2: Rumija + Tugu Jam + ATCS Overlap + Merge [Rekomendasi]</option>
             <option value="alt3">Alt 3: Paket Alt 2 + Pelebaran Siliwangi 4/2-T (+Lahan)</option>
             <option value="alt4">Alt 4: Flyover Utara-Selatan 550m (Roadmap &gt;2036)</option>
           </select>
@@ -157,7 +157,7 @@
           <label class="slider-row">
             <span class="slider-head">
               <span>Waktu Siklus (S): <strong id="lblCycle">95 det</strong></span>
-              <button type="button" class="info-btn info-sm" data-tip-title="Waktu Siklus APILL (S)" data-tip="Alt 0: 115 det (3 fase murni); Alt 1: 100 det; Alt 2 Terpilih: 95 det (Overlap + Pelican 5d); Alt 3: 90 det." aria-label="Info Waktu Siklus">i</button>
+              <button type="button" class="info-btn info-sm" data-tip-title="Waktu Siklus APILL (S)" data-tip="Alt 0: 115 det (3 fase murni); Alt 1: 100 det; Alt 2 Rekomendasi: 95 det (Overlap + Pelican 5d); Alt 3: 90 det; Alt 4: 75 det." aria-label="Info Waktu Siklus">i</button>
             </span>
             <input type="range" id="rngCycle" min="70" max="125" step="5" value="95" />
           </label>
@@ -238,11 +238,11 @@
           <span class="fps-chip" id="lblFps">60 FPS</span>
         </div>
 
-        <!-- Interactive Scenario Spotlight Info Card (Auto-updates on scenario change) -->
-        <aside class="scenario-spotlight-card" id="scenarioSpotlightCard" aria-label="Informasi Perubahan Skenario Aktif">
+        <!-- Interactive Scenario Spotlight & Plain-Language Narrative Card (2 Tabs) -->
+        <aside class="scenario-spotlight-card" id="scenarioSpotlightCard" aria-label="Narasi & Informasi Skenario Aktif">
           <div class="sc-card-head">
             <div class="sc-head-meta">
-              <span class="sc-badge" id="scCardBadge">TERPILIH</span>
+              <span class="sc-badge" id="scCardBadge">REKOMENDASI</span>
               <strong class="sc-title" id="scCardTitle">Memuat skenario...</strong>
             </div>
             <div class="sc-head-actions">
@@ -251,11 +251,24 @@
             </div>
           </div>
           <div class="sc-card-body" id="scCardBody">
-            <p class="sc-desc" id="scCardDesc"></p>
-            <div class="sc-kpi-row" id="scCardKpis"></div>
-            <div class="sc-chips-wrap">
-              <span class="sc-chips-hint">Arahkan kursor (hover) untuk detail &middot; Klik untuk Zoom 3D:</span>
-              <div class="sc-chips" id="scCardChips"></div>
+            <div class="sc-mode-tabs" role="tablist" aria-label="Tampilan Kartu Skenario">
+              <button type="button" id="btnScTabAwam" class="sc-mode-tab active" data-sc-tab="awam" role="tab" aria-selected="true">Ringkasan Awam</button>
+              <button type="button" id="btnScTabTeknis" class="sc-mode-tab" data-sc-tab="teknis" role="tab" aria-selected="false">Titik Intervensi</button>
+            </div>
+
+            <!-- Tab 1: Dynamic Plain-Language Narrative & Quantified Impact vs Alt 0 -->
+            <div class="sc-tab-pane" id="scTabAwam" role="tabpanel">
+              <div id="scNarrativeBox" class="sc-narrative-box">Memuat ringkasan kondisi lalu lintas...</div>
+            </div>
+
+            <!-- Tab 2: Technical KPIs & 3D Hotspot Intervention Chips -->
+            <div class="sc-tab-pane" id="scTabTeknis" role="tabpanel" hidden>
+              <p class="sc-desc" id="scCardDesc"></p>
+              <div class="sc-kpi-row" id="scCardKpis"></div>
+              <div class="sc-chips-wrap">
+                <span class="sc-chips-hint">Arahkan kursor (hover) untuk detail &middot; Klik untuk Zoom 3D:</span>
+                <div class="sc-chips" id="scCardChips"></div>
+              </div>
             </div>
           </div>
         </aside>
@@ -306,7 +319,7 @@
             <span class="sig-sep">&middot;</span>
             <strong id="lblTimePeriod">Puncak Sore (17:00)</strong>
             <span class="sig-sep">|</span>
-            <span class="time-vol-txt" id="lblTimeVolume">5.460 kend/j (3.232 smp/j)</span>
+            <span class="time-vol-txt metric-tip" id="lblTimeVolume" tabindex="0" data-metric-key="volume_lhr">5.460 kend/j (3.232 smp/j)</span>
           </div>
           <div class="hud-chip sig-dual">
             <span class="sig-node-lbl">APILL 3 Kaki:</span>
@@ -340,27 +353,27 @@
           <div class="kpi-grid">
             <div class="kpi-card">
               <span class="kpi-head"><span>Kendaraan Aktif</span><button type="button" class="info-btn info-xs" data-tip-title="Kendaraan Aktif" data-tip="Jumlah kendaraan 3D yang sedang melintas di Simpang 3 dan Underpass Dewi Sartika." aria-label="Info Kendaraan Aktif">i</button></span>
-              <strong id="kpiActive">0</strong>
+              <strong id="kpiActive" class="metric-tip" tabindex="0" data-metric-key="telemetri_live">0</strong>
             </div>
             <div class="kpi-card">
               <span class="kpi-head"><span>Throughput (/jam)</span><button type="button" class="info-btn info-xs" data-tip-title="Keluaran Arus Terpadu" data-tip="Perkiraan jumlah kendaraan per jam yang melintasi jaringan Simpang 3 + Underpass." aria-label="Info Throughput">i</button></span>
-              <strong id="kpiThroughput">0</strong>
+              <strong id="kpiThroughput" class="metric-tip" tabindex="0" data-metric-key="volume_lhr">0</strong>
             </div>
             <div class="kpi-card">
               <span class="kpi-head"><span>Kecepatan Rerata</span><button type="button" class="info-btn info-xs" data-tip-title="Kecepatan Rata-Rata" data-tip="Kecepatan perjalanan rata-rata seluruh kendaraan di koridor (km/jam)." aria-label="Info Kecepatan">i</button></span>
-              <strong id="kpiSpeed">0,0 km/j</strong>
+              <strong id="kpiSpeed" class="metric-tip" tabindex="0" data-metric-key="ruas_vc">0,0 km/j</strong>
             </div>
             <div class="kpi-card">
               <span class="kpi-head"><span>Tundaan Simpang</span><button type="button" class="info-btn info-xs" data-tip-title="Tundaan Simpang" data-tip="Rata-rata waktu berhenti di pendekat Simpang 3 APILL sebagai dasar LOS PM 96/2015." aria-label="Info Tundaan">i</button></span>
-              <strong id="kpiDelay">0,0 det</strong>
+              <strong id="kpiDelay" class="metric-tip" tabindex="0" data-metric-key="tundaan">0,0 det</strong>
             </div>
             <div class="kpi-card">
               <span class="kpi-head"><span>Antrean Simpang 3</span><button type="button" class="info-btn info-xs" data-tip-title="Antrean Simpang 3" data-tip="Estimasi puncak panjang antrean kendaraan pada pendekat Utara/Selatan/Timur (meter)." aria-label="Info Antrean Simpang">i</button></span>
-              <strong id="kpiQueueSimpang">0 m</strong>
+              <strong id="kpiQueueSimpang" class="metric-tip" tabindex="0" data-metric-key="antrean">0 m</strong>
             </div>
             <div class="kpi-card">
               <span class="kpi-head"><span>Antrean Merge UP</span><button type="button" class="info-btn info-xs" data-tip-title="Antrean Zona Merge Underpass" data-tip="Estimasi panjang antrean pada zona penyatuan (merge nose) keluaran Underpass Dewi Sartika di depan INTERAKSI SPACE (meter)." aria-label="Info Antrean Merge">i</button></span>
-              <strong id="kpiQueueMerge">0 m</strong>
+              <strong id="kpiQueueMerge" class="metric-tip" tabindex="0" data-metric-key="merge_vc">0 m</strong>
             </div>
           </div>
           <div class="los-banner" id="losBanner">
@@ -368,7 +381,7 @@
               <span>Tingkat Pelayanan (LOS) Simulasi</span>
               <button type="button" class="info-btn info-xs" data-tip-title="Klasifikasi LOS (PM 96/2015)" data-tip="A (<5d sangat lancar), B (5-15d lancar), C (15-25d cukup lancar), D (25-40d mulai padat), E (40-60d jenuh), F (>60d macet parah)." aria-label="Info LOS">i</button>
             </span>
-            <strong id="losGrade">D</strong>
+            <strong id="losGrade" class="metric-tip" tabindex="0" data-metric-key="tundaan">D</strong>
           </div>
         </div>
 
@@ -411,7 +424,7 @@
     <div class="drawer-header">
       <div class="drawer-title-group">
         <div class="drawer-grip" aria-hidden="true"></div>
-        <h2>Mini Dashboard Analitik — Simpang Jl. Margonda Raya - Jl. Siliwangi (2026–2046 / +20 Thn)</h2>
+        <h2>Mini Dashboard Analitik: Simpang Jl. Margonda Raya - Jl. Siliwangi (2026-2046 / +20 Thn)</h2>
         <button type="button" class="info-btn" data-tip-title="Mini Dashboard Terintegrasi" data-tip="Menyajikan kinerja APILL 3 kaki & titik merge Underpass, proyeksi 20 tahun (2026-2046), 6 ruas & hambatan samping, ekonomi 20 tahun & uji sensitivitas, serta MCA & spesifikasi PTV VISSIM secara dinamis dari SSOT." aria-label="Info Mini Dashboard">i</button>
       </div>
       <div class="drawer-controls">
@@ -502,11 +515,11 @@
       <div class="vissim-files-list">
         <h3>Isi Paket Unduhan (.ZIP)</h3>
         <ul>
-          <li><code id="vissimInpxFilename">simpang_margonda_siliwangi_alt2_2026.inpx</code> — Jaringan XML lengkap (Simpang 3 Margonda-Siliwangi + Underpass Dewi Sartika + Merge Nose, 5 golongan, APILL + Pelican, Wiedemann-74)</li>
-          <li><code>vissim_hourly_profile.csv</code> — Profil arus lalu lintas 24 jam (SM, MP, AU, Bus, KB, Total Kend &amp; SMP)</li>
-          <li><code>vissim_turning_volumes.csv</code> — Matriks pergerakan belok (BKi, Lurus, BKa) 3 kaki simpang + Underpass Dewi Sartika</li>
-          <li><code>vissim_network_spec.json</code> — Spesifikasi parameter teknis, multi-seed, dan target kalibrasi GEH &lt; 5,0</li>
-          <li><code>README_IMPOR_VISSIM.txt</code> — Panduan praktis membuka file dan menjalankan simulasi di PTV VISSIM</li>
+          <li><code id="vissimInpxFilename">simpang_margonda_siliwangi_alt2_2026.inpx</code> : Jaringan XML lengkap (Simpang 3 Margonda-Siliwangi + Underpass Dewi Sartika + Merge Nose, 5 golongan, APILL + Pelican, Wiedemann-74)</li>
+          <li><code>vissim_hourly_profile.csv</code> : Profil arus lalu lintas 24 jam (SM, MP, AU, Bus, KB, Total Kend &amp; SMP)</li>
+          <li><code>vissim_turning_volumes.csv</code> : Matriks pergerakan belok (BKi, Lurus, BKa) 3 kaki simpang + Underpass Dewi Sartika</li>
+          <li><code>vissim_network_spec.json</code> : Spesifikasi parameter teknis, multi-seed, dan target kalibrasi GEH &lt; 5,0</li>
+          <li><code>README_IMPOR_VISSIM.txt</code> : Panduan praktis membuka file dan menjalankan simulasi di PTV VISSIM</li>
         </ul>
       </div>
       <div class="dialog-footer-actions">
@@ -516,10 +529,10 @@
     </div>
   </dialog>
 
-  <!-- Floating Tooltip Popover (WCAG 1.4.13) -->
+  <!-- Floating Tooltip & Rich Methodology Popover (WCAG 1.4.13) -->
   <div id="appTooltip" popover="hint" role="tooltip" class="neu-tooltip">
     <strong id="appTooltipTitle"></strong>
-    <p id="appTooltipBody"></p>
+    <div id="appTooltipBody" class="tooltip-body"></div>
   </div>
 
   <!-- Rich Hovercard for Scenario Intervention Hotspots (Modern Web Guidance popover="hint") -->

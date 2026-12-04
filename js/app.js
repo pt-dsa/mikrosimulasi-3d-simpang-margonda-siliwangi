@@ -1,5 +1,5 @@
 /* ==========================================================================
-   js/app.js — KAJIAN_1 (Simpang Jl. Margonda Raya - Jl. Siliwangi)
+   js/app.js - KAJIAN_1 (Simpang Jl. Margonda Raya - Jl. Siliwangi)
    Koordinator Utama WebApp Mikrosimulasi 3D:
    - Geometri Real OSM Simpang 3 + Underpass Dewi Sartika + Merge Nose + KRL
    - 5+1 Preset Kamera, Kompas Utara (U), Toggle Putar/Geser (Pan)
@@ -34,17 +34,24 @@
     camPreset: "iso",
     navMode: "orbit",
     ssotMiniTab: "apill",
+    scCardTab: "awam",
   };
 
   let renderer, scene, camera, controls, lights, worldRefs, engine;
   let telemetryHistory = [];
   let lastHudUpdate = 0;
+  let lastLabelUpdate = 0;
+  let lastMeasuredFps = 60;
+  let cachedWrapW = 800;
+  let cachedWrapH = 600;
+  let cameraDirty = true;
   let lastCycle24Hour = -1;
   let toastTimer = null;
   let activeCamAnim = null;
   let activeHotspots = [];
   let hovercardHideTimer = null;
   let activeHoverTrigger = null;
+  const _projVec = new THREE.Vector3();
 
   function showToast(msg, durationMs = 3400) {
     const el = document.getElementById("toastBanner");
@@ -71,6 +78,7 @@
       const sel = document.getElementById("lightSelect");
       if (sel) sel.value = targetLight;
       window.SIM3D.World.applySceneLighting(targetLight, scene, lights, worldRefs);
+      if (engine?.syncVehicleInstances) engine.syncVehicleInstances(CFG);
     }
     drawLiveChart();
     window.SIM3D.Dashboard.refresh();
@@ -118,8 +126,16 @@
       pedBadge.hidden = !(pedOn || midPedOn);
       const pedLbl = document.getElementById("lblPedPhase");
       if (pedLbl) {
-        if (pedOn) pedLbl.textContent = `PELICAN SIMPANG (${Math.ceil(sN.pedRem)}d)`;
-        else if (midPedOn) pedLbl.textContent = `PELICAN INTERAKSI SPACE (${Math.ceil(sM.pedRem)}d)`;
+        const nextTxt = pedOn
+          ? `PELICAN SIMPANG (${Math.ceil(sN.pedRem)}d)`
+          : midPedOn
+            ? `PELICAN INTERAKSI SPACE (${Math.ceil(sM.pedRem)}d)`
+            : "";
+        if (nextTxt && pedLbl.dataset.rawTxt !== nextTxt) {
+          pedLbl.dataset.rawTxt = nextTxt;
+          pedLbl.textContent = nextTxt;
+          window.SIM3D.Glossary?.decorate?.(pedLbl);
+        }
       }
     }
 
@@ -220,6 +236,7 @@
       const sel = document.getElementById("lightSelect");
       if (sel) sel.value = targetLight;
       window.SIM3D.World.applySceneLighting(targetLight, scene, lights, worldRefs);
+      if (engine?.syncVehicleInstances) engine.syncVehicleInstances(CFG);
       renderer.shadowMap.needsUpdate = true;
     }
   }
@@ -253,7 +270,7 @@
         ? (CFG.lightingManualOverride ? " · Pencahayaan dikunci manual" : " · Transisi PJU 24J otomatis")
         : "";
       showToast(
-        `Tahun ${snap.year}${gTag} · ${snap.periodLabel} — Beban ${snap.simpKendHr.toLocaleString("id-ID")} kend/j | DJ SSOT ${m.djEff.toFixed(3).replace(".", ",")} (LOS ${m.losEff})${autoNote}.`,
+        `Tahun ${snap.year}${gTag} · ${snap.periodLabel}: Beban ${snap.simpKendHr.toLocaleString("id-ID")} kend/j | DJ SSOT ${m.djEff.toFixed(3).replace(".", ",")} (LOS ${m.losEff})${autoNote}.`,
         4200
       );
     }
@@ -400,12 +417,14 @@
     const mcaAlt2 = ssot.mca_totals?.alt2;
     const periodNote = `Beban ${snap.year} · ${snap.periodLabel}: ${snap.simpKendHr.toLocaleString("id-ID")} kend/j (${Math.round(snap.simpSmpHr).toLocaleString("id-ID")} smp/j)`;
 
+    const mTip = (key, txt) => `<span class="metric-tip" tabindex="0" data-metric-key="${key}">${txt}</span>`;
+
     if (CFG.ssotMiniTab === "ruas") {
       const rows = (ssot.kinerja_ruas_2026 || [])
         .map((r) => {
           const vcDyn = Number((r.vc_ratio * snap.totalFactor).toFixed(3));
           const losDyn = vcDyn <= 0.45 ? "B" : vcDyn <= 0.7 ? "C" : vcDyn <= 0.85 ? "D" : vcDyn <= 1.0 ? "E" : "F";
-          return `<tr><td>${r.segmen.replace("Jl. ", "")}</td><td>${r.vc_ratio.toFixed(3).replace(".", ",")}</td><td class="col-active-year">${vcDyn.toFixed(3).replace(".", ",")}</td><td><strong>${losDyn}</strong></td></tr>`;
+          return `<tr><td>${r.segmen.replace("Jl. ", "")}</td><td>${mTip("ruas_vc", r.vc_ratio.toFixed(3).replace(".", ","))}</td><td class="col-active-year">${mTip("ruas_vc", vcDyn.toFixed(3).replace(".", ","))}</td><td><strong>${losDyn}</strong></td></tr>`;
         })
         .join("");
       box.innerHTML = `
@@ -414,7 +433,7 @@
           <tbody>${rows}</tbody>
         </table>
         <div class="ssot-highlight-pill">
-          ${periodNote}<br/>Hambatan Samping: ${(ssot.hambatan_total?.skor_eksisting || 724).toFixed(1).replace(".", ",")} &rarr; ${(ssot.hambatan_total?.skor_terkelola || 342).toFixed(1).replace(".", ",")} (${ssot.hambatan_total?.kelas_terkelola || "Sedang"})
+          ${periodNote}<br/>Hambatan Samping: ${mTip("hambatan_samping", `${(ssot.hambatan_total?.skor_eksisting || 724).toFixed(1).replace(".", ",")} &rarr; ${(ssot.hambatan_total?.skor_terkelola || 342).toFixed(1).replace(".", ",")} (${ssot.hambatan_total?.kelas_terkelola || "Sedang"})`)}
         </div>`;
       window.SIM3D.Glossary?.decorate?.(box);
       return;
@@ -426,7 +445,7 @@
           const tag = ["Alt 0", "Alt 1", "Alt 2*", "Alt 3", "Alt 4"][idx] || `Alt ${idx}`;
           const hl = idx === activeScIdx ? ' style="font-weight:800;color:var(--accent-green)"' : "";
           const met = window.SIM3D.SSOT.getScenarioMetricsForYear(scKeys[idx] || "alt2", yrKey, CFG.period, dynHr, CFG.volScale);
-          return `<tr${hl}><td>${tag}</td><td>${m.vc_2026.toFixed(3).replace(".", ",")}</td><td class="col-active-year">${met.vcEff.toFixed(3).replace(".", ",")}</td><td>${met.mergeLosEff}</td></tr>`;
+          return `<tr${hl}><td>${tag}</td><td>${mTip("merge_vc", m.vc_2026.toFixed(3).replace(".", ","))}</td><td class="col-active-year">${mTip("merge_vc", met.vcEff.toFixed(3).replace(".", ","))}</td><td>${met.mergeLosEff}</td></tr>`;
         })
         .join("");
       const actMerge = window.SIM3D.SSOT.getScenarioMetricsForYear(CFG.scenario, yrKey, CFG.period, dynHr, CFG.volScale);
@@ -436,7 +455,7 @@
           <tbody>${rows}</tbody>
         </table>
         <div class="ssot-highlight-pill">
-          ${periodNote}<br/>Skenario aktif V/C Merge (${yrKey}): ${actMerge.vcEff.toFixed(3).replace(".", ",")} (LOS ${actMerge.mergeLosEff}, Taper Alt 2: ${ssot.kinerja_merge_underpass?.[2]?.taper_m || 60} m).
+          ${periodNote}<br/>Skenario aktif V/C Merge (${yrKey}): ${mTip("merge_vc", `${actMerge.vcEff.toFixed(3).replace(".", ",")} (LOS ${actMerge.mergeLosEff}, Taper Alt 2: ${ssot.kinerja_merge_underpass?.[2]?.taper_m || 60} m)`)}.
         </div>`;
       window.SIM3D.Glossary?.decorate?.(box);
       return;
@@ -447,7 +466,7 @@
         const tag = ["Alt 0", "Alt 1", "Alt 2*", "Alt 3", "Alt 4"][idx] || `Alt ${idx}`;
         const hl = idx === activeScIdx ? ' style="font-weight:800;color:var(--accent-green)"' : "";
         const met = window.SIM3D.SSOT.getScenarioMetricsForYear(scKeys[idx] || "alt2", yrKey, CFG.period, dynHr, CFG.volScale);
-        return `<tr${hl}><td>${tag}</td><td>${p.dj_2026.toFixed(3).replace(".", ",")}</td><td class="col-active-year">${met.djEff.toFixed(3).replace(".", ",")}</td><td>${met.losEff}</td></tr>`;
+        return `<tr${hl}><td>${tag}</td><td>${mTip("dj", p.dj_2026.toFixed(3).replace(".", ","))}</td><td class="col-active-year">${mTip("dj", met.djEff.toFixed(3).replace(".", ","))}</td><td>${met.losEff}</td></tr>`;
       })
       .join("");
 
@@ -459,7 +478,7 @@
       ${
         alt2Ek
           ? `<div class="ssot-highlight-pill">
-              ${periodNote}<br/>Alt 2* (20 Thn): BCR ${alt2Ek.bcr.toFixed(2).replace(".", ",")} | IRR ${alt2Ek.irr_pct.toFixed(1).replace(".", ",")}% | NPV Rp${(alt2Ek.npv / 1e9).toFixed(2).replace(".", ",")} M | MCA ${mcaAlt2 ? mcaAlt2.toFixed(2).replace(".", ",") : "-"}
+              ${periodNote}<br/>Alt 2* (20 Thn): ${mTip("ekonomi_bcr", `BCR ${alt2Ek.bcr.toFixed(2).replace(".", ",")} | IRR ${alt2Ek.irr_pct.toFixed(1).replace(".", ",")}%`)} | ${mTip("ekonomi_npv", `NPV Rp${(alt2Ek.npv / 1e9).toFixed(2).replace(".", ",")} M`)} | ${mTip("mca_skor", `MCA ${mcaAlt2 ? mcaAlt2.toFixed(2).replace(".", ",") : "-"}`)}
             </div>`
           : ""
       }`;
@@ -508,10 +527,10 @@
   function update2DLabels() {
     const layer = document.getElementById("labelLayer");
     if (!CFG.showLabelsMain && !CFG.showLabelsDetail) {
-      layer.style.display = "none";
+      if (layer.style.display !== "none") layer.style.display = "none";
       return;
     }
-    layer.style.display = "block";
+    if (layer.style.display !== "block") layer.style.display = "block";
     const anchors = worldRefs.labelAnchors;
     if (layer.childElementCount !== anchors.length) {
       layer.innerHTML = "";
@@ -526,26 +545,27 @@
       });
     }
 
-    const w = layer.clientWidth;
-    const h = layer.clientHeight;
-    anchors.forEach((la, idx) => {
+    const w = cachedWrapW;
+    const h = cachedWrapH;
+    for (let idx = 0; idx < anchors.length; idx++) {
+      const la = anchors[idx];
       const el = layer.children[idx];
       const allowed = (la.tier === "main" && CFG.showLabelsMain) || (la.tier === "detail" && CFG.showLabelsDetail);
-      if (!allowed) { if (el.style.display !== "none") el.style.display = "none"; return; }
-      const p = la.pos.clone().project(camera);
-      if (p.z > 1 || p.x < -0.96 || p.x > 0.96 || p.y < -0.94 || p.y > 0.94) {
+      if (!allowed) { if (el.style.display !== "none") el.style.display = "none"; continue; }
+      _projVec.copy(la.pos).project(camera);
+      if (_projVec.z > 1 || _projVec.x < -0.96 || _projVec.x > 0.96 || _projVec.y < -0.94 || _projVec.y > 0.94) {
         if (el.style.display !== "none") el.style.display = "none";
       } else {
         if (el.style.display !== "block") el.style.display = "block";
-        const px = (p.x * 0.5 + 0.5) * w;
-        const py = (-p.y * 0.5 + 0.5) * h;
+        const px = (_projVec.x * 0.5 + 0.5) * w;
+        const py = (-_projVec.y * 0.5 + 0.5) * h;
         const halfW = la._halfW || (la._halfW = (el.offsetWidth || 80) * 0.5 + 8);
         const nx = Math.round(Math.max(halfW, Math.min(w - halfW, px)));
         const ny = Math.round(Math.max(46, Math.min(h - 56, py)));
         if (la._lx !== nx) { el.style.left = `${nx}px`; la._lx = nx; }
         if (la._ly !== ny) { el.style.top = `${ny}px`; la._ly = ny; }
       }
-    });
+    }
   }
 
   /* ------------------------------------------------------------------------
@@ -612,10 +632,10 @@
     const { pt } = window.SIM3D.World;
 
     const commonKpis = [
-      { lbl: `DJ ${yrLbl}`, val: djTxt },
-      { lbl: `Tundaan ${yrLbl}`, val: tunTxt },
-      { lbl: `Merge ${yrLbl}`, val: mergeTxt },
-      { lbl: "BCR / MCA", val: bcrTxt },
+      { lbl: `DJ ${yrLbl}`, val: djTxt, mKey: "dj" },
+      { lbl: `Tundaan ${yrLbl}`, val: tunTxt, mKey: "tundaan" },
+      { lbl: `Merge ${yrLbl}`, val: mergeTxt, mKey: "merge_vc" },
+      { lbl: "BCR / MCA", val: bcrTxt, mKey: ek ? "ekonomi_bcr" : "mca_skor" },
     ];
     const ctxLine = `Tahun ${snap.year}${snap.growthPct > 0.1 ? ` (+${fmt(snap.growthPct, 1)}%)` : " (Dasar)"} · ${snap.periodLabel} · ${snap.simpKendHr.toLocaleString("id-ID")} kend/j | Investasi ${invTxt}`;
 
@@ -624,7 +644,7 @@
         badge: "BASELINE KRITIS",
         tone: "tone-red",
         title: "Alt 0: Kondisi Eksisting (S=115d)",
-        desc: `${ctxLine} — Simpang 3 bersinyal 3 fase murni (S=115d) tanpa Pelican, bukaan median ditutup water barrier, dan zona merge Underpass belum memiliki taper 1:15.`,
+        desc: `${ctxLine}: Simpang 3 bersinyal 3 fase murni (S=115d) tanpa Pelican, bukaan median ditutup water barrier, dan zona merge Underpass belum memiliki taper 1:15.`,
         kpis: commonKpis,
         defaultCam: { pos: [jx + 58, 62, -jy + 84], tgt: [jx + 8, 0, -jy - 2] },
         hotspots: [
@@ -655,7 +675,7 @@
         badge: "ALTERNATIF MRLL",
         tone: "tone-amber",
         title: "Alt 1: MRLL + Re-timing 3 Fase (S=100d)",
-        desc: `${ctxLine} — Penyesuaian waktu siklus APILL ke 100 detik (3 fase murni), penertiban larangan parkir 25 m & rambu MRLL tanpa pekerjaan fisik Rumija.`,
+        desc: `${ctxLine}: Penyesuaian waktu siklus APILL ke 100 detik (3 fase murni), penertiban larangan parkir 25 m & rambu MRLL tanpa pekerjaan fisik Rumija.`,
         kpis: commonKpis,
         defaultCam: { pos: [jx + 54, 56, -jy + 78], tgt: [jx + 6, 0, -jy - 2] },
         hotspots: [
@@ -680,7 +700,7 @@
         badge: "TIDAK LAYAK EKONOMI",
         tone: "tone-blue",
         title: "Alt 3: Paket Alt 2 + Pelebaran Siliwangi 4/2-T",
-        desc: `${ctxLine} — Menambahkan pelebaran fisik Jl. Siliwangi dari 2/2-TT menjadi 4/2-T (4 lajur bermedian) sepanjang segmen bottleneck dengan pembebasan lahan ${alt3LandM2} m2.`,
+        desc: `${ctxLine}: Menambahkan pelebaran fisik Jl. Siliwangi dari 2/2-TT menjadi 4/2-T (4 lajur bermedian) sepanjang segmen bottleneck dengan pembebasan lahan ${alt3LandM2} m2.`,
         kpis: commonKpis,
         defaultCam: { pos: [56, 68, 56], tgt: [175, 0, 30] },
         hotspots: [
@@ -704,8 +724,8 @@
       return {
         badge: "ROADMAP >2036 (APBN/KPBU)",
         tone: "tone-purple",
-        title: "Alt 4: Flyover Utara–Selatan 550 m (+6,8 m)",
-        desc: `${ctxLine} — Konstruksi jalan layang 4/2-T sepanjang 550 m melintasi Simpang 3 Margonda–Kartini untuk memisahkan arus menerus Utara–Selatan bebas APILL.`,
+        title: "Alt 4: Flyover Utara-Selatan 550 m (+6,8 m)",
+        desc: `${ctxLine}: Konstruksi jalan layang 4/2-T sepanjang 550 m melintasi Simpang 3 Margonda-Kartini untuk memisahkan arus menerus Utara-Selatan bebas APILL.`,
         kpis: commonKpis,
         defaultCam: { pos: [88, 128, 175], tgt: [18, 4, -22] },
         hotspots: [
@@ -725,12 +745,12 @@
       };
     }
 
-    // Default: Alt 2 [TERPILIH 2026-2036]
+    // Default: Alt 2 [REKOMENDASI 2026-2036]
     return {
-      badge: "TERPILIH 2026–2036",
+      badge: "REKOMENDASI 2026-2036",
       tone: "tone-teal",
       title: "Alt 2: Rumija (0 m2) + Tugu Jam + Overlap + Merge",
-      desc: `${ctxLine} — Optimasi penuh di dalam Rumija (0 m2 pembebasan lahan): ATCS 3-Fase Overlap 95d + Pelican 5d, penataan Pulau Tugu Jam/Slip Lane, Zipper Merge 60 m, median permanen & teluk halte.`,
+      desc: `${ctxLine}: Optimasi penuh di dalam Rumija (0 m2 pembebasan lahan): ATCS 3-Fase Overlap 95d + Pelican 5d, penataan Pulau Tugu Jam/Slip Lane, Zipper Merge 60 m, median permanen & teluk halte.`,
       kpis: commonKpis,
       defaultCam: { pos: [58, 165, 220], tgt: [32, 0, -40] },
       hotspots: [
@@ -820,6 +840,142 @@
     showToast(`Fokus #${hs.num}: ${hs.label} (${hs.area}).`, 3600);
   }
 
+  function describeFlowStateAwam(dj, los) {
+    if (los === "A" || los === "B" || dj <= 0.55) return "masih sangat lancar dengan antrean pendek";
+    if (los === "C" || dj <= 0.75) return "mengalir stabil dan terkendali";
+    if (los === "D" || dj <= 0.85) return "ramai namun masih terkendali pada jam sibuk";
+    if (los === "E" || dj <= 1.0) return "mendekati titik jenuh dengan antrean panjang dan mulai tersendat";
+    return "melampaui daya tampung jalan sehingga terjadi kemacetan berat dan antrean meluap";
+  }
+
+  function renderPublicNarrative(sc) {
+    const box = document.getElementById("scNarrativeBox");
+    if (!box || !window.SIM3D.SSOT?.getComparisonVsAlt0) return;
+    const dynHr = engine?.state?.dynamicHour ?? 17;
+    const cmp = window.SIM3D.SSOT.getComparisonVsAlt0(sc, CFG.year, CFG.period, dynHr, CFG.volScale);
+    const snap = cmp.snapshot;
+    const cur = cmp.cur;
+    const base = cmp.base;
+    const fmt = (v, d = 1) => Number(v || 0).toFixed(d).replace(".", ",");
+    const mTip = (key, txt, ctx = "") => {
+      const safeCtx = String(ctx || "").replace(/"/g, "&quot;");
+      return `<span class="metric-tip" tabindex="0" data-metric-key="${key}"${safeCtx ? ` data-metric-ctx="${safeCtx}"` : ""}>${txt}</span>`;
+    };
+
+    const flowAwam = describeFlowStateAwam(cur.djEff, cur.losEff);
+    const mergeAwam = cur.vcEff > 1.0
+      ? "sangat padat dan rawan antrean balik ke terowongan"
+      : cur.vcEff > 0.85
+        ? "padat dan rawan saling potong lajur"
+        : cur.vcEff > 0.70
+          ? "ramai namun masih mengalir"
+          : "lancar dan tertata rapi";
+
+    const kondisiTxt =
+      `Pada Tahun ${snap.year} (${snap.periodLabel}), sekitar ${mTip("volume_lhr", `${snap.simpKendHr.toLocaleString("id-ID")} kend/jam`)} melintasi Simpang 3 Margonda-Siliwangi ditambah ${mTip("volume_lhr", `${snap.upKendHr.toLocaleString("id-ID")} kend/jam`)} dari Underpass Dewi Sartika (total koridor ${snap.corridorKendHr.toLocaleString("id-ID")} kend/jam). Lalu lintas simpang ${flowAwam}, sementara titik pertemuan keluar Underpass depan INTERAKSI SPACE terpantau ${mergeAwam}.`;
+
+    const solusiMap = {
+      alt0: "Tidak ada perbaikan baru (Without Project): lampu lalu lintas berjalan siklus tetap 115 detik tanpa jeda khusus pejalan kaki, pembatas jalan masih memakai water barrier sementara, dan pertemuan lajur keluar Underpass belum dilengkapi lajur penyatuan bertahap.",
+      alt1: "Penataan ringan tanpa konstruksi berat (Rp1,61 M): pemendekan siklus lampu lalu lintas menjadi 100 detik (3 fase) serta pemasangan rambu larangan parkir 25 meter di mulut simpang untuk mengurangi gangguan tepi jalan.",
+      alt2: "Paket Rekomendasi tanpa membebaskan lahan warga (0 m2, Rp6,75 M): lampu lalu lintas pintar Overlap 95 detik + jeda aman pejalan kaki Pelican 5 detik, penataan Pulau Tugu Jam & jalur belok kiri langsung, penyatuan lajur bergantian Zipper Merge 60 meter, 2 teluk halte Biskita, median beton permanen, serta perbaikan saluran menuju Kali Baru.",
+      alt3: "Seluruh perbaikan Alt 2 ditambah pelebaran Jl. Siliwangi menjadi 4 lajur bermedian. Namun pembebasan 2.200 m2 lahan pertokoan membuat biaya melonjak ke Rp52,12 M (tidak layak ekonomi untuk APBD).",
+      alt4: "Pembangunan jalan layang (Flyover) Utara-Selatan 550 m agar arus lurus Margonda-Kartini melintas bebas lampu merah. Sangat efektif meredam kemacetan jangka panjang, namun biaya Rp252,54 M direkomendasikan sebagai peta jalan pasca-2036 (APBN/KPBU).",
+    };
+    const solusiTxt = solusiMap[sc] || solusiMap.alt2;
+
+    let cmpHtml = "";
+    if (cmp.isBaseline) {
+      const alt2Ref = window.SIM3D.SSOT.getComparisonVsAlt0("alt2", CFG.year, CFG.period, dynHr, CFG.volScale);
+      cmpHtml = `
+        <div class="nar-cmp-grid">
+          <div class="nar-cmp-card is-bad">
+            <span class="nar-cmp-lbl">Beban Kejenuhan (DJ)</span>
+            <span class="nar-cmp-val">${mTip("dj", `${fmt(cur.djEff, 3)} (LOS ${cur.losEff})`, "Kondisi dasar Alt 0 tanpa penanganan.")}</span>
+            <span class="nar-cmp-sub">Batas sehat <= 0,85</span>
+          </div>
+          <div class="nar-cmp-card is-bad">
+            <span class="nar-cmp-lbl">Waktu Tunggu Rata-Rata</span>
+            <span class="nar-cmp-val">${mTip("tundaan", `${fmt(cur.tEff, 1)} detik`, "Rata-rata waktu tunggu tiap kendaraan di simpang.")}</span>
+            <span class="nar-cmp-sub">Alt 2 hemat ${fmt(alt2Ref.delayDeltaS, 1)} det (-${fmt(alt2Ref.delayDropPct, 1)}%)</span>
+          </div>
+          <div class="nar-cmp-card is-bad">
+            <span class="nar-cmp-lbl">Estimasi Ekor Antrean</span>
+            <span class="nar-cmp-val">${mTip("antrean", `${fmt(cur.qEff, 0)} meter`, "Perkiraan panjang antrean kendaraan saat fase merah.")}</span>
+            <span class="nar-cmp-sub">Alt 2 pangkas -${fmt(alt2Ref.queueDeltaM, 0)} m (-${fmt(alt2Ref.queueDropPct, 1)}%)</span>
+          </div>
+          <div class="nar-cmp-card is-warn">
+            <span class="nar-cmp-lbl">Kepadatan Merge Underpass</span>
+            <span class="nar-cmp-val">${mTip("merge_vc", `${fmt(cur.vcEff, 3)} (LOS ${cur.mergeLosEff})`, "Pertemuan 2 lajur Underpass + 2 lajur Margonda NB -> 3 lajur.")}</span>
+            <span class="nar-cmp-sub">Alt 2 turunkan -${fmt(alt2Ref.mergeDropPct, 1)}%</span>
+          </div>
+        </div>
+      `;
+    } else {
+      const djTone = cur.djEff <= 0.85 ? "is-good" : cur.djEff <= 1.0 ? "is-warn" : "is-bad";
+      const mgTone = cur.vcEff <= 0.85 ? "is-good" : cur.vcEff <= 1.0 ? "is-warn" : "is-bad";
+      cmpHtml = `
+        <div class="nar-cmp-grid">
+          <div class="nar-cmp-card ${djTone}">
+            <span class="nar-cmp-lbl">Kejenuhan vs Alt 0</span>
+            <span class="nar-cmp-val">${mTip("dj", `${fmt(base.djEff, 3)} &rarr; ${fmt(cur.djEff, 3)}`, `Penurunan kejenuhan sebesar ${fmt(cmp.djDropPct, 1)}% dibanding kondisi tanpa penanganan.`)}</span>
+            <span class="nar-cmp-sub">Turun ${fmt(cmp.djDropPct, 1)}% (LOS ${cmp.losFrom} &rarr; ${cmp.losTo})</span>
+          </div>
+          <div class="nar-cmp-card is-good">
+            <span class="nar-cmp-lbl">Hemat Waktu Tunggu</span>
+            <span class="nar-cmp-val">${mTip("tundaan", `-${fmt(cmp.delayDeltaS, 1)} det (${fmt(cur.tEff, 1)} d)`, `Dari ${fmt(base.tEff, 1)} det (Alt 0) turun menjadi ${fmt(cur.tEff, 1)} det.`)}</span>
+            <span class="nar-cmp-sub">Lebih cepat ${fmt(cmp.delayDropPct, 1)}%</span>
+          </div>
+          <div class="nar-cmp-card is-good">
+            <span class="nar-cmp-lbl">Pemendekan Antrean</span>
+            <span class="nar-cmp-val">${mTip("antrean", `-${fmt(cmp.queueDeltaM, 0)} m (${fmt(cur.qEff, 0)} m)`, `Dari ${fmt(base.qEff, 0)} m (Alt 0) memendek menjadi ${fmt(cur.qEff, 0)} m.`)}</span>
+            <span class="nar-cmp-sub">Antrean susut ${fmt(cmp.queueDropPct, 1)}%</span>
+          </div>
+          <div class="nar-cmp-card ${mgTone}">
+            <span class="nar-cmp-lbl">Merge Underpass vs Alt 0</span>
+            <span class="nar-cmp-val">${mTip("merge_vc", `${fmt(base.vcEff, 3)} &rarr; ${fmt(cur.vcEff, 3)}`, `Taper ${cur.taperM} m memperbaiki kelancaran pertemuan arus Underpass.`)}</span>
+            <span class="nar-cmp-sub">Turun ${fmt(cmp.mergeDropPct, 1)}% (LOS ${cmp.mergeLosFrom} &rarr; ${cmp.mergeLosTo})</span>
+          </div>
+        </div>
+      `;
+    }
+
+    const growthTag = snap.growthPct > 0.1 ? `+${fmt(snap.growthPct, 1)}% vs 2026` : "Tahun Dasar";
+    box.innerHTML = `
+      <div class="nar-meta-bar">
+        <span class="nar-pill">Tahun ${snap.year} (${growthTag})</span>
+        <span class="nar-pill">${snap.periodLabel}</span>
+      </div>
+      <div class="nar-block">
+        <span class="nar-lbl">1. Kondisi &amp; Apa yang Terjadi</span>
+        <p class="nar-txt">${kondisiTxt}</p>
+      </div>
+      <div class="nar-block">
+        <span class="nar-lbl">2. Solusi pada Skenario Ini</span>
+        <p class="nar-txt">${solusiTxt}</p>
+      </div>
+      <div class="nar-block">
+        <span class="nar-lbl">3. Dampak Terukur vs Tanpa Penanganan (Alt 0)</span>
+        ${cmpHtml}
+        <div class="nar-hover-hint">Arahkan kursor ke angka bergaris bawah untuk melihat rumus &amp; rujukan resmi.</div>
+      </div>
+    `;
+  }
+
+  function setScenarioCardTab(tabName) {
+    CFG.scCardTab = tabName === "teknis" ? "teknis" : "awam";
+    const tabAwam = document.getElementById("scTabAwam");
+    const tabTeknis = document.getElementById("scTabTeknis");
+    const btnAwam = document.getElementById("btnScTabAwam");
+    const btnTeknis = document.getElementById("btnScTabTeknis");
+    const isAwam = CFG.scCardTab === "awam";
+    if (tabAwam) tabAwam.hidden = !isAwam;
+    if (tabTeknis) tabTeknis.hidden = isAwam;
+    btnAwam?.classList.toggle("active", isAwam);
+    btnAwam?.setAttribute("aria-selected", isAwam ? "true" : "false");
+    btnTeknis?.classList.toggle("active", !isAwam);
+    btnTeknis?.setAttribute("aria-selected", !isAwam ? "true" : "false");
+  }
+
   function renderScenarioSpotlight(sc) {
     const guide = buildScenarioGuide(sc);
     activeHotspots = guide.hotspots || [];
@@ -837,7 +993,7 @@
     if (desc) desc.textContent = guide.desc;
     if (kpis) {
       kpis.innerHTML = guide.kpis
-        .map((k) => `<div class="sc-kpi-pill"><span>${k.lbl}</span><strong>${k.val}</strong></div>`)
+        .map((k) => `<div class="sc-kpi-pill"><span>${k.lbl}</span><strong class="metric-tip" tabindex="0" data-metric-key="${k.mKey || "dj"}">${k.val}</strong></div>`)
         .join("");
     }
     if (chips) {
@@ -856,6 +1012,9 @@
         chips.appendChild(btn);
       });
     }
+
+    renderPublicNarrative(sc);
+    setScenarioCardTab(CFG.scCardTab);
 
     // Build 3D projected pins in #hotspotLayer
     const layer = document.getElementById("hotspotLayer");
@@ -888,25 +1047,26 @@
       return;
     }
     if (layer.style.display !== "block") layer.style.display = "block";
-    const w = layer.clientWidth;
-    const h = layer.clientHeight;
-    activeHotspots.forEach((hs, idx) => {
+    const w = cachedWrapW;
+    const h = cachedWrapH;
+    for (let idx = 0; idx < activeHotspots.length; idx++) {
+      const hs = activeHotspots[idx];
       const el = layer.children[idx];
-      if (!el || !hs.worldPos) return;
-      const p = hs.worldPos.clone().project(camera);
-      if (p.z > 1 || p.x < -0.96 || p.x > 0.96 || p.y < -0.94 || p.y > 0.94) {
+      if (!el || !hs.worldPos) continue;
+      _projVec.copy(hs.worldPos).project(camera);
+      if (_projVec.z > 1 || _projVec.x < -0.96 || _projVec.x > 0.96 || _projVec.y < -0.94 || _projVec.y > 0.94) {
         if (el.style.display !== "none") el.style.display = "none";
       } else {
         if (el.style.display !== "inline-flex") el.style.display = "inline-flex";
-        const px = (p.x * 0.5 + 0.5) * w;
-        const py = (-p.y * 0.5 + 0.5) * h;
+        const px = (_projVec.x * 0.5 + 0.5) * w;
+        const py = (-_projVec.y * 0.5 + 0.5) * h;
         const halfW = hs._halfW || (hs._halfW = (el.offsetWidth || 90) * 0.5 + 8);
         const nx = Math.round(Math.max(halfW, Math.min(w - halfW, px)));
         const ny = Math.round(Math.max(54, Math.min(h - 62, py)));
         if (hs._lx !== nx) { el.style.left = `${nx}px`; hs._lx = nx; }
         if (hs._ly !== ny) { el.style.top = `${ny}px`; hs._ly = ny; }
       }
-    });
+    }
   }
 
   function hideScenarioOverlays(hidden) {
@@ -974,9 +1134,16 @@
     }
 
     window.SIM3D.World.updateRoadMarkingStyle(worldRefs, sc);
-    if (engine && prevWasFlyover !== nextIsFlyover) {
-      engine.reset();
-      for (let i = 0; i < 45; i++) engine.step(0.2, CFG, worldRefs);
+    // TASK 3: Instant Steady-State Density on EVERY scenario switch (not just Alt 4)!
+    if (engine && (opts.reseed !== false)) {
+      const curHr = CFG.period === "cycle24"
+        ? (engine.state.dynamicHour || 17.0)
+        : (CFG.period === "pagi" ? 7.0 : CFG.period === "siang" ? 12.0 : 17.0);
+      telemetryHistory = [];
+      const st = engine.reseedForContext(CFG, worldRefs, curHr, 64);
+      lastHudUpdate = -1;
+      updateSignalVisuals();
+      if (st) updateTelemetryUI(st);
     }
     renderer.shadowMap.needsUpdate = true;
 
@@ -990,11 +1157,12 @@
     document.getElementById("rngFriction").value = CFG.frictionPct;
     document.getElementById("lblFriction").textContent = `${CFG.frictionPct}%`;
     updatePhaseBreakdown();
+    renderSSOTBox();
 
     const guide = renderScenarioSpotlight(sc);
     if (opts.autoFly && CFG.autoZoomScenario && guide?.defaultCam) {
       flyCameraTo(guide.defaultCam.pos, guide.defaultCam.tgt, 860);
-      showToast(`Skenario aktif: ${guide.title} — arahkan kursor pada pin angka untuk detail perubahan.`, 4200);
+      showToast(`Skenario aktif: ${guide.title} - arahkan kursor pada angka atau pin untuk detail.`, 4200);
     }
   }
 
@@ -1105,13 +1273,22 @@
     const triggerResize = () => {
       setTimeout(() => {
         const w = wrap.clientWidth, h = wrap.clientHeight;
-        if (w > 10 && h > 10) { camera.aspect = w / h; camera.updateProjectionMatrix(); renderer.setSize(w, h); }
+        if (w > 10 && h > 10) {
+          cachedWrapW = w;
+          cachedWrapH = h;
+          cameraDirty = true;
+          camera.aspect = w / h;
+          camera.updateProjectionMatrix();
+          renderer.setSize(w, h);
+        }
       }, 280);
     };
     btnL?.addEventListener("click", () => { const col = ws.classList.toggle("left-collapsed"); btnL.innerHTML = col ? "&#9654;" : "&#9664;"; triggerResize(); });
     btnR?.addEventListener("click", () => { const col = ws.classList.toggle("right-collapsed"); btnR.innerHTML = col ? "&#9664;" : "&#9654;"; triggerResize(); });
 
-    document.getElementById("scenarioSelect").addEventListener("change", (e) => applyScenarioSettings(e.target.value, { autoFly: true }));
+    document.getElementById("scenarioSelect").addEventListener("change", (e) => applyScenarioSettings(e.target.value, { autoFly: true, reseed: true }));
+    document.getElementById("btnScTabAwam")?.addEventListener("click", () => setScenarioCardTab("awam"));
+    document.getElementById("btnScTabTeknis")?.addEventListener("click", () => setScenarioCardTab("teknis"));
     document.getElementById("btnScZoomMain")?.addEventListener("click", () => {
       const g = buildScenarioGuide(CFG.scenario);
       if (g?.defaultCam) flyCameraTo(g.defaultCam.pos, g.defaultCam.tgt, 760);
@@ -1132,6 +1309,7 @@
       CFG.lighting = e.target.value;
       CFG.lightingManualOverride = true;
       window.SIM3D.World.applySceneLighting(CFG.lighting, scene, lights, worldRefs);
+      if (engine?.syncVehicleInstances) engine.syncVehicleInstances(CFG);
       renderer.shadowMap.needsUpdate = true;
       showToast(`Pencahayaan 3D dikunci manual: ${e.target.options[e.target.selectedIndex]?.text || CFG.lighting}.`);
     });
@@ -1283,15 +1461,18 @@
 
     const canvas = document.getElementById("simCanvas");
     const wrap = canvas.parentElement;
-    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
-    renderer.setSize(wrap.clientWidth, wrap.clientHeight);
+    cachedWrapW = wrap.clientWidth || 800;
+    cachedWrapH = wrap.clientHeight || 600;
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance", preserveDrawingBuffer: false });
+    let currentDpr = Math.min(window.devicePixelRatio || 1, 1.25);
+    renderer.setPixelRatio(currentDpr);
+    renderer.setSize(cachedWrapW, cachedWrapH);
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.shadowMap.autoUpdate = false;
 
     scene = new THREE.Scene();
-    camera = new THREE.PerspectiveCamera(44, wrap.clientWidth / wrap.clientHeight, 1, 2000);
+    camera = new THREE.PerspectiveCamera(44, cachedWrapW / cachedWrapH, 1, 2000);
 
     controls = new THREE.OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
@@ -1300,6 +1481,7 @@
     controls.minDistance = 24;
     controls.maxDistance = 680;
     controls.screenSpacePanning = false;
+    controls.addEventListener("change", () => { cameraDirty = true; });
 
     const ambientLight = new THREE.AmbientLight(0xffffff, 0.28);
     const hemiLight = new THREE.HemisphereLight(0xe8f4fd, 0x5b7060, 0.6);
@@ -1340,13 +1522,26 @@
 
     window.addEventListener("resize", () => {
       const w = wrap.clientWidth, h = wrap.clientHeight;
-      if (w > 10 && h > 10) { camera.aspect = w / h; camera.updateProjectionMatrix(); renderer.setSize(w, h); }
+      if (w > 10 && h > 10) {
+        cachedWrapW = w;
+        cachedWrapH = h;
+        cameraDirty = true;
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h);
+      }
     });
 
     window.SIM3D.App = {
       getConfig: () => CFG,
       getEngine: () => engine,
       getWorldRefs: () => worldRefs,
+      getRenderStats: () => ({
+        calls: renderer.info.render.calls,
+        triangles: renderer.info.render.triangles,
+        fps: lastMeasuredFps,
+      }),
+      setScenarioCardTab,
       setCameraPreset,
       flyCameraTo,
       focusHotspot,
@@ -1357,6 +1552,7 @@
         camera.position.set(pos[0], pos[1], pos[2]);
         controls.target.set(tgt[0], tgt[1], tgt[2]);
         controls.update();
+        cameraDirty = true;
       },
       applyScenarioSettings,
       applyTimeContext,
@@ -1366,6 +1562,7 @@
           lastHudUpdate = -1;
           updateTelemetryUI(stats);
         }
+        if (engine?.syncVehicleInstances) engine.syncVehicleInstances(CFG);
         controls.update();
         updateCompassNeedle();
         renderer.render(scene, camera);
@@ -1374,8 +1571,8 @@
       },
     };
 
-    // Warm-up 14s so vehicles & KRL populate cleanly on initial frame
-    const initStats = engine.reseedForContext(CFG, worldRefs, 17.0, 56);
+    // Instant steady-state population on initial frame
+    const initStats = engine.reseedForContext(CFG, worldRefs, 17.0, 64);
     updateTimeContextBadges();
     updateSignalVisuals();
     if (initStats) { lastHudUpdate = -1; updateTelemetryUI(initStats); }
@@ -1383,6 +1580,7 @@
     let lastTime = performance.now();
     let fpsFrames = 0;
     let fpsTimer = lastTime;
+    let lowFpsStreak = 0;
 
     function animate(now) {
       requestAnimationFrame(animate);
@@ -1394,25 +1592,47 @@
         const dt = rawDt * CFG.speedMul;
         const subSteps = Math.max(1, Math.ceil(dt / 0.05));
         let stats;
-        for (let s = 0; s < subSteps; s++) stats = engine.step(dt / subSteps, CFG, worldRefs);
+        for (let s = 0; s < subSteps; s++) {
+          stats = engine.step(dt / subSteps, CFG, worldRefs, s < subSteps - 1);
+        }
         updateSignalVisuals();
         if (stats) updateTelemetryUI(stats);
       } else {
         updateSignalVisuals();
       }
 
-      stepCameraAnim(now);
+      if (activeCamAnim) {
+        stepCameraAnim(now);
+        cameraDirty = true;
+      }
       controls.update();
-      updateCompassNeedle();
       renderer.render(scene, camera);
-      update2DLabels();
-      updateHotspotPins();
+
+      if (cameraDirty || now - lastLabelUpdate >= 80) {
+        updateCompassNeedle();
+        update2DLabels();
+        updateHotspotPins();
+        cameraDirty = false;
+        lastLabelUpdate = now;
+      }
 
       fpsFrames++;
       if (now - fpsTimer >= 600) {
         const fps = Math.round((fpsFrames * 1000) / (now - fpsTimer));
+        lastMeasuredFps = fps;
         const fpsEl = document.getElementById("lblFps");
         if (fpsEl) fpsEl.textContent = `${fps} FPS`;
+        // Gentle Adaptive DPR scaling on low-fill-rate iGPUs to keep motion silky smooth!
+        if (fps > 0 && fps < 38) {
+          lowFpsStreak++;
+          if (lowFpsStreak >= 2 && currentDpr > 0.85) {
+            currentDpr = currentDpr > 1.02 ? 1.0 : 0.85;
+            renderer.setPixelRatio(currentDpr);
+            lowFpsStreak = 0;
+          }
+        } else {
+          lowFpsStreak = 0;
+        }
         fpsFrames = 0;
         fpsTimer = now;
       }
