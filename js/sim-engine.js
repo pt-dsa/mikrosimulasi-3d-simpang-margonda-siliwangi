@@ -348,14 +348,47 @@
     const instPanto = new THREE.InstancedMesh(createKrlCarGeo(false, false, true), POOL.mat.vehFixed, 8);
     const instMid = new THREE.InstancedMesh(createKrlCarGeo(false, false, false), POOL.mat.vehFixed, 8);
     const instTail = new THREE.InstancedMesh(createKrlCarGeo(false, true, false), POOL.mat.vehFixed, 4);
-    [instLead, instPanto, instMid, instTail].forEach((im) => {
+
+    // Realistic KRL Night Lighting (warm glowing passenger windows + LED cab lights + forward track headlight cone!)
+    const winParts = [
+      { geo: new THREE.BoxGeometry(2.96, 0.86, 17.2), y: 2.62, color: 0xfef3c7 },
+    ];
+    for (const dz of [-6.6, -2.2, 2.2, 6.6]) {
+      winParts.push({ geo: new THREE.BoxGeometry(2.99, 0.84, 0.94), y: 2.58, z: dz, color: 0xfffbeb });
+    }
+    const cabinGlowGeo = mergeColoredParts(winParts);
+    winParts.forEach((p) => p.geo.dispose());
+    const cabinGlowMat = new THREE.MeshBasicMaterial({ color: 0xffffff, vertexColors: true, transparent: true, opacity: 0.95 });
+    const instCabinGlow = new THREE.InstancedMesh(cabinGlowGeo, cabinGlowMat, 18);
+
+    const cabLampParts = [
+      { geo: new THREE.BoxGeometry(0.46, 0.28, 0.20), x: -0.92, y: 1.75, z: 9.58, color: 0xffffff },
+      { geo: new THREE.BoxGeometry(0.46, 0.28, 0.20), x: 0.92, y: 1.75, z: 9.58, color: 0xffffff },
+      { geo: new THREE.BoxGeometry(1.36, 0.26, 0.16), x: 0, y: 3.45, z: 9.56, color: 0xfb923c },
+    ];
+    const cabLampGeo = mergeColoredParts(cabLampParts);
+    cabLampParts.forEach((p) => p.geo.dispose());
+    const instCabLamp = new THREE.InstancedMesh(cabLampGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, vertexColors: true }), 8);
+    const instTrackBeam = new THREE.InstancedMesh(POOL.geo.beamPlane, POOL.mat.headBeamMat, 4);
+
+    [instLead, instPanto, instMid, instTail, instCabinGlow, instCabLamp, instTrackBeam].forEach((im) => {
       im.count = 0;
-      im.castShadow = true;
       im.frustumCulled = false;
       im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       krlTrainGroup.add(im);
     });
-    return { lead: instLead, panto: instPanto, mid: instMid, tail: instTail };
+    [instLead, instPanto, instMid, instTail].forEach((im) => { im.castShadow = true; });
+    instCabLamp.setColorAt(0, new THREE.Color(0xfffbeb));
+    return {
+      lead: instLead,
+      panto: instPanto,
+      mid: instMid,
+      tail: instTail,
+      cabinGlow: instCabinGlow,
+      cabinGlowMat,
+      cabLamp: instCabLamp,
+      trackBeam: instTrackBeam,
+    };
   }
 
   function createKrlTrainset(trackHelper, startS, speedMs) {
@@ -1326,9 +1359,19 @@
       pedInst.instArms.count = nPed * 2; pedInst.instArms.instanceMatrix.needsUpdate = true; if (pedInst.instArms.instanceColor) pedInst.instArms.instanceColor.needsUpdate = true;
     }
 
-    function updateKrlTrains(dt) {
+    const krlHeadCol = new THREE.Color(0xfffbeb);
+    const krlTailCol = new THREE.Color(0xff2a2a);
+
+    function updateKrlTrains(dt, cfg) {
       if (!worldRefs.krlTrainGroup.visible) return;
+      const isNight = cfg?.lighting === "night";
+      const isSunset = cfg?.lighting === "sunset";
+      const litMode = isNight || isSunset;
+      krlInst.cabinGlowMat.opacity = isNight ? 0.96 : isSunset ? 0.48 : 0.0;
+
       const counts = { lead: 0, panto: 0, mid: 0, tail: 0 };
+      let cGlow = 0, cLamp = 0, cBeam = 0;
+
       for (let tIdx = 0; tIdx < state.krlTrains.length; tIdx++) {
         const tr = state.krlTrains[tIdx];
         const totalTrack = tr.trackHelper.totalLen;
@@ -1349,26 +1392,66 @@
           const kind = tr.carKinds[idx];
           const im = krlInst[kind];
           const ci = counts[kind];
+          _dummy.position.set(smp.pos.x, 0.28, smp.pos.z);
+          _dummy.scale.set(1, 1, 1);
+          _dummy.lookAt(smpFront.pos.x, 0.28, smpFront.pos.z);
+          _dummy.updateMatrix();
           if (ci < im.instanceMatrix.count) {
-            _dummy.position.set(smp.pos.x, 0.28, smp.pos.z);
-            _dummy.scale.set(1, 1, 1);
-            _dummy.lookAt(smpFront.pos.x, 0.28, smpFront.pos.z);
-            _dummy.updateMatrix();
             im.setMatrixAt(ci, _dummy.matrix);
             counts[kind] = ci + 1;
           }
+          if (litMode && cGlow < krlInst.cabinGlow.instanceMatrix.count) {
+            krlInst.cabinGlow.setMatrixAt(cGlow++, _dummy.matrix);
+          }
+          if (litMode && kind === "lead") {
+            if (cLamp < krlInst.cabLamp.instanceMatrix.count) {
+              krlInst.cabLamp.setMatrixAt(cLamp, _dummy.matrix);
+              krlInst.cabLamp.setColorAt(cLamp, krlHeadCol);
+              cLamp++;
+            }
+            if (cBeam < krlInst.trackBeam.instanceMatrix.count) {
+              const dx = smpFront.pos.x - smp.pos.x;
+              const dz = smpFront.pos.z - smp.pos.z;
+              const hLen = Math.hypot(dx, dz) || 1;
+              const fx = dx / hLen, fz = dz / hLen;
+              const yaw = Math.atan2(fx, fz);
+              _dummy.position.set(smp.pos.x + fx * 20.5, 0.42, smp.pos.z + fz * 20.5);
+              _dummy.rotation.set(0, yaw, 0);
+              _dummy.scale.set(6.4, 1, 24.0);
+              _dummy.updateMatrix();
+              krlInst.trackBeam.setMatrixAt(cBeam++, _dummy.matrix);
+            }
+          } else if (litMode && kind === "tail" && cLamp < krlInst.cabLamp.instanceMatrix.count) {
+            // Rotate tail lamp 180 deg around Y so bulbs sit on rear end (-Z)
+            _dummy.position.set(smp.pos.x, 0.28, smp.pos.z);
+            _dummy.scale.set(1, 1, 1);
+            _dummy.lookAt(smp.pos.x - (smpFront.pos.x - smp.pos.x), 0.28, smp.pos.z - (smpFront.pos.z - smp.pos.z));
+            _dummy.updateMatrix();
+            krlInst.cabLamp.setMatrixAt(cLamp, _dummy.matrix);
+            krlInst.cabLamp.setColorAt(cLamp, krlTailCol);
+            cLamp++;
+          }
         }
       }
-      for (const k in krlInst) {
+      for (const k of ["lead", "panto", "mid", "tail"]) {
         krlInst[k].count = counts[k];
         krlInst[k].instanceMatrix.needsUpdate = true;
       }
+      krlInst.cabinGlow.count = cGlow;
+      krlInst.cabinGlow.instanceMatrix.needsUpdate = true;
+      krlInst.cabLamp.count = cLamp;
+      krlInst.cabLamp.instanceMatrix.needsUpdate = true;
+      if (krlInst.cabLamp.instanceColor) krlInst.cabLamp.instanceColor.needsUpdate = true;
+      krlInst.trackBeam.count = cBeam;
+      krlInst.trackBeam.instanceMatrix.needsUpdate = true;
+      state.krlNightLitCount = cGlow;
     }
 
     /* ----------------------------------------------------------------------
        TASK 4 & 6: Ultra-Fast Single-Pass InstancedMesh Upload (Vehicles + Lights)
        ---------------------------------------------------------------------- */
     function syncVehicleInstances(cfg) {
+      updateKrlTrains(0, cfg);
       const isNight = cfg.lighting === "night";
       const isSunset = cfg.lighting === "sunset";
       const beamsOn = isNight || isSunset;
@@ -1563,7 +1646,7 @@
 
       spawnVehicles(cfg);
       updatePedestrians(dt, cfg);
-      updateKrlTrains(dt);
+      updateKrlTrains(dt, cfg);
 
       const juncXY = wRefs.juncXY || [8.5, -6.0];
       const mergeXY = wRefs.mergeXY || [109.83, 178.96];
@@ -1860,8 +1943,10 @@
       }
 
       let activeSigWait = 0, activeSigCount = 0;
+      const classCounts = { sm: 0, mp: 0, au: 0, kb: 0, bus: 0 };
       for (let i = 0; i < state.vehicles.length; i++) {
         const v = state.vehicles[i];
+        if (v.type in classCounts) classCounts[v.type]++;
         if (v.route.stops && v.route.stops.some((st) => st.leg !== "midblock") && v.waitTime > 0.5) {
           activeSigWait += v.waitTime + (v.route.turnType ? 6.8 : 4.6);
           activeSigCount++;
@@ -1877,6 +1962,7 @@
         avgDelayS,
         simpangQueueM: Math.min(340, simpQ * 0.42),
         mergeQueueM: Math.min(180, mergeQ * 0.5),
+        classCounts,
       };
     }
 

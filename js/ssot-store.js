@@ -9,13 +9,64 @@
   window.SIM3D = window.SIM3D || {};
 
   const EMP = { sm: 0.2, mp: 1.0, au: 1.0, bus: 1.8, kb: 1.8 };
+  const STORAGE_KEY_OVERRIDE = "sim3d-ms-ssot-override-v1";
+  const ORIGIN_LAT = -6.399084592316989;
+  const ORIGIN_LNG = 106.81976741663064;
+  const M_PER_DEG_LAT = 110574.0;
+  const M_PER_DEG_LNG = 111320.0 * Math.cos((ORIGIN_LAT * Math.PI) / 180);
+
+  function wgs84ToLocalXY(lat, lng) {
+    return [
+      Number(((lng - ORIGIN_LNG) * M_PER_DEG_LNG).toFixed(2)),
+      Number(((lat - ORIGIN_LAT) * M_PER_DEG_LAT).toFixed(2)),
+    ];
+  }
+
+  // 10 Pos Survei Traffic Counting Resmi (paket_survey_tc/README_SURVEY_TRAFFIC_COUNTING.txt)
+  const TC_SURVEY_STATIONS = [
+    { id: "TC-01", priority: "P1", priorityLabel: "Prioritas 1 (Wajib)", name: "Pendekat Utara Jl. Margonda Raya (Arah Selatan)", lat: -6.398788, lng: 106.820005, crew: "2 org/shift", form: "Form TC-A (CTMC Simpang)", desc: "Mencacah arus 3 lajur masuk dari Jl. Margonda Raya menuju Simpang 3 & belok kiri Jl. Siliwangi." },
+    { id: "TC-02", priority: "P1", priorityLabel: "Prioritas 1 (Wajib)", name: "Pendekat Selatan Jl. Raya Kartini (Arah Utara)", lat: -6.399369, lng: 106.819537, crew: "2 org/shift", form: "Form TC-A (CTMC Simpang)", desc: "Mencacah arus lurus ke Jl. Margonda Raya dan belok kanan ke Jl. Siliwangi dari arah Kartini." },
+    { id: "TC-03", priority: "P1", priorityLabel: "Prioritas 1 (Wajib)", name: "Pendekat Timur Jl. Siliwangi & Pulau Tugu Jam / Slip Lane", lat: -6.399259, lng: 106.820202, crew: "2 org/shift", form: "Form TC-A (CTMC Simpang)", desc: "Mencacah arus masuk Jl. Siliwangi termasuk jalur belok kiri langsung (Slip Lane) selatan Pulau Tugu Jam." },
+    { id: "TC-04", priority: "P1", priorityLabel: "Prioritas 1 (Wajib)", name: "Zona Merge Underpass (Depan INTERAKSI SPACE / Halte)", lat: -6.397644, lng: 106.820644, crew: "2 org/shift", form: "Form TC-B (Zona Merge)", desc: "Memantau pertemuan 2 lajur keluar Underpass + 2 lajur Margonda NB menjadi 3 lajur serta antrean halte." },
+    { id: "TC-05", priority: "P1", priorityLabel: "Prioritas 1 (Wajib)", name: "Keluaran Underpass Dewi Sartika (Sisi Taman Tribhuana)", lat: -6.399440, lng: 106.819303, crew: "2 org/shift", form: "Form TC-B (Underpass 1-Arah)", desc: "Mencacah volume 2 lajur keluar Underpass Dewi Sartika sebelum menanjak menuju zona penyatuan." },
+    { id: "TC-06", priority: "P2", priorityLabel: "Prioritas 2 (Pendukung)", name: "Leher Botol Jl. Siliwangi (Simpang Jl. Bungur / Melati)", lat: -6.399342, lng: 106.821178, crew: "2 org/shift", form: "Form TC-B (Ruas 2/2-TT)", desc: "Mengukur transisi penyempitan Jl. Siliwangi dari 4 lajur bermedian menjadi 2/2-TT arah timur." },
+    { id: "TC-07", priority: "P2", priorityLabel: "Prioritas 2 (Pendukung)", name: "U-Turn Aktif #1 Jl. Raya Kartini (Jl. Puri Permata Asri)", lat: -6.401276, lng: 106.818745, crew: "1 org/shift", form: "Form TC-B (U-Turn)", desc: "Mencacah arus putar balik aktif di koridor Jl. Raya Kartini selatan yang memengaruhi antrean pendekat selatan." },
+    { id: "TC-08", priority: "P2", priorityLabel: "Prioritas 2 (Pendukung)", name: "Hambatan Samping 200 m & Pejalan Kaki (4 Zebra Cross)", lat: -6.399085, lng: 106.819767, crew: "2 org/shift", form: "Form TC-C (KHS & PV2)", desc: "Mengukur frekuensi parkir/ngetem, akses ruko, dan arus penyeberang untuk evaluasi indeks PV2 Pelican." },
+    { id: "TC-09", priority: "P3", priorityLabel: "Prioritas 3 (Kontrol)", name: "Screenline Barat (Portal Masuk Underpass Dewi Sartika)", lat: -6.399718, lng: 106.817908, crew: "1 org/shift", form: "Form TC-B (Kontrol Barat)", desc: "Pos kontrol keseimbangan arus masuk terowongan Underpass Dewi Sartika dari arah barat rel KRL." },
+    { id: "TC-10", priority: "P3", priorityLabel: "Prioritas 3 (Kontrol)", name: "Screenline Utara (Jl. Margonda Pasca-Taper / Mandiri Jaya)", lat: -6.396683, lng: 106.821205, crew: "2 org/shift", form: "Form TC-B (Kontrol Utara)", desc: "Pos kontrol keluaran total 3 lajur Jl. Margonda Raya setelah zona taper 60 meter." },
+  ].map((st) => {
+    const [dx, dy] = wgs84ToLocalXY(st.lat, st.lng);
+    return { ...st, dx, dy };
+  });
+
+  // 8 Kamera CCTV Dishub Kota Depok Terdekat (Sumber Terverifikasi: https://dishub.depok.go.id/cctv, 5 Des 2026)
+  const CCTV_CAMERAS = [
+    { id: "20228065", name: "Terowongan Dewi Sartika 2", portalStatus: "offline", distKm: 0.096, lat: -6.3982527, lng: 106.819981, area: "Keluaran Underpass / Koridor Margonda", streamUrl: "https://dishub.depok.go.id/vi/20228065.m3u8", streamFile: "20228065.m3u8", inCorridor500m: true },
+    { id: "20228064", name: "Terowongan Dewi Sartika", portalStatus: "offline", distKm: 0.176, lat: -6.39973, lng: 106.818343, area: "Portal Barat Underpass Dewi Sartika", streamUrl: "https://dishub.depok.go.id/vi/20228064.m3u8", streamFile: "20228064.m3u8", inCorridor500m: true },
+    { id: "20228056", name: "Lajur Kartini", portalStatus: "offline", distKm: 0.571, lat: -6.404183, lng: 106.81907, area: "Koridor Jl. Raya Kartini Selatan", streamUrl: "https://dishub.depok.go.id/vi/20228056.m3u8", streamFile: "20228056.m3u8", inCorridor500m: true },
+    { id: "20228063", name: "PJU BALAI KOTA", portalStatus: "online", distKm: 0.640, lat: -6.394352, lng: 106.823068, area: "Jl. Margonda Raya (Depan Balai Kota Depok)", streamUrl: "https://dishub.depok.go.id/vi/20228063.m3u8", streamFile: "20228063.m3u8", inCorridor500m: true },
+    { id: "20228016", name: "SP JEMBATAN STINK", portalStatus: "online", distKm: 0.985, lat: -6.3981075, lng: 106.8109412, area: "Koridor Barat Jl. Dewi Sartika / Sawangan", streamUrl: "https://dishub.depok.go.id/vi/20228016.m3u8", streamFile: "20228016.m3u8", inCorridor500m: false },
+    { id: "10109011", name: "JPO Ramayana 1", portalStatus: "online", distKm: 1.006, lat: -6.3917062, lng: 106.8250541, area: "Jl. Margonda Raya (JPO Ramayana / ITC)", streamUrl: "https://dishub.depok.go.id/vi/10109011.m3u8", streamFile: "10109011.m3u8", inCorridor500m: false },
+    { id: "10109034", name: "Simpang GDC 1", portalStatus: "online", distKm: 1.285, lat: -6.4102667, lng: 106.8168142, area: "Simpang Jl. Raya Kartini - Grand Depok City", streamUrl: "https://dishub.depok.go.id/vi/10109034.m3u8", streamFile: "10109034.m3u8", inCorridor500m: false },
+    { id: "10109018", name: "Jembatan Panus", portalStatus: "online", distKm: 1.329, lat: -6.4006347, lng: 106.8317285, area: "Koridor Timur Jl. Siliwangi (Jembatan Panus)", streamUrl: "https://dishub.depok.go.id/vi/10109018.m3u8", streamFile: "10109018.m3u8", inCorridor500m: false },
+  ].map((cam) => {
+    const [dx, dy] = wgs84ToLocalXY(cam.lat, cam.lng);
+    // Clamp peripheral cameras to edge of 500m corridor ring so 3D pin stays visible when desired
+    const dist = Math.hypot(dx, dy) || 1;
+    const clampedDx = dist > 455 ? Number(((dx / dist) * 455).toFixed(1)) : dx;
+    const clampedDy = dist > 455 ? Number(((dy / dist) * 455).toFixed(1)) : dy;
+    return { ...cam, dx, dy, pinDx: clampedDx, pinDy: clampedDy };
+  });
 
   const store = {
     baselineBundle: null,
     activeBundle: null,
+    hasFastApiBackend: false,
     isCustomOverride: false,
     customLabel: "",
     customImportSummary: null,
+    lastPersistInfo: null,
+    tcObservations: [],
     lastLoadedAt: null,
     autoPollEnabled: true,
     pollTimerId: null,
@@ -44,6 +95,7 @@
       try {
         const resp = await fetch(url, { cache: "no-store" });
         if (!resp.ok) continue;
+        if (resp.headers.get("X-Sim3D-Backend") === "fastapi") store.hasFastApiBackend = true;
         const json = await resp.json();
         if (json && json.ssot) return json;
       } catch (err) {
@@ -53,12 +105,72 @@
     throw lastErr || new Error("Gagal memuat ./data/ssot_sim_data.json");
   }
 
+  async function persistBundleToDatabase(bundle, customLabel) {
+    const info = { savedLocalStorage: false, savedServerDisk: false, message: "" };
+    try {
+      const payload = {
+        customLabel: customLabel || store.customLabel,
+        tcObservations: store.tcObservations || [],
+        customImportSummary: store.customImportSummary || null,
+        bundle,
+      };
+      localStorage.setItem(STORAGE_KEY_OVERRIDE, JSON.stringify(payload));
+      info.savedLocalStorage = true;
+    } catch (e) {
+      info.savedLocalStorage = false;
+    }
+
+    if (store.hasFastApiBackend) {
+      try {
+        const resp = await fetch("/api/ssot-update", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(bundle),
+        });
+        if (resp.ok) {
+          const res = await resp.json();
+          if (res && res.ok) {
+            info.savedServerDisk = true;
+            info.message = `Tersimpan permanen ke database lokal (${res.saved_to}) dan sesi browser.`;
+          }
+        }
+      } catch (e) {
+        info.savedServerDisk = false;
+      }
+    }
+
+    if (!info.savedServerDisk) {
+      info.message = info.savedLocalStorage
+        ? "Tersimpan di database sesi browser (localStorage). Gunakan tombol Unduh SSOT JSON untuk menyinkronkan ke berkas lokal."
+        : "Diterapkan ke simulasi aktif (gunakan tombol Unduh SSOT JSON untuk menyimpan berkas).";
+    }
+    store.lastPersistInfo = info;
+    return info;
+  }
+
   async function loadInitial() {
     const bundle = await fetchBundleFresh();
     store.baselineBundle = deepClone(bundle);
     store.activeBundle = deepClone(bundle);
     store.isCustomOverride = false;
     store.customLabel = "";
+    store.tcObservations = Array.isArray(bundle?.ssot?.tc_observations) ? deepClone(bundle.ssot.tc_observations) : [];
+
+    // Restore persisted browser TC updates if present
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY_OVERRIDE);
+      if (raw) {
+        const saved = JSON.parse(raw);
+        if (saved?.bundle?.ssot?.hourly_24h?.length === 24 && saved?.bundle?.ssot?.totals_24h) {
+          store.activeBundle = saved.bundle;
+          store.isCustomOverride = true;
+          store.customLabel = saved.customLabel || "Pembaruan Data TC Tersimpan";
+          store.customImportSummary = saved.customImportSummary || null;
+          store.tcObservations = Array.isArray(saved.tcObservations) ? saved.tcObservations : [];
+        }
+      }
+    } catch (e) {}
+
     store.lastLoadedAt = new Date();
     notify("init");
     startAutoPoll();
@@ -102,12 +214,24 @@
     store.autoPollEnabled = Boolean(enabled);
   }
 
-  function resetToBaseline() {
+  async function resetToBaseline() {
     if (!store.baselineBundle) return;
+    try { localStorage.removeItem(STORAGE_KEY_OVERRIDE); } catch (e) {}
+    if (store.hasFastApiBackend) {
+      try {
+        const resp = await fetch("/api/ssot-reset", { method: "POST" });
+        if (resp.ok) {
+          const fresh = await fetchBundleFresh();
+          if (fresh?.ssot) store.baselineBundle = deepClone(fresh);
+        }
+      } catch (e) {}
+    }
     store.activeBundle = deepClone(store.baselineBundle);
     store.isCustomOverride = false;
     store.customLabel = "";
     store.customImportSummary = null;
+    store.tcObservations = [];
+    store.lastPersistInfo = null;
     store.lastLoadedAt = new Date();
     notify("reset-baseline");
   }
@@ -179,6 +303,7 @@
         hoursObserved: (nextBundle.ssot.hourly_24h || []).length,
         expanded: false,
       };
+      persistBundleToDatabase(nextBundle, store.customLabel);
       notify("import-json");
       return store.customImportSummary;
     }
@@ -347,8 +472,160 @@
       expansionFactor: expFactor,
       expanded3SessionEst: observedHours.length === 8 ? Math.round(obsTotalKend * expFactor) : null,
     };
+    persistBundleToDatabase(nextBundle, store.customLabel);
     notify("import-tc");
     return store.customImportSummary;
+  }
+
+  function addManualTcObservation({ stationId, hour, sm, mp, au, kb, bus, note = "" }) {
+    const station = TC_SURVEY_STATIONS.find((s) => s.id === stationId) || TC_SURVEY_STATIONS[0];
+    const h = Math.max(0, Math.min(23, parseInt(hour, 10) || 17));
+    const vSm = Math.max(0, Math.round(Number(sm) || 0));
+    const vMp = Math.max(0, Math.round(Number(mp) || 0));
+    const vAu = Math.max(0, Math.round(Number(au) || 0));
+    const vKb = Math.max(0, Math.round(Number(kb) || 0));
+    const vBus = Math.max(0, Math.round(Number(bus) || 0));
+    const obsKend = vSm + vMp + vAu + vKb + vBus;
+    if (obsKend <= 0) throw new Error("Total volume kendaraan harus lebih dari 0.");
+
+    const nextBundle = deepClone(store.activeBundle || store.baselineBundle);
+    const ssot = nextBundle.ssot;
+    const baseHourly = ssot.hourly_24h || [];
+    const baseRowAtH = baseHourly[h] || { total_kend: 5460, sm: 3003, mp: 1911, au: 328, bus: 10, kb: 208 };
+    const ratioAtH = baseRowAtH.total_kend > 0 ? obsKend / baseRowAtH.total_kend : 1.0;
+
+    // Update observed hour directly and scale remaining hours smoothly while adopting updated class shares
+    const obsShare = {
+      sm: vSm / obsKend,
+      mp: vMp / obsKend,
+      au: vAu / obsKend,
+      kb: vKb / obsKend,
+      bus: vBus / obsKend,
+    };
+    const totals = { sm: 0, mp: 0, au: 0, bus: 0, kb: 0, total_kend: 0, total_smp: 0, peak_kend: 0, peak_smp: 0 };
+    const newHourly = [];
+    for (let hr = 0; hr < 24; hr++) {
+      const br = baseHourly[hr] || baseRowAtH;
+      let rSm, rMp, rAu, rKb, rBus;
+      if (hr === h) {
+        rSm = vSm; rMp = vMp; rAu = vAu; rKb = vKb; rBus = vBus;
+      } else {
+        const scaledTotal = Math.max(20, Math.round((br.total_kend || 500) * ratioAtH));
+        rSm = Math.round(scaledTotal * obsShare.sm);
+        rMp = Math.round(scaledTotal * obsShare.mp);
+        rAu = Math.round(scaledTotal * obsShare.au);
+        rKb = Math.round(scaledTotal * obsShare.kb);
+        rBus = Math.max(0, scaledTotal - rSm - rMp - rAu - rKb);
+      }
+      const total_kend = rSm + rMp + rAu + rKb + rBus;
+      const total_smp = Number((rSm * EMP.sm + rMp * EMP.mp + rAu * EMP.au + rBus * EMP.bus + rKb * EMP.kb).toFixed(1));
+      newHourly.push({
+        jam: br.jam || `${String(hr).padStart(2, "0")}:00-${String((hr + 1) % 24).padStart(2, "0")}:00`,
+        periode: hr === h ? `${String(br.periode || "Survei").replace(/ \(TC.*\)$/, "")} (TC ${station.id})` : br.periode,
+        sm: rSm, mp: rMp, au: rAu, bus: rBus, kb: rKb, total_kend, total_smp,
+      });
+      totals.sm += rSm; totals.mp += rMp; totals.au += rAu; totals.bus += rBus; totals.kb += rKb;
+      totals.total_kend += total_kend;
+      totals.total_smp = Number((totals.total_smp + total_smp).toFixed(1));
+      if (total_kend > totals.peak_kend) {
+        totals.peak_kend = total_kend;
+        totals.peak_smp = total_smp;
+      }
+    }
+
+    const basePeak = store.baselineBundle?.ssot?.totals_24h?.peak_kend || ssot.totals_24h.peak_kend || 5460;
+    const peakRatioFromBaseline = basePeak > 0 ? totals.peak_kend / basePeak : 1.0;
+    const baseProyeksi = store.baselineBundle?.ssot?.proyeksi || ssot.proyeksi || [];
+    const baseMerge = store.baselineBundle?.ssot?.kinerja_merge_underpass || ssot.kinerja_merge_underpass || [];
+    const baseTurning = store.baselineBundle?.ssot?.turning || ssot.turning || [];
+
+    ssot.hourly_24h = newHourly;
+    ssot.totals_24h = totals;
+    ssot.turning = baseTurning.map((t) => {
+      const bki_kend = Math.round(t.bki_kend * peakRatioFromBaseline);
+      const lurus_kend = Math.round(t.lurus_kend * peakRatioFromBaseline);
+      const bka_kend = Math.round(t.bka_kend * peakRatioFromBaseline);
+      return {
+        ...t,
+        bki_kend, lurus_kend, bka_kend,
+        total_kend: bki_kend + lurus_kend + bka_kend,
+        bki_smp: Number((t.bki_smp * peakRatioFromBaseline).toFixed(1)),
+        lurus_smp: Number((t.lurus_smp * peakRatioFromBaseline).toFixed(1)),
+        bka_smp: Number((t.bka_smp * peakRatioFromBaseline).toFixed(1)),
+        total_smp: Number((t.total_smp * peakRatioFromBaseline).toFixed(1)),
+      };
+    });
+    ssot.proyeksi = baseProyeksi.map((p) => ({
+      ...p,
+      dj_2026: Number((p.dj_2026 * peakRatioFromBaseline).toFixed(3)),
+      dj_2031: Number((p.dj_2031 * peakRatioFromBaseline).toFixed(3)),
+      dj_2036: Number((p.dj_2036 * peakRatioFromBaseline).toFixed(3)),
+      dj_2041: Number((p.dj_2041 * peakRatioFromBaseline).toFixed(3)),
+      dj_2046: Number(((p.dj_2046 || p.dj_2041 * 1.1481) * peakRatioFromBaseline).toFixed(3)),
+    }));
+    ssot.kinerja_merge_underpass = baseMerge.map((m) => ({
+      ...m,
+      vc_2026: Number((m.vc_2026 * peakRatioFromBaseline).toFixed(3)),
+      vc_2031: Number((m.vc_2031 * peakRatioFromBaseline).toFixed(3)),
+      vc_2036: Number((m.vc_2036 * peakRatioFromBaseline).toFixed(3)),
+      vc_2041: Number((m.vc_2041 * peakRatioFromBaseline).toFixed(3)),
+      vc_2046: Number(((m.vc_2046 || m.vc_2041 * 1.1481) * peakRatioFromBaseline).toFixed(3)),
+    }));
+
+    const obsEntry = {
+      id: `OBS-${Date.now().toString(36).toUpperCase()}`,
+      stationId: station.id,
+      stationName: station.name,
+      lat: station.lat,
+      lng: station.lng,
+      hour: h,
+      sm: vSm, mp: vMp, au: vAu, kb: vKb, bus: vBus,
+      totalKend: obsKend,
+      note: String(note || "").trim(),
+      createdAt: new Date().toISOString(),
+    };
+    const nextObs = [obsEntry, ...(store.tcObservations || []).filter((x) => !(x.stationId === station.id && x.hour === h))].slice(0, 30);
+    ssot.tc_observations = nextObs;
+    ssot.status_sumber = `DATA SURVEI TC (${station.id} Jam ${String(h).padStart(2, "0")}:00) - Rasio Puncak ${(peakRatioFromBaseline * 100).toFixed(1)}%`;
+
+    nextBundle.meta = {
+      ...(nextBundle.meta || {}),
+      exported_at_iso: new Date().toISOString(),
+      version_hash: `TC-${station.id.replace("-", "")}-${Date.now().toString(36).slice(-4).toUpperCase()}`,
+      source_label: ssot.status_sumber,
+    };
+
+    store.activeBundle = nextBundle;
+    store.isCustomOverride = true;
+    store.tcObservations = nextObs;
+    store.customLabel = `Survei ${station.id} (${String(h).padStart(2, "0")}:00 WIB)`;
+    store.lastLoadedAt = new Date();
+    store.customImportSummary = {
+      mode: `Input Survei Langsung (${station.id})`,
+      fileName: `${station.id} - ${station.name}`,
+      stationId: station.id,
+      hour: h,
+      totalKend: totals.total_kend,
+      peakKend: totals.peak_kend,
+      peakRatioPct: (peakRatioFromBaseline * 100).toFixed(1),
+      hoursObserved: 1,
+      expansionFactor: getExpansionFactor(),
+    };
+
+    const persistPromise = persistBundleToDatabase(nextBundle, store.customLabel);
+    notify("manual-tc");
+    return { summary: store.customImportSummary, entry: obsEntry, persistPromise };
+  }
+
+  function exportCurrentSsotJson() {
+    const bundle = store.activeBundle || store.baselineBundle;
+    if (!bundle) return null;
+    const text = JSON.stringify(bundle, null, 2);
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([text], { type: "application/json;charset=utf-8;" }));
+    a.download = "ssot_sim_data.json";
+    a.click();
+    return bundle?.meta?.version_hash || "ssot_sim_data.json";
   }
 
   function generateSampleTrafficCountingCsv() {
@@ -639,7 +916,13 @@
     setAutoPoll,
     resetToBaseline,
     importTrafficDataFile,
+    addManualTcObservation,
+    exportCurrentSsotJson,
+    persistBundleToDatabase,
     generateSampleTrafficCountingCsv,
+    wgs84ToLocalXY,
+    getTcStations: () => TC_SURVEY_STATIONS,
+    getCctvCameras: () => CCTV_CAMERAS,
     getExpansionFactor,
     getComposition,
     getYearGrowthFactor,

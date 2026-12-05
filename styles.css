@@ -1620,3 +1620,391 @@ abbr.abbr-term:focus-visible {
   .dash-grid-2, .dash-grid-3 { grid-template-columns: 1fr; }
   .dashboard-drawer.dock-side { left: 12px; right: 12px; inline-size: auto; }
 }
+
+/* ==========================================================================
+   v5.1 Upgrades: Live Composition Bars, TC Survey Pins, CCTV Pins & Modals
+   ========================================================================== */
+.cctv-dot {
+  inline-size: 8px;
+  block-size: 8px;
+  border-radius: 50%;
+  background: #ef4444;
+  box-shadow: 0 0 6px rgba(239, 68, 68, 0.7);
+  display: inline-block;
+}
+
+.legend-live {
+  margin: 0 0 0.35rem;
+  padding: 0.45rem 0.56rem;
+  border-radius: var(--radius-sm);
+  background: var(--bg-inset);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-inset);
+  display: flex;
+  flex-direction: column;
+  gap: 0.34rem;
+}
+.leg-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.3rem;
+  font-size: 0.64rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--accent-strong);
+  padding-bottom: 0.22rem;
+  border-bottom: 1px solid var(--divider);
+}
+.leg-sub-tag {
+  font-size: 0.6rem;
+  font-weight: 700;
+  text-transform: none;
+  color: var(--text-muted);
+}
+.leg-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.leg-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem;
+  font-size: 0.69rem;
+  color: var(--text-secondary);
+}
+.leg-row strong {
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: var(--text-main);
+  white-space: nowrap;
+}
+.leg-bar {
+  block-size: 4px;
+  border-radius: 999px;
+  background: light-dark(rgba(15, 23, 42, 0.09), rgba(255, 255, 255, 0.1));
+  overflow: hidden;
+}
+.leg-fill {
+  display: block;
+  block-size: 100%;
+  border-radius: 999px;
+  transition: width 0.28s ease;
+}
+.leg-fill.sm { background: #eab308; }
+.leg-fill.mp { background: #475569; }
+.leg-fill.au { background: #0284c7; }
+.leg-fill.kb { background: #ea580c; }
+.leg-fill.bus { background: #0d9488; }
+
+.nar-txt strong {
+  color: var(--text-main);
+  font-weight: 800;
+}
+
+/* 3D Projected TC Survey Pins & CCTV Camera Pins */
+.tc-pin,
+.cctv-pin {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px 2px 4px;
+  border-radius: 999px;
+  border: 1.5px solid #ffffff;
+  font-family: inherit;
+  font-size: 0.63rem;
+  font-weight: 800;
+  color: #ffffff;
+  cursor: pointer;
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.35);
+  white-space: nowrap;
+  z-index: 12;
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+.tc-pin:hover,
+.cctv-pin:hover {
+  transform: translate(-50%, -106%) scale(1.06);
+  z-index: 24;
+}
+.tc-pin.p1 { background: linear-gradient(135deg, #dc2626, #b91c1c); }
+.tc-pin.p2 { background: linear-gradient(135deg, #d97706, #b45309); }
+.tc-pin.p3 { background: linear-gradient(135deg, #0284c7, #0369a1); }
+.tc-pin.has-data { box-shadow: 0 0 0 2px #22c55e, 0 3px 10px rgba(15, 23, 42, 0.4); }
+.tc-pin-badge {
+  background: rgba(255, 255, 255, 0.22);
+  padding: 0 4px;
+  border-radius: 999px;
+  font-size: 0.59rem;
+}
+
+.cctv-pin {
+  background: linear-gradient(135deg, #1e293b, #0f172a);
+  border-color: #38bdf8;
+  z-index: 14;
+}
+.cctv-pin.online { border-color: #22c55e; }
+.cctv-pin.offline { border-color: #f59e0b; }
+.cctv-pin-dot {
+  inline-size: 7px;
+  block-size: 7px;
+  border-radius: 50%;
+  background: #22c55e;
+}
+.cctv-pin.offline .cctv-pin-dot { background: #f59e0b; }
+
+/* Dialog Subtabs & Quick TC Input Form */
+.dialog-subtabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.42rem;
+}
+.tc-pane,
+.cctv-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+.tc-manual-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.58rem;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 0.72rem 0.8rem;
+}
+.tc-form-row-2 {
+  display: grid;
+  grid-template-columns: 1.55fr 1fr;
+  gap: 0.55rem;
+}
+.tc-gol-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.45rem;
+}
+.tc-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  font-size: 0.71rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+.tc-field select,
+.tc-field input {
+  padding: 0.36rem 0.48rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-elevated);
+  color: var(--text-main);
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+.tc-station-meta {
+  font-size: 0.72rem;
+  line-height: 1.42;
+  padding: 0.4rem 0.55rem;
+  border-radius: var(--radius-sm);
+  background: var(--bg-inset);
+  color: var(--text-secondary);
+}
+.tc-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+.tc-history-wrap {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 0.6rem 0.72rem;
+}
+.tc-history-wrap h3 {
+  margin: 0 0 0.38rem;
+  font-size: 0.76rem;
+  color: var(--accent-strong);
+}
+.tc-history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.34rem;
+  max-block-size: 130px;
+  overflow-y: auto;
+}
+.tc-hist-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  font-size: 0.72rem;
+  padding: 0.3rem 0.46rem;
+  border-radius: 7px;
+  background: var(--bg-inset);
+}
+
+/* Wide Modal: CCTV Dishub Depok */
+.neu-dialog-wide {
+  inline-size: min(980px, calc(100vw - 28px));
+}
+.cctv-dialog-body {
+  padding: 0.8rem 0.95rem 0.95rem;
+}
+.cctv-layout {
+  display: grid;
+  grid-template-columns: 270px minmax(0, 1fr);
+  gap: 0.8rem;
+  min-block-size: 460px;
+}
+.cctv-sidebar {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 0.55rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.42rem;
+  max-block-size: 520px;
+  overflow-y: auto;
+}
+.cctv-side-head {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 0.32rem;
+  border-bottom: 1px solid var(--divider);
+}
+.cctv-side-head strong { font-size: 0.78rem; color: var(--accent-strong); }
+.cctv-side-head span { font-size: 0.66rem; color: var(--text-muted); }
+.cctv-cam-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.34rem;
+}
+.cctv-cam-btn {
+  text-align: left;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-elevated);
+  border-radius: var(--radius-sm);
+  padding: 0.42rem 0.52rem;
+  cursor: pointer;
+  font-family: inherit;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+.cctv-cam-btn:hover { border-color: var(--accent); }
+.cctv-cam-btn.active {
+  border-color: var(--accent-teal);
+  background: light-dark(rgba(13, 148, 136, 0.11), rgba(45, 212, 191, 0.14));
+}
+.cctv-cam-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.3rem;
+}
+.cctv-cam-top strong { font-size: 0.75rem; color: var(--text-main); }
+.cctv-pill {
+  font-size: 0.59rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  padding: 1px 6px;
+  border-radius: 999px;
+  color: #ffffff;
+}
+.cctv-pill.online { background: #059669; }
+.cctv-pill.offline { background: #d97706; }
+.cctv-cam-sub {
+  font-size: 0.65rem;
+  color: var(--text-muted);
+}
+.cctv-main {
+  display: flex;
+  flex-direction: column;
+  gap: 0.52rem;
+  min-inline-size: 0;
+}
+.cctv-cam-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.5rem 0.68rem;
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+}
+.cctv-cam-header strong { display: block; font-size: 0.86rem; color: var(--text-main); }
+.cctv-meta-sub { font-size: 0.71rem; color: var(--text-muted); }
+.cctv-head-btns { display: flex; gap: 0.4rem; }
+.cctv-head-btns a { text-decoration: none; display: inline-flex; align-items: center; }
+.cctv-video-wrap {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  inline-size: 100%;
+  background: #0b1220;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  border: 1px solid var(--border-subtle);
+}
+.cctv-video-wrap video {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: contain;
+  display: block;
+}
+.cctv-stream-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 1.1rem;
+  gap: 0.5rem;
+  background: rgba(11, 18, 32, 0.86);
+  color: #f8fafc;
+}
+.cctv-stream-overlay[hidden] { display: none; }
+.cctv-stream-overlay strong { font-size: 0.9rem; color: #fde68a; }
+.cctv-stream-overlay p { margin: 0; max-inline-size: 460px; font-size: 0.76rem; line-height: 1.48; color: #cbd5e1; }
+.cctv-overlay-actions { display: flex; flex-wrap: wrap; gap: 0.45rem; justify-content: center; margin-top: 0.25rem; }
+.cctv-stream-note {
+  font-size: 0.72rem;
+  line-height: 1.45;
+  padding: 0.45rem 0.62rem;
+  border-radius: var(--radius-sm);
+  background: var(--bg-inset);
+  color: var(--text-secondary);
+}
+.cctv-portal-bar {
+  font-size: 0.73rem;
+  padding: 0.4rem 0.6rem;
+  border-radius: var(--radius-sm);
+  background: var(--bg-inset);
+  color: var(--text-secondary);
+}
+.cctv-portal-frame {
+  inline-size: 100%;
+  block-size: 380px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: #ffffff;
+}
+
+@media (max-width: 820px) {
+  .cctv-layout { grid-template-columns: 1fr; }
+  .tc-form-row-2 { grid-template-columns: 1fr; }
+  .tc-gol-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

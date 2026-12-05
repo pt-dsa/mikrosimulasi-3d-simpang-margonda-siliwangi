@@ -105,9 +105,13 @@
             <span class="btn-ic" aria-hidden="true">&#9636;</span>
             <span>Mini Dashboard</span>
           </button>
-          <button id="btnDataSync" type="button" class="btn btn-neu" title="Pembaruan Data SSOT & Impor Traffic Counting">
+          <button id="btnDataSync" type="button" class="btn btn-neu" title="Pembaruan Data SSOT & Input Traffic Counting">
             <span class="sync-dot" id="headerSyncDot"></span>
             <span>Data &amp; TC</span>
+          </button>
+          <button id="btnCctvModal" type="button" class="btn btn-neu" title="Pantau Siaran & Lokasi CCTV Dishub Kota Depok">
+            <span class="cctv-dot" aria-hidden="true"></span>
+            <span>CCTV Dishub</span>
           </button>
           <button id="btnVissimExport" type="button" class="btn btn-teal" title="Unduh paket file siap-buka untuk PTV VISSIM">
             <span>Ekspor VISSIM</span>
@@ -200,24 +204,45 @@
 
         <div class="panel-section">
           <div class="sec-head">
-            <h2>Toponimi, Lapisan &amp; Golongan</h2>
-            <button type="button" class="info-btn" data-tip-title="Lapisan Toponimi, KRL & 5 Golongan" data-tip="Atur toponimi utama/detail, bangunan 3D OSM bebas tabrak jalan, animasi KRL Commuter Line lintas Jakarta Kota-Bogor, serta peta panas antrean & merge." aria-label="Informasi Overlay">i</button>
+            <h2>Komposisi Golongan &amp; Lapisan</h2>
+            <button type="button" class="info-btn" data-tip-title="Komposisi Live 3D & Lapisan Koridor" data-tip="Menampilkan persentase dan jumlah kendaraan aktif 5 golongan secara langsung di layar 3D beserta acuan SSOT, serta pengaturan lapisan citra satelit, pin survei TC, CCTV Dishub, bangunan OSM, dan KRL." aria-label="Informasi Komposisi dan Lapisan">i</button>
+          </div>
+          <div class="legend-mini legend-live" id="vehicleLegend" aria-label="Komposisi Golongan Kendaraan Live 3D">
+            <div class="leg-head-row">
+              <span>Golongan Kendaraan Live 3D</span>
+              <span class="leg-sub-tag" id="legLiveBadge">Live / Acuan SSOT</span>
+            </div>
+            <div class="leg-item">
+              <div class="leg-row"><span><span class="dot sm"></span>Sepeda Motor</span><strong id="legSm">-</strong></div>
+              <div class="leg-bar"><span id="legBarSm" class="leg-fill sm" style="width:55%"></span></div>
+            </div>
+            <div class="leg-item">
+              <div class="leg-row"><span><span class="dot mp"></span>Mobil Pribadi / MPV</span><strong id="legMp">-</strong></div>
+              <div class="leg-bar"><span id="legBarMp" class="leg-fill mp" style="width:35%"></span></div>
+            </div>
+            <div class="leg-item">
+              <div class="leg-row"><span><span class="dot au"></span>Angkot Biru Depok</span><strong id="legAu">-</strong></div>
+              <div class="leg-bar"><span id="legBarAu" class="leg-fill au" style="width:6%"></span></div>
+            </div>
+            <div class="leg-item">
+              <div class="leg-row"><span><span class="dot kb"></span>Truk / Kend. Berat</span><strong id="legKb">-</strong></div>
+              <div class="leg-bar"><span id="legBarKb" class="leg-fill kb" style="width:3.8%"></span></div>
+            </div>
+            <div class="leg-item">
+              <div class="leg-row"><span><span class="dot bus"></span>Bus Biskita Trans Depok</span><strong id="legBus">-</strong></div>
+              <div class="leg-bar"><span id="legBarBus" class="leg-fill bus" style="width:0.2%"></span></div>
+            </div>
           </div>
           <label class="toggle-row"><input type="checkbox" id="chkSatellite" checked /><span>Citra Satelit 1:1 (Gmaps / Esri)</span></label>
           <label class="toggle-row"><input type="checkbox" id="chkAutoZoomScenario" checked /><span>Auto-Zoom Lokasi saat Ganti Skenario</span></label>
           <label class="toggle-row"><input type="checkbox" id="chkScenarioHotspots" checked /><span>Pin Hotspot Perubahan Skenario 3D</span></label>
+          <label class="toggle-row"><input type="checkbox" id="chkTcPins" checked /><span>Titik Survei Traffic Counting (TC-01..TC-10)</span></label>
+          <label class="toggle-row"><input type="checkbox" id="chkCctvPins" checked /><span>Pin Kamera CCTV Dishub Depok</span></label>
           <label class="toggle-row"><input type="checkbox" id="chkLabelsMain" checked /><span>Toponimi Utama (Jalan &amp; Landmark)</span></label>
           <label class="toggle-row"><input type="checkbox" id="chkLabelsDetail" /><span>Toponimi Detail (Halte, Ruko &amp; Gang)</span></label>
           <label class="toggle-row"><input type="checkbox" id="chkBuildings" checked /><span>Massa Bangunan 3D OSM Real</span></label>
           <label class="toggle-row"><input type="checkbox" id="chkKrl" checked /><span>Kereta KRL Commuter Line (Rel Ganda)</span></label>
           <label class="toggle-row"><input type="checkbox" id="chkHeatmap" /><span>Indikator Antrean &amp; Zona Merge</span></label>
-          <div class="legend-mini" id="vehicleLegend">
-            <div><span class="dot sm"></span>Sepeda Motor (<strong id="legSm">-</strong>)</div>
-            <div><span class="dot mp"></span>Mobil Pribadi / MPV (<strong id="legMp">-</strong>)</div>
-            <div><span class="dot au"></span>Angkot Biru Depok (<strong id="legAu">-</strong>)</div>
-            <div><span class="dot kb"></span>Truk / Kend. Berat (<strong id="legKb">-</strong>)</div>
-            <div><span class="dot bus"></span>Bus Biskita Trans Depok (<strong id="legBus">-</strong>)</div>
-          </div>
         </div>
       </aside>
 
@@ -226,6 +251,8 @@
         <canvas id="simCanvas"></canvas>
         <div id="labelLayer" class="label-layer"></div>
         <div id="hotspotLayer" class="hotspot-layer" aria-label="Pin Titik Intervensi Skenario"></div>
+        <div id="tcPinLayer" class="hotspot-layer" aria-label="Pin Lokasi Pos Survei Traffic Counting"></div>
+        <div id="cctvPinLayer" class="hotspot-layer" aria-label="Pin Lokasi Kamera CCTV Dishub Depok"></div>
 
         <!-- Panel Collapse Handles -->
         <button type="button" id="btnToggleLeft" class="panel-collapse-btn left" title="Sembunyikan/tampilkan panel kontrol kiri" aria-label="Toggle Panel Kiri">&#9664;</button>
@@ -252,11 +279,11 @@
           </div>
           <div class="sc-card-body" id="scCardBody">
             <div class="sc-mode-tabs" role="tablist" aria-label="Tampilan Kartu Skenario">
-              <button type="button" id="btnScTabAwam" class="sc-mode-tab active" data-sc-tab="awam" role="tab" aria-selected="true">Ringkasan Awam</button>
+              <button type="button" id="btnScTabAwam" class="sc-mode-tab active" data-sc-tab="awam" role="tab" aria-selected="true">Ringkasan</button>
               <button type="button" id="btnScTabTeknis" class="sc-mode-tab" data-sc-tab="teknis" role="tab" aria-selected="false">Titik Intervensi</button>
             </div>
 
-            <!-- Tab 1: Dynamic Plain-Language Narrative & Quantified Impact vs Alt 0 -->
+            <!-- Tab 1: Dynamic Summary & Quantified Comparison Against Alt 0 -->
             <div class="sc-tab-pane" id="scTabAwam" role="tabpanel">
               <div id="scNarrativeBox" class="sc-narrative-box">Memuat ringkasan kondisi lalu lintas...</div>
             </div>
@@ -472,26 +499,141 @@
         </label>
         <div class="sync-btn-pair">
           <button type="button" id="btnReloadSsot" class="btn btn-primary btn-sm">Muat Ulang Data SSOT</button>
-          <button type="button" id="btnResetBaseline" class="btn btn-neu btn-sm" hidden>Kembalikan ke Baseline SSOT</button>
+          <button type="button" id="btnExportSsotJson" class="btn btn-neu btn-sm" title="Unduh berkas ssot_sim_data.json yang telah diperbarui">Unduh SSOT JSON</button>
+          <button type="button" id="btnResetBaseline" class="btn btn-neu btn-sm" hidden>Kembalikan ke Baseline</button>
         </div>
       </div>
 
-      <div class="dropzone" id="tcDropzone" tabindex="0" role="button" aria-label="Unggah berkas CSV atau JSON Traffic Counting">
-        <div class="dropzone-ic" aria-hidden="true">&#8682;</div>
-        <p class="dropzone-title">Tarik &amp; Lepas Berkas Traffic Counting (CSV / JSON) atau Klik untuk Memilih</p>
-        <p class="dropzone-sub">
-          Mendukung: <code>counts_15min.csv</code> (output pipeline YOLO <code>scripts/traffic_cv/</code>),
-          <code>vissim_hourly_profile_2026.csv</code>, atau <code>ssot_sim_data.json</code>.
-        </p>
-        <input type="file" id="tcFileInput" accept=".csv,.json,text/csv,application/json" hidden />
+      <div class="dialog-subtabs" role="tablist" aria-label="Mode Pembaruan Data Traffic Counting">
+        <button type="button" id="btnTcTabManual" class="dash-tab active" data-tc-tab="manual" role="tab" aria-selected="true">Input Cepat per Pos TC (TC-01..TC-10)</button>
+        <button type="button" id="btnTcTabUpload" class="dash-tab" data-tc-tab="upload" role="tab" aria-selected="false">Unggah Berkas CSV / JSON</button>
       </div>
 
-      <div class="tc-sample-row">
-        <span>Ingin langsung mencoba?</span>
-        <button type="button" id="btnDownloadSampleTc" class="btn btn-neu btn-sm">Unduh Template CSV Traffic Counting</button>
+      <!-- Tab 1: Quick Manual Input per TC Station -->
+      <div id="tcPaneManual" class="tc-pane" role="tabpanel">
+        <form id="tcManualForm" class="tc-manual-form">
+          <div class="tc-form-row-2">
+            <label class="tc-field">
+              <span>Lokasi Pos Survei Traffic Counting</span>
+              <select id="tcStationSelect" aria-label="Pilih Pos Survei TC"></select>
+            </label>
+            <label class="tc-field">
+              <span>Jam Pengamatan (WIB)</span>
+              <select id="tcHourSelect" aria-label="Pilih Jam Pengamatan">
+                <option value="7">07:00-08:00 (Puncak Pagi)</option>
+                <option value="12">12:00-13:00 (Siang)</option>
+                <option value="17" selected>17:00-18:00 (Puncak Sore)</option>
+                <option value="6">06:00-07:00 (Pagi Awal)</option>
+                <option value="8">08:00-09:00 (Pagi Akhir)</option>
+                <option value="13">13:00-14:00 (Siang Akhir)</option>
+                <option value="16">16:00-17:00 (Sore Awal)</option>
+                <option value="18">18:00-19:00 (Sore Akhir)</option>
+              </select>
+            </label>
+          </div>
+          <div class="tc-station-meta" id="tcStationMeta">Pilih pos survei untuk melihat koordinat WGS84 &amp; cakupan pengamatan.</div>
+          <div class="tc-gol-grid">
+            <label class="tc-field"><span>Sepeda Motor (SM)</span><input type="number" id="inTcSm" min="0" max="20000" value="3003" required /></label>
+            <label class="tc-field"><span>Mobil / MPV (MP)</span><input type="number" id="inTcMp" min="0" max="15000" value="1911" required /></label>
+            <label class="tc-field"><span>Angkot (AU)</span><input type="number" id="inTcAu" min="0" max="5000" value="328" required /></label>
+            <label class="tc-field"><span>Truk / Berat (KB)</span><input type="number" id="inTcKb" min="0" max="5000" value="208" required /></label>
+            <label class="tc-field"><span>Bus Biskita</span><input type="number" id="inTcBus" min="0" max="1000" value="10" required /></label>
+          </div>
+          <div class="tc-form-actions">
+            <button type="button" id="btnFocusTcStation" class="btn btn-neu btn-sm">Tampilkan Lokasi Pos di Peta 3D</button>
+            <button type="submit" id="btnApplyManualTc" class="btn btn-primary btn-sm">Terapkan ke Simulasi &amp; Simpan ke SSOT</button>
+          </div>
+        </form>
+        <div id="tcHistoryWrap" class="tc-history-wrap" hidden>
+          <h3>Riwayat Data Survei Terinput</h3>
+          <div id="tcHistoryList" class="tc-history-list"></div>
+        </div>
+      </div>
+
+      <!-- Tab 2: Upload CSV / JSON -->
+      <div id="tcPaneUpload" class="tc-pane" role="tabpanel" hidden>
+        <div class="dropzone" id="tcDropzone" tabindex="0" role="button" aria-label="Unggah berkas CSV atau JSON Traffic Counting">
+          <div class="dropzone-ic" aria-hidden="true">&#8682;</div>
+          <p class="dropzone-title">Tarik &amp; Lepas Berkas Traffic Counting (CSV / JSON) atau Klik untuk Memilih</p>
+          <p class="dropzone-sub">
+            Mendukung: <code>counts_15min.csv</code> (output pipeline YOLO <code>scripts/traffic_cv/</code>),
+            <code>vissim_hourly_profile_2026.csv</code>, atau <code>ssot_sim_data.json</code>.
+          </p>
+          <input type="file" id="tcFileInput" accept=".csv,.json,text/csv,application/json" hidden />
+        </div>
+
+        <div class="tc-sample-row">
+          <span>Ingin langsung mencoba unggah berkas?</span>
+          <button type="button" id="btnDownloadSampleTc" class="btn btn-neu btn-sm">Unduh Template CSV Traffic Counting</button>
+        </div>
       </div>
 
       <div id="tcImportResult" class="tc-import-result" hidden></div>
+    </div>
+  </dialog>
+
+  <!-- Modal Dialog: CCTV Dishub Kota Depok (2 Tabs: Live HLS + Official Portal) -->
+  <dialog id="cctvDialog" class="neu-dialog neu-dialog-wide" closedby="any" aria-labelledby="cctvDialogTitle">
+    <div class="dialog-head">
+      <div class="dialog-title-wrap">
+        <h1 id="cctvDialogTitle">Pemantauan CCTV Dishub Kota Depok (Koridor Margonda - Siliwangi)</h1>
+        <button type="button" class="info-btn" data-tip-title="Sumber CCTV Resmi Dishub Kota Depok" data-tip="Daftar 8 kamera terdekat dari Simpang Margonda - Siliwangi bersumber langsung dari portal https://dishub.depok.go.id/cctv. Mendukung pemutar HLS (via proxy lokal) serta tampilan portal resmi Dishub." aria-label="Info CCTV Dishub">i</button>
+      </div>
+      <form method="dialog">
+        <button type="submit" class="btn btn-neu btn-sm" aria-label="Tutup dialog CCTV">&times;</button>
+      </form>
+    </div>
+
+    <div class="dialog-body cctv-dialog-body">
+      <div class="cctv-layout">
+        <aside class="cctv-sidebar" aria-label="Daftar Kamera CCTV Terdekat">
+          <div class="cctv-side-head">
+            <strong>8 Kamera Terdekat</strong>
+            <span>Sumber: dishub.depok.go.id/cctv</span>
+          </div>
+          <div id="cctvCamList" class="cctv-cam-list"></div>
+        </aside>
+
+        <section class="cctv-main">
+          <div class="cctv-cam-header">
+            <div>
+              <strong id="cctvActiveName">Pilih kamera CCTV</strong>
+              <span id="cctvActiveMeta" class="cctv-meta-sub">-</span>
+            </div>
+            <div class="cctv-head-btns">
+              <button type="button" id="btnCctvFocus3d" class="btn btn-neu btn-sm">Fokus di 3D</button>
+              <a href="https://dishub.depok.go.id/cctv" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">Buka Portal Dishub &#8599;</a>
+            </div>
+          </div>
+
+          <div class="dialog-subtabs" role="tablist" aria-label="Mode Tampilan Siaran CCTV">
+            <button type="button" id="btnCctvTabHls" class="dash-tab active" data-cctv-tab="hls" role="tab" aria-selected="true">Siaran Langsung (HLS)</button>
+            <button type="button" id="btnCctvTabPortal" class="dash-tab" data-cctv-tab="portal" role="tab" aria-selected="false">Portal Resmi Dishub Depok</button>
+          </div>
+
+          <div id="cctvPaneHls" class="cctv-pane" role="tabpanel">
+            <div class="cctv-video-wrap">
+              <video id="cctvVideo" controls muted playsinline autoplay></video>
+              <div id="cctvStreamOverlay" class="cctv-stream-overlay">
+                <strong id="cctvOverlayTitle">Memuat aliran CCTV...</strong>
+                <p id="cctvOverlayDesc"></p>
+                <div class="cctv-overlay-actions">
+                  <button type="button" id="btnCctvRetryHls" class="btn btn-neu btn-sm">Coba Muat Ulang Stream</button>
+                  <button type="button" id="btnCctvSwitchPortal" class="btn btn-primary btn-sm">Buka Tab Portal Resmi Dishub</button>
+                </div>
+              </div>
+            </div>
+            <div id="cctvStreamNote" class="cctv-stream-note"></div>
+          </div>
+
+          <div id="cctvPanePortal" class="cctv-pane" role="tabpanel" hidden>
+            <div class="cctv-portal-bar">
+              <span>Portal resmi <strong>dishub.depok.go.id/cctv</strong>: ketik nama kamera (mis. <code id="cctvPortalHint">PJU BALAI KOTA</code>) pada kolom cari kanan atas portal.</span>
+            </div>
+            <iframe id="cctvPortalFrame" class="cctv-portal-frame" title="Portal CCTV Dishub Kota Depok" loading="lazy" referrerpolicy="no-referrer"></iframe>
+          </div>
+        </section>
+      </div>
     </div>
   </dialog>
 

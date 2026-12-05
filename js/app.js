@@ -26,6 +26,8 @@
     showSatellite: true,
     autoZoomScenario: true,
     showScenarioHotspots: true,
+    showTcPins: true,
+    showCctvPins: true,
     showLabelsMain: true,
     showLabelsDetail: false,
     showBuildings: true,
@@ -49,6 +51,12 @@
   let toastTimer = null;
   let activeCamAnim = null;
   let activeHotspots = [];
+  let activeTcPins = [];
+  let activeCctvPins = [];
+  let activeCctvCamId = "20228063";
+  let activeHlsInstance = null;
+  let hlsScriptPromise = null;
+  let lastClassCounts = null;
   let hovercardHideTimer = null;
   let activeHoverTrigger = null;
   const _projVec = new THREE.Vector3();
@@ -319,6 +327,10 @@
     document.getElementById("kpiDelay").textContent = `${stats.avgDelayS.toFixed(1).replace(".", ",")} det`;
     document.getElementById("kpiQueueSimpang").textContent = `${Math.round(stats.simpangQueueM)} m`;
     document.getElementById("kpiQueueMerge").textContent = `${Math.round(stats.mergeQueueM)} m`;
+    if (stats.classCounts) {
+      lastClassCounts = stats.classCounts;
+      updateVehicleCompositionUI(stats.classCounts);
+    }
 
     const d = stats.avgDelayS;
     const los = d <= 5 ? "A" : d <= 15 ? "B" : d <= 25 ? "C" : d <= 40 ? "D" : d <= 60 ? "E" : "F";
@@ -485,19 +497,45 @@
     window.SIM3D.Glossary?.decorate?.(box);
   }
 
+  function updateVehicleCompositionUI(classCounts) {
+    const comp = window.SIM3D.SSOT?.getComposition?.() || { sm: 0.55, mp: 0.35, au: 0.06, kb: 0.038, bus: 0.002 };
+    const fmtPct = (v) => `${(v * 100).toFixed(1).replace(".", ",")}%`;
+    const cc = classCounts || lastClassCounts;
+    const liveTotal = cc ? (cc.sm + cc.mp + cc.au + cc.kb + cc.bus) : 0;
+    const rows = [
+      { key: "sm", elId: "legSm", barId: "legBarSm" },
+      { key: "mp", elId: "legMp", barId: "legBarMp" },
+      { key: "au", elId: "legAu", barId: "legBarAu" },
+      { key: "kb", elId: "legKb", barId: "legBarKb" },
+      { key: "bus", elId: "legBus", barId: "legBarBus" },
+    ];
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i];
+      const targetShare = comp[r.key] || 0;
+      const liveCount = cc ? (cc[r.key] || 0) : 0;
+      const liveShare = liveTotal > 0 ? liveCount / liveTotal : targetShare;
+      const txtEl = document.getElementById(r.elId);
+      const barEl = document.getElementById(r.barId);
+      if (txtEl) {
+        txtEl.textContent = liveTotal > 0
+          ? `${fmtPct(liveShare)} (${liveCount}) · SSOT ${fmtPct(targetShare)}`
+          : `SSOT ${fmtPct(targetShare)}`;
+      }
+      if (barEl) {
+        barEl.style.width = `${Math.max(1.5, Math.min(100, liveShare * 100)).toFixed(1)}%`;
+      }
+    }
+    const badge = document.getElementById("legLiveBadge");
+    if (badge) badge.textContent = liveTotal > 0 ? `${liveTotal} aktif · Acuan SSOT` : "Acuan SSOT";
+  }
+
   function refreshDataStatusUI() {
     const store = window.SIM3D.SSOT.state;
     const ssot = window.SIM3D.SSOT.ssot;
     const meta = window.SIM3D.SSOT.meta || {};
     if (!ssot) return;
 
-    const comp = window.SIM3D.SSOT.getComposition();
-    const fmtPct = (v) => `${(v * 100).toFixed(1).replace(".", ",")}%`;
-    document.getElementById("legSm").textContent = fmtPct(comp.sm);
-    document.getElementById("legMp").textContent = fmtPct(comp.mp);
-    document.getElementById("legAu").textContent = fmtPct(comp.au);
-    document.getElementById("legKb").textContent = fmtPct(comp.kb);
-    document.getElementById("legBus").textContent = fmtPct(comp.bus);
+    updateVehicleCompositionUI(lastClassCounts);
 
     const badgeTxt = document.getElementById("dataStatusText");
     const syncDot = document.getElementById("headerSyncDot");
@@ -520,7 +558,11 @@
     document.getElementById("btnResetBaseline").hidden = !store.isCustomOverride;
 
     renderSSOTBox();
-    if (worldRefs) renderScenarioSpotlight(CFG.scenario);
+    if (worldRefs) {
+      renderScenarioSpotlight(CFG.scenario);
+      buildTcPins();
+    }
+    renderTcHistoryUI();
     window.SIM3D.Dashboard.refresh();
   }
 
@@ -872,14 +914,14 @@
           : "lancar dan tertata rapi";
 
     const kondisiTxt =
-      `Pada Tahun ${snap.year} (${snap.periodLabel}), sekitar ${mTip("volume_lhr", `${snap.simpKendHr.toLocaleString("id-ID")} kend/jam`)} melintasi Simpang 3 Margonda-Siliwangi ditambah ${mTip("volume_lhr", `${snap.upKendHr.toLocaleString("id-ID")} kend/jam`)} dari Underpass Dewi Sartika (total koridor ${snap.corridorKendHr.toLocaleString("id-ID")} kend/jam). Lalu lintas simpang ${flowAwam}, sementara titik pertemuan keluar Underpass depan INTERAKSI SPACE terpantau ${mergeAwam}.`;
+      `Pada <strong>Tahun ${snap.year} (${snap.periodLabel})</strong>, sekitar <strong>${mTip("volume_lhr", `${snap.simpKendHr.toLocaleString("id-ID")} kend/jam`)}</strong> melintasi Simpang 3 Margonda-Siliwangi ditambah <strong>${mTip("volume_lhr", `${snap.upKendHr.toLocaleString("id-ID")} kend/jam`)}</strong> dari Underpass Dewi Sartika (<strong>total koridor ${snap.corridorKendHr.toLocaleString("id-ID")} kend/jam</strong>). Lalu lintas simpang <strong>${flowAwam}</strong>, sementara titik pertemuan keluar Underpass depan INTERAKSI SPACE terpantau <strong>${mergeAwam}</strong>.`;
 
     const solusiMap = {
-      alt0: "Tidak ada perbaikan baru (Without Project): lampu lalu lintas berjalan siklus tetap 115 detik tanpa jeda khusus pejalan kaki, pembatas jalan masih memakai water barrier sementara, dan pertemuan lajur keluar Underpass belum dilengkapi lajur penyatuan bertahap.",
-      alt1: "Penataan ringan tanpa konstruksi berat (Rp1,61 M): pemendekan siklus lampu lalu lintas menjadi 100 detik (3 fase) serta pemasangan rambu larangan parkir 25 meter di mulut simpang untuk mengurangi gangguan tepi jalan.",
-      alt2: "Paket Rekomendasi tanpa membebaskan lahan warga (0 m2, Rp6,75 M): lampu lalu lintas pintar Overlap 95 detik + jeda aman pejalan kaki Pelican 5 detik, penataan Pulau Tugu Jam & jalur belok kiri langsung, penyatuan lajur bergantian Zipper Merge 60 meter, 2 teluk halte Biskita, median beton permanen, serta perbaikan saluran menuju Kali Baru.",
-      alt3: "Seluruh perbaikan Alt 2 ditambah pelebaran Jl. Siliwangi menjadi 4 lajur bermedian. Namun pembebasan 2.200 m2 lahan pertokoan membuat biaya melonjak ke Rp52,12 M (tidak layak ekonomi untuk APBD).",
-      alt4: "Pembangunan jalan layang (Flyover) Utara-Selatan 550 m agar arus lurus Margonda-Kartini melintas bebas lampu merah. Sangat efektif meredam kemacetan jangka panjang, namun biaya Rp252,54 M direkomendasikan sebagai peta jalan pasca-2036 (APBN/KPBU).",
+      alt0: "<strong>Tidak ada perbaikan baru (Without Project)</strong>: lampu lalu lintas berjalan <strong>siklus tetap 115 detik</strong> tanpa jeda khusus pejalan kaki, pembatas jalan masih memakai <strong>water barrier sementara</strong>, dan pertemuan lajur keluar Underpass belum dilengkapi lajur penyatuan bertahap.",
+      alt1: "<strong>Penataan ringan tanpa konstruksi berat (Rp1,61 M)</strong>: pemendekan siklus lampu lalu lintas menjadi <strong>100 detik (3 fase)</strong> serta pemasangan <strong>rambu larangan parkir 25 meter</strong> di mulut simpang untuk menekan gangguan tepi jalan.",
+      alt2: "<strong>Paket Rekomendasi tanpa pembebasan lahan warga (0 m2, Rp6,75 M)</strong>: penerapan <strong>ATCS Overlap 95 detik + jeda aman pejalan kaki Pelican 5 detik</strong>, penataan <strong>Pulau Tugu Jam &amp; jalur belok kiri langsung</strong>, penyatuan lajur bergantian <strong>Zipper Merge 60 meter</strong>, 2 teluk halte Biskita, median beton permanen, serta perbaikan saluran menuju Kali Baru.",
+      alt3: "Seluruh perbaikan Alt 2 ditambah <strong>pelebaran Jl. Siliwangi menjadi 4 lajur bermedian</strong>. Namun kebutuhan <strong>pembebasan 2.200 m2 lahan pertokoan</strong> membuat biaya melonjak ke <strong>Rp52,12 M (tidak layak ekonomi untuk APBD)</strong>.",
+      alt4: "Pembangunan <strong>jalan layang (Flyover) Utara-Selatan 550 m</strong> agar arus lurus Margonda-Kartini melintas bebas lampu merah. <strong>Sangat efektif meredam kemacetan jangka panjang</strong>, namun biaya <strong>Rp252,54 M</strong> direkomendasikan sebagai <strong>peta jalan pasca-2036 (APBN/KPBU)</strong>.",
     };
     const solusiTxt = solusiMap[sc] || solusiMap.alt2;
 
@@ -916,12 +958,12 @@
       cmpHtml = `
         <div class="nar-cmp-grid">
           <div class="nar-cmp-card ${djTone}">
-            <span class="nar-cmp-lbl">Kejenuhan vs Alt 0</span>
+            <span class="nar-cmp-lbl">Perubahan Kejenuhan (DJ)</span>
             <span class="nar-cmp-val">${mTip("dj", `${fmt(base.djEff, 3)} &rarr; ${fmt(cur.djEff, 3)}`, `Penurunan kejenuhan sebesar ${fmt(cmp.djDropPct, 1)}% dibanding kondisi tanpa penanganan.`)}</span>
             <span class="nar-cmp-sub">Turun ${fmt(cmp.djDropPct, 1)}% (LOS ${cmp.losFrom} &rarr; ${cmp.losTo})</span>
           </div>
           <div class="nar-cmp-card is-good">
-            <span class="nar-cmp-lbl">Hemat Waktu Tunggu</span>
+            <span class="nar-cmp-lbl">Penghematan Waktu Tunggu</span>
             <span class="nar-cmp-val">${mTip("tundaan", `-${fmt(cmp.delayDeltaS, 1)} det (${fmt(cur.tEff, 1)} d)`, `Dari ${fmt(base.tEff, 1)} det (Alt 0) turun menjadi ${fmt(cur.tEff, 1)} det.`)}</span>
             <span class="nar-cmp-sub">Lebih cepat ${fmt(cmp.delayDropPct, 1)}%</span>
           </div>
@@ -931,7 +973,7 @@
             <span class="nar-cmp-sub">Antrean susut ${fmt(cmp.queueDropPct, 1)}%</span>
           </div>
           <div class="nar-cmp-card ${mgTone}">
-            <span class="nar-cmp-lbl">Merge Underpass vs Alt 0</span>
+            <span class="nar-cmp-lbl">Perubahan Merge Underpass</span>
             <span class="nar-cmp-val">${mTip("merge_vc", `${fmt(base.vcEff, 3)} &rarr; ${fmt(cur.vcEff, 3)}`, `Taper ${cur.taperM} m memperbaiki kelancaran pertemuan arus Underpass.`)}</span>
             <span class="nar-cmp-sub">Turun ${fmt(cmp.mergeDropPct, 1)}% (LOS ${cmp.mergeLosFrom} &rarr; ${cmp.mergeLosTo})</span>
           </div>
@@ -939,22 +981,22 @@
       `;
     }
 
-    const growthTag = snap.growthPct > 0.1 ? `+${fmt(snap.growthPct, 1)}% vs 2026` : "Tahun Dasar";
+    const growthTag = snap.growthPct > 0.1 ? `+${fmt(snap.growthPct, 1)}% dibanding 2026` : "Tahun Dasar";
     box.innerHTML = `
       <div class="nar-meta-bar">
         <span class="nar-pill">Tahun ${snap.year} (${growthTag})</span>
         <span class="nar-pill">${snap.periodLabel}</span>
       </div>
       <div class="nar-block">
-        <span class="nar-lbl">1. Kondisi &amp; Apa yang Terjadi</span>
+        <span class="nar-lbl">1. Kondisi &amp; Situasi Lalu Lintas</span>
         <p class="nar-txt">${kondisiTxt}</p>
       </div>
       <div class="nar-block">
-        <span class="nar-lbl">2. Solusi pada Skenario Ini</span>
+        <span class="nar-lbl">2. Penanganan pada Skenario Ini</span>
         <p class="nar-txt">${solusiTxt}</p>
       </div>
       <div class="nar-block">
-        <span class="nar-lbl">3. Dampak Terukur vs Tanpa Penanganan (Alt 0)</span>
+        <span class="nar-lbl">3. Perbandingan Kinerja terhadap Kondisi Eksisting (Alt 0)</span>
         ${cmpHtml}
         <div class="nar-hover-hint">Arahkan kursor ke angka bergaris bawah untuk melihat rumus &amp; rujukan resmi.</div>
       </div>
@@ -1069,10 +1111,414 @@
     }
   }
 
+  /* ------------------------------------------------------------------------
+     v5.1: 10 Traffic Counting Survey Station Pins (TC-01..TC-10) & Quick Input
+     ------------------------------------------------------------------------ */
+  function buildTcPins() {
+    const layer = document.getElementById("tcPinLayer");
+    const stations = window.SIM3D.SSOT?.getTcStations?.() || [];
+    const obsList = window.SIM3D.SSOT?.state?.tcObservations || [];
+    activeTcPins = stations.map((st) => {
+      const obs = obsList.find((o) => o.stationId === st.id);
+      return {
+        ...st,
+        obs,
+        worldPos: window.SIM3D.World.pt(st.dx, st.dy, 4.6),
+        camPos: [st.dx + 44, 52, -st.dy + 64],
+        camTgt: [st.dx, 0, -st.dy],
+      };
+    });
+    if (!layer) return;
+    layer.innerHTML = "";
+    activeTcPins.forEach((st) => {
+      const pCls = st.priority.toLowerCase();
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `tc-pin ${pCls}${st.obs ? " has-data" : ""}`;
+      btn.dataset.tcId = st.id;
+      btn.setAttribute("aria-label", `Pos Survei ${st.id}: ${st.name}`);
+      btn.innerHTML = `<span class="tc-pin-badge">${st.id}</span><span>${st.obs ? `${st.obs.totalKend.toLocaleString("id-ID")} kend/j` : st.priority}</span>`;
+      const hsCompat = {
+        tag: `Pos Survei ${st.id} (${st.priorityLabel})`,
+        area: `WGS84: ${st.lat.toFixed(6)}, ${st.lng.toFixed(6)}`,
+        title: st.name,
+        desc: `${st.desc} (${st.form}, ${st.crew}).`,
+        impact: st.obs
+          ? `Data terinput (Jam ${String(st.obs.hour).padStart(2, "0")}:00): ${st.obs.totalKend.toLocaleString("id-ID")} kend/jam (SM ${st.obs.sm}, MP ${st.obs.mp}, AU ${st.obs.au}, KB ${st.obs.kb}, Bus ${st.obs.bus}).`
+          : "Klik pin untuk fokus lokasi di 3D & membuka form input survei pada pos ini.",
+      };
+      btn.addEventListener("pointerenter", () => showHotspotHovercard(hsCompat, btn));
+      btn.addEventListener("pointerleave", () => hideHotspotHovercard(false));
+      btn.addEventListener("click", () => {
+        hideHotspotHovercard(true);
+        focusTcStation(st.id, true);
+      });
+      layer.appendChild(btn);
+    });
+    updateTcPins();
+  }
+
+  function updateTcPins() {
+    const layer = document.getElementById("tcPinLayer");
+    if (!layer) return;
+    if (!CFG.showTcPins || activeTcPins.length === 0) {
+      if (layer.style.display !== "none") layer.style.display = "none";
+      return;
+    }
+    if (layer.style.display !== "block") layer.style.display = "block";
+    const w = cachedWrapW;
+    const h = cachedWrapH;
+    for (let idx = 0; idx < activeTcPins.length; idx++) {
+      const st = activeTcPins[idx];
+      const el = layer.children[idx];
+      if (!el || !st.worldPos) continue;
+      _projVec.copy(st.worldPos).project(camera);
+      if (_projVec.z > 1 || _projVec.x < -0.96 || _projVec.x > 0.96 || _projVec.y < -0.94 || _projVec.y > 0.94) {
+        if (el.style.display !== "none") el.style.display = "none";
+      } else {
+        if (el.style.display !== "inline-flex") el.style.display = "inline-flex";
+        el.style.left = `${((_projVec.x * 0.5 + 0.5) * w).toFixed(1)}px`;
+        el.style.top = `${((-_projVec.y * 0.5 + 0.5) * h).toFixed(1)}px`;
+      }
+    }
+  }
+
+  function focusTcStation(stationId, openDialogAfter = false) {
+    const st = activeTcPins.find((s) => s.id === stationId);
+    if (!st) return;
+    if (!CFG.showTcPins) {
+      CFG.showTcPins = true;
+      const chk = document.getElementById("chkTcPins");
+      if (chk) chk.checked = true;
+      updateTcPins();
+    }
+    flyCameraTo(st.camPos, st.camTgt, 780);
+    const sel = document.getElementById("tcStationSelect");
+    if (sel) {
+      sel.value = st.id;
+      updateTcStationMetaUI();
+    }
+    showToast(`Lokasi Survei ${st.id}: ${st.name} (${st.lat.toFixed(5)}, ${st.lng.toFixed(5)}).`, 3800);
+    if (openDialogAfter) {
+      const dlg = document.getElementById("dataSyncDialog");
+      if (dlg && !dlg.open) {
+        setTcDialogTab("manual");
+        refreshDataStatusUI();
+        dlg.showModal();
+      }
+    }
+  }
+
+  function setTcDialogTab(tab) {
+    const isManual = tab !== "upload";
+    const pM = document.getElementById("tcPaneManual");
+    const pU = document.getElementById("tcPaneUpload");
+    const bM = document.getElementById("btnTcTabManual");
+    const bU = document.getElementById("btnTcTabUpload");
+    if (pM) pM.hidden = !isManual;
+    if (pU) pU.hidden = isManual;
+    bM?.classList.toggle("active", isManual);
+    bM?.setAttribute("aria-selected", isManual ? "true" : "false");
+    bU?.classList.toggle("active", !isManual);
+    bU?.setAttribute("aria-selected", !isManual ? "true" : "false");
+  }
+
+  function updateTcStationMetaUI() {
+    const sel = document.getElementById("tcStationSelect");
+    const hrSel = document.getElementById("tcHourSelect");
+    const metaEl = document.getElementById("tcStationMeta");
+    const stations = window.SIM3D.SSOT?.getTcStations?.() || [];
+    const st = stations.find((s) => s.id === sel?.value) || stations[0];
+    if (!st) return;
+    if (metaEl) {
+      metaEl.innerHTML = `<strong>${st.id} (${st.priorityLabel})</strong>: ${st.desc}<br/>Koordinat WGS84: <code>${st.lat.toFixed(6)}, ${st.lng.toFixed(6)}</code> &middot; Formulir: <strong>${st.form}</strong> (${st.crew})`;
+    }
+    const h = parseInt(hrSel?.value || "17", 10);
+    const hRow = window.SIM3D.SSOT?.ssot?.hourly_24h?.[h];
+    if (hRow) {
+      const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = Math.round(v || 0); };
+      setVal("inTcSm", hRow.sm);
+      setVal("inTcMp", hRow.mp);
+      setVal("inTcAu", hRow.au);
+      setVal("inTcKb", hRow.kb);
+      setVal("inTcBus", hRow.bus);
+    }
+  }
+
+  function renderTcHistoryUI() {
+    const wrap = document.getElementById("tcHistoryWrap");
+    const listEl = document.getElementById("tcHistoryList");
+    const obsList = window.SIM3D.SSOT?.state?.tcObservations || [];
+    if (!wrap || !listEl) return;
+    if (!obsList.length) {
+      wrap.hidden = true;
+      listEl.innerHTML = "";
+      return;
+    }
+    wrap.hidden = false;
+    listEl.innerHTML = obsList
+      .map((o) => `
+        <div class="tc-hist-row">
+          <span><strong>${o.stationId}</strong> (Jam ${String(o.hour).padStart(2, "0")}:00) &middot; <strong>${o.totalKend.toLocaleString("id-ID")} kend/j</strong> (SM ${o.sm}, MP ${o.mp}, AU ${o.au}, KB ${o.kb}, Bus ${o.bus})</span>
+          <button type="button" class="btn btn-neu btn-sm" data-focus-tc="${o.stationId}">Lihat di 3D</button>
+        </div>`)
+      .join("");
+    listEl.querySelectorAll("[data-focus-tc]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.getElementById("dataSyncDialog")?.close();
+        focusTcStation(btn.dataset.focusTc, false);
+      });
+    });
+  }
+
+  /* ------------------------------------------------------------------------
+     v5.1: 8 Dishub Depok CCTV Pins & 2-Tab Popup Modal (HLS + Official Portal)
+     ------------------------------------------------------------------------ */
+  function buildCctvPins() {
+    const layer = document.getElementById("cctvPinLayer");
+    const cams = window.SIM3D.SSOT?.getCctvCameras?.() || [];
+    activeCctvPins = cams.filter((c) => c.inCorridor500m).map((c) => ({
+      ...c,
+      worldPos: window.SIM3D.World.pt(c.pinDx, c.pinDy, 8.8),
+      camPos: [c.pinDx + 46, 56, -c.pinDy + 68],
+      camTgt: [c.pinDx, 0, -c.pinDy],
+    }));
+    if (!layer) return;
+    layer.innerHTML = "";
+    activeCctvPins.forEach((cam) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `cctv-pin ${cam.portalStatus}`;
+      btn.dataset.cctvId = cam.id;
+      btn.setAttribute("aria-label", `CCTV ${cam.name}`);
+      btn.innerHTML = `<span class="cctv-pin-dot"></span><span>CCTV ${cam.name}</span>`;
+      const hsCompat = {
+        tag: `CCTV Dishub Depok (${cam.portalStatus === "online" ? "Portal Online" : "Portal Offline"})`,
+        area: `Jarak ${cam.distKm.toFixed(2).replace(".", ",")} km · ${cam.lat.toFixed(5)}, ${cam.lng.toFixed(5)}`,
+        title: cam.name,
+        desc: `Lokasi: ${cam.area}. Sumber resmi portal https://dishub.depok.go.id/cctv.`,
+        impact: "Klik pin kamera untuk membuka popup siaran langsung HLS & portal resmi Dishub Depok.",
+      };
+      btn.addEventListener("pointerenter", () => showHotspotHovercard(hsCompat, btn));
+      btn.addEventListener("pointerleave", () => hideHotspotHovercard(false));
+      btn.addEventListener("click", () => {
+        hideHotspotHovercard(true);
+        openCctvModal(cam.id);
+      });
+      layer.appendChild(btn);
+    });
+    updateCctvPins();
+  }
+
+  function updateCctvPins() {
+    const layer = document.getElementById("cctvPinLayer");
+    if (!layer) return;
+    if (!CFG.showCctvPins || activeCctvPins.length === 0) {
+      if (layer.style.display !== "none") layer.style.display = "none";
+      return;
+    }
+    if (layer.style.display !== "block") layer.style.display = "block";
+    const w = cachedWrapW;
+    const h = cachedWrapH;
+    for (let idx = 0; idx < activeCctvPins.length; idx++) {
+      const cam = activeCctvPins[idx];
+      const el = layer.children[idx];
+      if (!el || !cam.worldPos) continue;
+      _projVec.copy(cam.worldPos).project(camera);
+      if (_projVec.z > 1 || _projVec.x < -0.96 || _projVec.x > 0.96 || _projVec.y < -0.94 || _projVec.y > 0.94) {
+        if (el.style.display !== "none") el.style.display = "none";
+      } else {
+        if (el.style.display !== "inline-flex") el.style.display = "inline-flex";
+        el.style.left = `${((_projVec.x * 0.5 + 0.5) * w).toFixed(1)}px`;
+        el.style.top = `${((-_projVec.y * 0.5 + 0.5) * h).toFixed(1)}px`;
+      }
+    }
+  }
+
+  function ensureHlsLib() {
+    if (window.Hls) return Promise.resolve(window.Hls);
+    if (hlsScriptPromise) return hlsScriptPromise;
+    hlsScriptPromise = new Promise((resolve) => {
+      const sc = document.createElement("script");
+      sc.src = "https://cdn.jsdelivr.net/npm/hls.js@1.5.15/dist/hls.min.js";
+      sc.async = true;
+      sc.onload = () => resolve(window.Hls || null);
+      sc.onerror = () => resolve(null);
+      document.head.appendChild(sc);
+    });
+    return hlsScriptPromise;
+  }
+
+  function stopCctvStream() {
+    if (activeHlsInstance) {
+      try { activeHlsInstance.destroy(); } catch (e) {}
+      activeHlsInstance = null;
+    }
+    const vid = document.getElementById("cctvVideo");
+    if (vid) {
+      vid.pause();
+      vid.removeAttribute("src");
+      vid.load();
+    }
+  }
+
+  function setCctvTab(tab) {
+    const isHls = tab !== "portal";
+    const pH = document.getElementById("cctvPaneHls");
+    const pP = document.getElementById("cctvPanePortal");
+    const bH = document.getElementById("btnCctvTabHls");
+    const bP = document.getElementById("btnCctvTabPortal");
+    if (pH) pH.hidden = !isHls;
+    if (pP) pP.hidden = isHls;
+    bH?.classList.toggle("active", isHls);
+    bH?.setAttribute("aria-selected", isHls ? "true" : "false");
+    bP?.classList.toggle("active", !isHls);
+    bP?.setAttribute("aria-selected", !isHls ? "true" : "false");
+    if (!isHls) {
+      const frame = document.getElementById("cctvPortalFrame");
+      if (frame && !frame.src) frame.src = "https://dishub.depok.go.id/cctv";
+    }
+  }
+
+  async function selectCctvCamera(camId) {
+    const cams = window.SIM3D.SSOT?.getCctvCameras?.() || [];
+    const cam = cams.find((c) => c.id === camId) || cams[0];
+    if (!cam) return;
+    activeCctvCamId = cam.id;
+
+    document.querySelectorAll("#cctvCamList .cctv-cam-btn").forEach((b) => {
+      b.classList.toggle("active", b.dataset.camId === cam.id);
+    });
+    const nameEl = document.getElementById("cctvActiveName");
+    const metaEl = document.getElementById("cctvActiveMeta");
+    const hintEl = document.getElementById("cctvPortalHint");
+    const noteEl = document.getElementById("cctvStreamNote");
+    const ov = document.getElementById("cctvStreamOverlay");
+    const ovTitle = document.getElementById("cctvOverlayTitle");
+    const ovDesc = document.getElementById("cctvOverlayDesc");
+
+    if (nameEl) nameEl.textContent = cam.name;
+    if (metaEl) metaEl.textContent = `${cam.area} · Jarak ${cam.distKm.toFixed(2).replace(".", ",")} km · WGS84: ${cam.lat.toFixed(5)}, ${cam.lng.toFixed(5)}`;
+    if (hintEl) hintEl.textContent = cam.name;
+    if (noteEl) {
+      noteEl.innerHTML = `<strong>Sumber Stream Resmi:</strong> <code>${cam.streamUrl}</code> &middot; Status Portal Dishub: <strong>${cam.portalStatus === "online" ? "Online" : "Offline"}</strong>.`;
+    }
+
+    stopCctvStream();
+    if (ov) ov.hidden = false;
+
+    if (cam.portalStatus === "offline") {
+      if (ovTitle) ovTitle.textContent = `Kamera "${cam.name}" Berstatus Offline di Portal Dishub Depok`;
+      if (ovDesc) ovDesc.textContent = "Server Dishub Kota Depok belum menayangkan siaran live untuk titik ini. Anda dapat memeriksa status terbaru melalui Tab Portal Resmi Dishub Depok atau memilih kamera koridor terdekat yang berstatus Online (mis. PJU BALAI KOTA / JPO Ramayana 1 / Jembatan Panus).";
+      return;
+    }
+
+    const hasProxy = Boolean(window.SIM3D.SSOT?.state?.hasFastApiBackend);
+    const streamSrc = hasProxy ? `/api/cctv-proxy/${cam.streamFile}` : cam.streamUrl;
+
+    if (!hasProxy) {
+      if (ovTitle) ovTitle.textContent = `Pemutaran Langsung HLS Dibatasi Kebijakan CORS Server Dishub Depok`;
+      if (ovDesc) ovDesc.textContent = `Server dishub.depok.go.id mengunci header CORS khusus untuk domain internalnya (dsw.depok.go.id), sehingga pemutaran .m3u8 langsung dari mode statis/GitHub Pages ditolak browser. Gunakan Tab "Portal Resmi Dishub Depok" di sebelah kanan untuk memantau langsung di dalam popup ini, atau jalankan server lokal FastAPI untuk mengaktifkan proxy HLS otomatis.`;
+      return;
+    }
+
+    if (ovTitle) ovTitle.textContent = `Menghubungkan ke stream "${cam.name}" melalui proxy lokal...`;
+    if (ovDesc) ovDesc.textContent = `Memeriksa ketersediaan segmen video dari ${cam.streamUrl}`;
+
+    try {
+      const probe = await fetch(streamSrc, { cache: "no-store" });
+      const probeCT = (probe.headers.get("content-type") || "").toLowerCase();
+      if (!probe.ok || probeCT.includes("application/json")) {
+        let errMsg = "Server CCTV Dishub Depok sedang tidak mengirimkan data video valid (segmen HTML/offline).";
+        try {
+          const j = await probe.json();
+          if (j?.error) errMsg = j.error;
+        } catch (e) {}
+        if (ovTitle) ovTitle.textContent = `Aliran Video "${cam.name}" Sedang Tidak Aktif di Server Dishub`;
+        if (ovDesc) ovDesc.textContent = `${errMsg} Silakan pantau melalui Tab Portal Resmi Dishub Depok atau coba lagi beberapa saat.`;
+        return;
+      }
+      const m3u8Text = await probe.text();
+      if (m3u8Text.includes("#EXT-X-ENDLIST")) {
+        const firstSeg = m3u8Text.split(/\r?\n/).find((l) => l.trim().endsWith(".ts"));
+        if (firstSeg) {
+          const segCheck = await fetch(`/api/cctv-proxy/${firstSeg.trim()}`, { cache: "no-store" });
+          const segCT = (segCheck.headers.get("content-type") || "").toLowerCase();
+          if (!segCheck.ok || segCT.includes("application/json")) {
+            if (ovTitle) ovTitle.textContent = `Segmen Video "${cam.name}" Sedang Gangguan di Server Dishub`;
+            if (ovDesc) ovDesc.textContent = "Playlist HLS pada server Dishub Depok berstatus usang (#EXT-X-ENDLIST) dan segmen videonya belum tersedia. Gunakan Tab Portal Resmi Dishub untuk memantau status terkini.";
+            return;
+          }
+        }
+      }
+
+      const HlsCtor = await ensureHlsLib();
+      const vid = document.getElementById("cctvVideo");
+      if (HlsCtor && HlsCtor.isSupported() && vid) {
+        const hls = new HlsCtor({ lowLatencyMode: true, maxBufferLength: 10 });
+        activeHlsInstance = hls;
+        hls.loadSource(streamSrc);
+        hls.attachMedia(vid);
+        hls.on(HlsCtor.Events.MANIFEST_PARSED, () => {
+          if (ov) ov.hidden = true;
+          vid.play().catch(() => {});
+        });
+        hls.on(HlsCtor.Events.ERROR, (_ev, data) => {
+          if (data?.fatal) {
+            if (ov) ov.hidden = false;
+            if (ovTitle) ovTitle.textContent = `Gagal Memutar Stream "${cam.name}"`;
+            if (ovDesc) ovDesc.textContent = "Stream HLS tidak dapat didekode dari server Dishub Depok saat ini. Silakan buka Tab Portal Resmi Dishub Depok.";
+          }
+        });
+      } else if (vid && vid.canPlayType("application/vnd.apple.mpegurl")) {
+        vid.src = streamSrc;
+        if (ov) ov.hidden = true;
+        vid.play().catch(() => {});
+      }
+    } catch (err) {
+      if (ovTitle) ovTitle.textContent = `Tidak Dapat Terhubung ke Stream "${cam.name}"`;
+      if (ovDesc) ovDesc.textContent = "Gunakan Tab Portal Resmi Dishub Depok untuk melihat daftar & peta siaran resmi.";
+    }
+  }
+
+  function openCctvModal(camId = null) {
+    const dlg = document.getElementById("cctvDialog");
+    const listEl = document.getElementById("cctvCamList");
+    const cams = window.SIM3D.SSOT?.getCctvCameras?.() || [];
+    if (!dlg || !listEl) return;
+    if (!listEl.childElementCount) {
+      listEl.innerHTML = cams
+        .map((c) => `
+          <button type="button" class="cctv-cam-btn" data-cam-id="${c.id}">
+            <span class="cctv-cam-top">
+              <strong>${c.name}</strong>
+              <span class="cctv-pill ${c.portalStatus}">${c.portalStatus === "online" ? "Online" : "Offline"}</span>
+            </span>
+            <span class="cctv-cam-sub">${c.distKm.toFixed(2).replace(".", ",")} km &middot; ${c.area}</span>
+          </button>`)
+        .join("");
+      listEl.querySelectorAll(".cctv-cam-btn").forEach((b) => {
+        b.addEventListener("click", () => selectCctvCamera(b.dataset.camId));
+      });
+    }
+    const targetId = camId || activeCctvCamId || cams[3]?.id || cams[0]?.id;
+    setCctvTab("hls");
+    if (!dlg.open) {
+      dlg.showModal();
+      dlg.querySelector('button[type="submit"]')?.focus();
+    }
+    selectCctvCamera(targetId);
+  }
+
   function hideScenarioOverlays(hidden) {
     const card = document.getElementById("scenarioSpotlightCard");
     if (card) card.hidden = Boolean(hidden);
     CFG.showScenarioHotspots = !hidden;
+    CFG.showTcPins = !hidden;
+    CFG.showCctvPins = !hidden;
+    updateHotspotPins();
+    updateTcPins();
+    updateCctvPins();
     updateHotspotPins();
     if (hidden) hideHotspotHovercard(true);
   }
@@ -1358,11 +1804,20 @@
       CFG.showScenarioHotspots = e.target.checked;
       updateHotspotPins();
     });
+    document.getElementById("chkTcPins")?.addEventListener("change", (e) => {
+      CFG.showTcPins = e.target.checked;
+      updateTcPins();
+    });
+    document.getElementById("chkCctvPins")?.addEventListener("change", (e) => {
+      CFG.showCctvPins = e.target.checked;
+      updateCctvPins();
+    });
     document.getElementById("chkLabelsMain").addEventListener("change", (e) => (CFG.showLabelsMain = e.target.checked));
     document.getElementById("chkLabelsDetail").addEventListener("change", (e) => (CFG.showLabelsDetail = e.target.checked));
     document.getElementById("chkBuildings").addEventListener("change", (e) => {
       CFG.showBuildings = e.target.checked;
       if (worldRefs.osmBuildingsMesh) worldRefs.osmBuildingsMesh.visible = CFG.showBuildings;
+      if (worldRefs.osmNightWindowsMesh) worldRefs.osmNightWindowsMesh.visible = CFG.showBuildings;
       renderer.shadowMap.needsUpdate = true;
     });
     document.getElementById("chkKrl").addEventListener("change", (e) => {
@@ -1404,8 +1859,63 @@
     });
 
     const dataDlg = document.getElementById("dataSyncDialog");
+    // Populate 10 TC survey stations dropdown inside Data & TC dialog
+    const tcSel = document.getElementById("tcStationSelect");
+    if (tcSel) {
+      const stations = window.SIM3D.SSOT?.getTcStations?.() || [];
+      tcSel.innerHTML = stations
+        .map((st) => `<option value="${st.id}">${st.id} [${st.priority}] - ${st.name}</option>`)
+        .join("");
+      tcSel.addEventListener("change", updateTcStationMetaUI);
+      document.getElementById("tcHourSelect")?.addEventListener("change", updateTcStationMetaUI);
+      updateTcStationMetaUI();
+    }
+    document.getElementById("btnTcTabManual")?.addEventListener("click", () => setTcDialogTab("manual"));
+    document.getElementById("btnTcTabUpload")?.addEventListener("click", () => setTcDialogTab("upload"));
+    document.getElementById("btnFocusTcStation")?.addEventListener("click", () => {
+      const stId = document.getElementById("tcStationSelect")?.value;
+      dataDlg?.close();
+      focusTcStation(stId, false);
+    });
+    document.getElementById("btnExportSsotJson")?.addEventListener("click", () => {
+      const tag = window.SIM3D.SSOT.exportCurrentSsotJson();
+      if (tag) showToast(`Berkas database SSOT terbaru (${tag}) berhasil diunduh: ssot_sim_data.json.`);
+    });
+    document.getElementById("tcManualForm")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const out = document.getElementById("tcImportResult");
+      try {
+        const res = window.SIM3D.SSOT.addManualTcObservation({
+          stationId: document.getElementById("tcStationSelect")?.value,
+          hour: document.getElementById("tcHourSelect")?.value,
+          sm: document.getElementById("inTcSm")?.value,
+          mp: document.getElementById("inTcMp")?.value,
+          au: document.getElementById("inTcAu")?.value,
+          kb: document.getElementById("inTcKb")?.value,
+          bus: document.getElementById("inTcBus")?.value,
+        });
+        const pInfo = await res.persistPromise;
+        if (out) {
+          out.hidden = false;
+          out.innerHTML = `
+            <strong>Data ${res.entry.stationId} (Jam ${String(res.entry.hour).padStart(2, "0")}:00 WIB) diterapkan langsung ke simulasi 3D!</strong><br/>
+            Volume Pos: <strong>${res.entry.totalKend.toLocaleString("id-ID")} kend/jam</strong> |
+            Arus Harian SSOT Baru: <strong>${res.summary.totalKend.toLocaleString("id-ID")} kend/hari</strong> (Puncak <strong>${res.summary.peakKend.toLocaleString("id-ID")} kend/j</strong>)<br/>
+            <span style="font-size:0.74rem">${pInfo?.message || "Tersimpan pada sesi aktif."}</span>
+          `;
+        }
+        showToast(`Data ${res.entry.stationId} diterapkan langsung ke simulasi 3D & database SSOT!`);
+      } catch (err) {
+        if (out) {
+          out.hidden = false;
+          out.innerHTML = `<strong style="color:var(--accent-red)">Gagal menyimpan data survei:</strong> ${err.message}`;
+        }
+      }
+    });
+
     document.getElementById("btnDataSync").addEventListener("click", () => {
       refreshDataStatusUI();
+      updateTcStationMetaUI();
       window.SIM3D.Glossary?.decorate?.(dataDlg);
       dataDlg.showModal();
     });
@@ -1414,11 +1924,33 @@
       const res = await window.SIM3D.SSOT.checkAndReload(true);
       showToast(res.error ? `Gagal memuat ulang SSOT: ${res.error}` : `Data SSOT dimuat ulang (hash ${res.hash || "terbaru"}).`);
     });
-    document.getElementById("btnResetBaseline").addEventListener("click", () => {
-      window.SIM3D.SSOT.resetToBaseline();
+    document.getElementById("btnResetBaseline").addEventListener("click", async () => {
+      await window.SIM3D.SSOT.resetToBaseline();
       document.getElementById("tcImportResult").hidden = true;
       showToast("Data dikembalikan ke Baseline SSOT 2026.");
     });
+
+    // CCTV Dishub Depok Modal Controls
+    const cctvDlg = document.getElementById("cctvDialog");
+    document.getElementById("btnCctvModal")?.addEventListener("click", () => openCctvModal());
+    document.getElementById("btnCctvTabHls")?.addEventListener("click", () => setCctvTab("hls"));
+    document.getElementById("btnCctvTabPortal")?.addEventListener("click", () => setCctvTab("portal"));
+    document.getElementById("btnCctvSwitchPortal")?.addEventListener("click", () => setCctvTab("portal"));
+    document.getElementById("btnCctvRetryHls")?.addEventListener("click", () => selectCctvCamera(activeCctvCamId));
+    document.getElementById("btnCctvFocus3d")?.addEventListener("click", () => {
+      const camPin = activeCctvPins.find((c) => c.id === activeCctvCamId);
+      const cams = window.SIM3D.SSOT?.getCctvCameras?.() || [];
+      const cam = cams.find((c) => c.id === activeCctvCamId);
+      cctvDlg?.close();
+      if (camPin) {
+        flyCameraTo(camPin.camPos, camPin.camTgt, 780);
+        showToast(`Fokus lokasi CCTV ${camPin.name} di koridor 3D.`);
+      } else if (cam) {
+        flyCameraTo([cam.pinDx + 56, 72, -cam.pinDy + 74], [cam.pinDx, 0, -cam.pinDy], 780);
+        showToast(`Arah kamera ${cam.name} (${cam.distKm.toFixed(2).replace(".", ",")} km dari simpang).`);
+      }
+    });
+    cctvDlg?.addEventListener("close", () => stopCctvStream());
 
     const dz = document.getElementById("tcDropzone");
     const fileInput = document.getElementById("tcFileInput");
@@ -1516,8 +2048,13 @@
 
     window.SIM3D.SSOT.subscribe((_bundle, reason) => {
       refreshDataStatusUI();
+      if (reason === "import-tc" || reason === "manual-tc" || reason === "import-json" || reason === "reset-baseline" || reason === "auto-update") {
+        applyTimeContext({ reseed: true, announce: false });
+      }
       if (reason === "auto-update") showToast("Pembaruan otomatis Excel SSOT terdeteksi dan diterapkan!");
     });
+    buildTcPins();
+    buildCctvPins();
     refreshDataStatusUI();
 
     window.addEventListener("resize", () => {
@@ -1545,8 +2082,12 @@
       setCameraPreset,
       flyCameraTo,
       focusHotspot,
+      focusTcStation,
+      openCctvModal,
       hideScenarioOverlays,
       getActiveHotspots: () => activeHotspots,
+      getActiveTcPins: () => activeTcPins,
+      getActiveCctvPins: () => activeCctvPins,
       setCustomCamera: (pos, tgt) => {
         cancelCamAnim();
         camera.position.set(pos[0], pos[1], pos[2]);
@@ -1568,6 +2109,8 @@
         renderer.render(scene, camera);
         update2DLabels();
         updateHotspotPins();
+        updateTcPins();
+        updateCctvPins();
       },
     };
 
@@ -1612,6 +2155,8 @@
         updateCompassNeedle();
         update2DLabels();
         updateHotspotPins();
+        updateTcPins();
+        updateCctvPins();
         cameraDirty = false;
         lastLabelUpdate = now;
       }

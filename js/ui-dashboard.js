@@ -361,8 +361,8 @@
           <div class="dash-kpi-strip">
             <div class="dash-kpi"><span>DJ Simpang ${activeYear} / 2046 (Alt 0)</span><strong style="color:var(--accent-red)">${mTip("dj", `${fmtId(p0[`dj_${activeYear}`], 3)} / ${fmtId(p0.dj_2046, 3)} (LOS ${p0.los_2046})`, "Proyeksi Without Project +2,8%/thn selama 20 tahun.")}</strong></div>
             <div class="dash-kpi"><span>DJ Simpang ${activeYear} / 2046 (Alt 2*)</span><strong style="color:var(--accent-green)">${mTip("dj", `${fmtId(p2[`dj_${activeYear}`], 3)} / ${fmtId(p2.dj_2046, 3)} (Alt 4: ${fmtId(p4.dj_2046, 3)})`, "Alt 2 Rekomendasi sehat hingga 2036 (DJ 0,869); Alt 4 Flyover roadmap >2036.")}</strong></div>
-            <div class="dash-kpi"><span>Panjang Antrean 2046 (Alt 0 vs Alt 2)</span><strong>${mTip("antrean", `${fmtId(p0.q_len_2046_m, 1)} m &rarr; ${fmtId(p2.q_len_2046_m, 1)} m`, "Alt 2 memendekkan ekor antrean 2046 sebesar 297,3 m (-57,7%).")}</strong></div>
-            <div class="dash-kpi"><span>Tundaan 2046 (Alt 0 vs Alt 2)</span><strong style="color:var(--accent-green)">${mTip("tundaan", `${fmtId(p0.t_2046, 1)} d &rarr; ${fmtId(p2.t_2046, 2)} d`, "Penghematan tundaan 2046 sebesar 260,14 det/smp (-71,9%).")}</strong></div>
+            <div class="dash-kpi"><span>Panjang Antrean 2046 (Alt 0 dibanding Alt 2)</span><strong>${mTip("antrean", `${fmtId(p0.q_len_2046_m, 1)} m &rarr; ${fmtId(p2.q_len_2046_m, 1)} m`, "Alt 2 memendekkan ekor antrean 2046 sebesar 297,3 m (-57,7%).")}</strong></div>
+            <div class="dash-kpi"><span>Tundaan 2046 (Alt 0 dibanding Alt 2)</span><strong style="color:var(--accent-green)">${mTip("tundaan", `${fmtId(p0.t_2046, 1)} d &rarr; ${fmtId(p2.t_2046, 2)} d`, "Penghematan tundaan 2046 sebesar 260,14 det/smp (-71,9%).")}</strong></div>
           </div>
           <div class="dash-grid-2">
             <div class="dash-card">

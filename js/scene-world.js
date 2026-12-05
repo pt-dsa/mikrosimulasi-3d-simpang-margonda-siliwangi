@@ -708,6 +708,9 @@
       pedestrianGroup: new THREE.Group(),
       krlTrainGroup: new THREE.Group(),
       pjuGlowGroup: new THREE.Group(),
+      nightBuildingsGroup: new THREE.Group(),
+      osmNightWindowsMesh: null,
+      nightWinMat: null,
       pjuLampMat: null,
       pjuPoolMat: null,
       pjuConeMat: null,
@@ -1796,14 +1799,29 @@
       scene.add(refs.pjuGlowGroup);
     }
 
-    // 14. 1,300+ EXACT OSM BUILDING FOOTPRINTS (Ear-Clipping Concave Roof Triangulation - ZERO Roof Bugs!)
+    // 14. 1,300+ EXACT OSM BUILDING FOOTPRINTS + REALISTIC NIGHT LIT WINDOWS (1 Batched Mesh!)
     const wallPos = [], wallNorm = [], wallCol = [];
+    const winPos = [], winCol = [];
     const palettes = [
       [0.88, 0.90, 0.92], [0.83, 0.86, 0.90], [0.90, 0.85, 0.79], [0.79, 0.83, 0.88],
     ];
     const roofPal = [
       [0.64, 0.32, 0.24], [0.56, 0.36, 0.27], [0.44, 0.49, 0.56], [0.58, 0.41, 0.28],
     ];
+    const winPal = [
+      [1.0, 0.91, 0.62],  // Warm tungsten residential yellow
+      [0.99, 0.84, 0.46], // Cozy amber house light
+      [1.0, 0.97, 0.84],  // Warm shopfront white
+      [0.86, 0.94, 1.0],  // Soft office cool white
+    ];
+
+    function pushQuadVerts(posArr, colArr, pA, pB, pC, pD, rgb) {
+      posArr.push(
+        pA[0], pA[1], pA[2], pB[0], pB[1], pB[2], pC[0], pC[1], pC[2],
+        pA[0], pA[1], pA[2], pC[0], pC[1], pC[2], pD[0], pD[1], pD[2]
+      );
+      for (let k = 0; k < 6; k++) colArr.push(rgb[0], rgb[1], rgb[2]);
+    }
 
     (geomData?.buildings || []).forEach((b, idx) => {
       const ring = b.poly;
@@ -1818,12 +1836,18 @@
       const rCol = roofPal[idx % roofPal.length];
       const pts3 = ring.map(([dx, dy]) => pt(dx, dy, 0));
 
+      // Compute centroid to orient outward facade normals accurately for night windows
+      let cX = 0, cZ = 0;
+      for (let i = 0; i < pts3.length; i++) { cX += pts3[i].x; cZ += pts3[i].z; }
+      cX /= pts3.length; cZ /= pts3.length;
+      const floors = Math.max(1, Math.min(4, Math.floor((h - 0.8) / 2.65)));
+
       for (let i = 0; i < pts3.length; i++) {
         const p0 = pts3[i];
         const p1 = pts3[(i + 1) % pts3.length];
         const ex = p1.x - p0.x, ez = p1.z - p0.z;
         const len = Math.hypot(ex, ez) || 1;
-        const nx = ez / len, nz = -ex / len;
+        let nx = ez / len, nz = -ex / len;
         const shade = 0.88 + 0.12 * Math.abs(nx);
         const verts = [
           [p0.x, 0, p0.z], [p1.x, 0, p1.z], [p1.x, h, p1.z],
@@ -1834,6 +1858,36 @@
           wallNorm.push(nx, 0, nz);
           wallCol.push(wCol[0] * shade, wCol[1] * shade, wCol[2] * shade);
         });
+
+        // Generate realistic glowing windows along exterior facade walls (skip short edges < 2.6m)
+        if (len >= 2.6) {
+          const midX = (p0.x + p1.x) * 0.5;
+          const midZ = (p0.z + p1.z) * 0.5;
+          if ((midX - cX) * nx + (midZ - cZ) * nz < 0) { nx = -nx; nz = -nz; }
+          const tx = ex / len, tz = ez / len;
+          const bayPitch = 2.6;
+          const bays = Math.min(9, Math.floor((len - 0.9) / bayPitch));
+          const startOff = (len - bays * bayPitch) * 0.5 + bayPitch * 0.5;
+          const litThreshold = dist < 240 ? 62 : 48;
+
+          for (let fl = 0; fl < floors; fl++) {
+            const y0 = 1.15 + fl * 2.55;
+            const y1 = Math.min(h - 0.55, y0 + 1.12);
+            if (y1 - y0 < 0.55) continue;
+            for (let bIdx = 0; bIdx < bays; bIdx++) {
+              const seed = ((idx * 37 + i * 19 + fl * 29 + bIdx * 13) & 0x7fffffff) % 100;
+              if (seed >= litThreshold) continue;
+              const along = startOff + bIdx * bayPitch;
+              const hw = 0.58;
+              const ax = p0.x + tx * (along - hw) + nx * 0.11;
+              const az = p0.z + tz * (along - hw) + nz * 0.11;
+              const bx = p0.x + tx * (along + hw) + nx * 0.11;
+              const bz = p0.z + tz * (along + hw) + nz * 0.11;
+              const cPick = winPal[(idx + fl + bIdx) % (area > 220 ? 4 : 3)];
+              pushQuadVerts(winPos, winCol, [ax, y0, az], [bx, y0, bz], [bx, y1, bz], [ax, y1, az], cPick);
+            }
+          }
+        }
       }
 
       // Ear-clipping triangulation handles ALL concave (L/U/notched) OSM footprints with ZERO z-fighting artifacts!
@@ -1862,6 +1916,71 @@
       refs.osmBuildingsMesh.receiveShadow = true;
       scene.add(refs.osmBuildingsMesh);
     }
+
+    // 14B. REALISTIC NIGHT LIGHTING FOR HOUSES, BUILDINGS & KEY LANDMARKS (ONLY 2 DRAW CALLS!)
+    refs.nightWinMat = new THREE.MeshBasicMaterial({
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.94,
+      side: THREE.DoubleSide,
+    });
+    if (winPos.length > 0) {
+      const wg = new THREE.BufferGeometry();
+      wg.setAttribute("position", new THREE.Float32BufferAttribute(winPos, 3));
+      wg.setAttribute("color", new THREE.Float32BufferAttribute(winCol, 3));
+      refs.osmNightWindowsMesh = new THREE.Mesh(wg, refs.nightWinMat);
+      refs.nightBuildingsGroup.add(refs.osmNightWindowsMesh);
+    }
+
+    // Illuminated Landmark Windows & Architectural Accent Glow (INTERAKSI, KPP, Shell, Pos Polisi, Tugu Jam -> 1 Mesh!)
+    const lmGlowParts = [];
+    // INTERAKSI SPACE warm cafe storefront glass + canopy under-glow
+    lmGlowParts.push(
+      { geo: UNIT_BOX_GEO, sx: 18.2, sy: 2.3, sz: 13.24, y: 2.0, color: 0xfef3c7, parentMatrix: interMat4 },
+      { geo: UNIT_BOX_GEO, sx: 17.8, sy: 1.5, sz: 13.24, y: 5.5, color: 0xfde68a, parentMatrix: interMat4 },
+      { geo: UNIT_BOX_GEO, sx: 19.8, sy: 0.14, sz: 2.6, y: 4.02, z: -7.0, color: 0xfffbeb, parentMatrix: interMat4 }
+    );
+    // KPP Pratama Depok Sawangan 3-floor office window bands
+    for (const fy of [2.3, 5.4, 8.3]) {
+      lmGlowParts.push({ geo: UNIT_BOX_GEO, sx: 22.4, sy: 1.35, sz: 15.22, y: fy, color: fy > 7 ? 0xe0f2fe : 0xfef3c7, parentMatrix: kppMat4 });
+    }
+    // SPBU Shell Siliwangi bright LED canopy underside
+    lmGlowParts.push({ geo: UNIT_BOX_GEO, sx: 13.4, sy: 0.18, sz: 8.4, y: 4.56, color: 0xfffbeb, parentMatrix: shellMat4 });
+    // Pos Polisi glowing guard booth windows
+    lmGlowParts.push({ geo: UNIT_BOX_GEO, sx: 3.6, sy: 1.05, sz: 3.36, y: 1.65, color: 0xe0f2fe, parentMatrix: posPolMat4 });
+    // Tugu Jam Margonda warm architectural uplight collar
+    lmGlowParts.push(
+      { geo: UNIT_BOX_GEO, sx: 2.28, sy: 0.24, sz: 2.28, y: 4.92, color: 0xfde68a, parentMatrix: tuguMat4 },
+      { geo: UNIT_BOX_GEO, sx: 2.55, sy: 0.22, sz: 2.55, y: 8.15, color: 0xfef08a, parentMatrix: tuguMat4 }
+    );
+    const lmGlowMesh = mergeStaticPartsToMesh(lmGlowParts, 1.0, 0.0);
+    lmGlowMesh.material = refs.nightWinMat;
+    lmGlowMesh.castShadow = false;
+    lmGlowMesh.receiveShadow = false;
+    refs.nightBuildingsGroup.add(lmGlowMesh);
+
+    // Warm ground spill pools beneath SPBU Shell, INTERAKSI SPACE, Pos Polisi & Tugu Jam
+    if (refs.pjuPoolMat) {
+      const lmPools = [
+        { p: pt(shellPos.dx, shellPos.dy, 0.11), s: 24.0 },
+        { p: pt(interPos.dx, interPos.dy, 0.11), s: 26.0 },
+        { p: pt(posPos.dx, posPos.dy, 0.11), s: 12.0 },
+        { p: pt(tuguPos.dx, tuguPos.dy, 0.34), s: 14.0 },
+      ];
+      const lmPoolInst = new THREE.InstancedMesh(UNIT_PLANE_GEO, refs.pjuPoolMat, lmPools.length);
+      const lmPDummy = new THREE.Object3D();
+      lmPools.forEach((lp, i) => {
+        lmPDummy.position.copy(lp.p);
+        lmPDummy.rotation.set(0, 0, 0);
+        lmPDummy.scale.set(lp.s, 1, lp.s);
+        lmPDummy.updateMatrix();
+        lmPoolInst.setMatrixAt(i, lmPDummy.matrix);
+      });
+      lmPoolInst.instanceMatrix.needsUpdate = true;
+      refs.nightBuildingsGroup.add(lmPoolInst);
+    }
+    refs.nightBuildingsGroup.visible = false;
+    scene.add(refs.nightBuildingsGroup);
 
     // 15. QUEUE & MERGE HEATMAP OVERLAY (Toggleable + Dynamic Opacity Bound!)
     const heatSimp = new THREE.Mesh(
@@ -1942,6 +2061,8 @@
       if (refs.groundMat) refs.groundMat.color.setHex(0x131c2e);
       if (refs.pjuLampMat) refs.pjuLampMat.color.setHex(0xfffbeb);
       if (refs.pjuGlowGroup) refs.pjuGlowGroup.visible = true;
+      if (refs.nightBuildingsGroup) refs.nightBuildingsGroup.visible = true;
+      if (refs.nightWinMat) refs.nightWinMat.opacity = 0.94;
       if (refs.pjuPoolMat) refs.pjuPoolMat.opacity = 0.64;
       if (refs.pjuConeMat) refs.pjuConeMat.opacity = 0.22;
       if (refs.pjuBulbGlowMat) refs.pjuBulbGlowMat.opacity = 0.94;
@@ -1954,6 +2075,8 @@
       if (refs.groundMat) refs.groundMat.color.setHex(0x8fa382);
       if (refs.pjuLampMat) refs.pjuLampMat.color.setHex(0xfef08a);
       if (refs.pjuGlowGroup) refs.pjuGlowGroup.visible = true;
+      if (refs.nightBuildingsGroup) refs.nightBuildingsGroup.visible = true;
+      if (refs.nightWinMat) refs.nightWinMat.opacity = 0.42;
       if (refs.pjuPoolMat) refs.pjuPoolMat.opacity = 0.24;
       if (refs.pjuConeMat) refs.pjuConeMat.opacity = 0.09;
       if (refs.pjuBulbGlowMat) refs.pjuBulbGlowMat.opacity = 0.52;
@@ -1966,6 +2089,7 @@
       if (refs.groundMat) refs.groundMat.color.setHex(0xa2b69c);
       if (refs.pjuLampMat) refs.pjuLampMat.color.setHex(0xe2e8f0);
       if (refs.pjuGlowGroup) refs.pjuGlowGroup.visible = false;
+      if (refs.nightBuildingsGroup) refs.nightBuildingsGroup.visible = false;
     }
   }
 

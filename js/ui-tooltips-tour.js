@@ -154,7 +154,7 @@
       title: "Panjang Antrean Pendekat Simpang (PA)",
       awam: "Perkiraan panjang deretan kendaraan (meter) yang berhenti menumpuk di belakang garis henti lampu merah saat jam sibuk.",
       formula: "PA = Nq x 20 / Lebar Efektif Pendekat (m), dengan Nq = jumlah smp antre rata-rata sisa + kedatangan fase merah",
-      ssot: "Model Excel SSOT (Hash 81019d01148b), sheet Proyeksi_20Thn (q_len_2026_m = 159,1 m Alt 0 vs 75,6 m Alt 2; 2046 = 515,3 m vs 218,0 m).",
+      ssot: "Model Excel SSOT (Hash 81019d01148b), sheet Proyeksi_20Thn (q_len_2026_m = 159,1 m Alt 0 dibanding 75,6 m Alt 2; 2046 = 515,3 m dibanding 218,0 m).",
       refs: [
         "PKJI 2023 - Pedoman No. 09/P/BM/2023 [Daftar Pustaka No. 17]: Modul Kapasitas Simpang APILL Bab 4 (Perhitungan Panjang Antrean PA) & Bab 5.",
         "Laporan Akhir KAJIAN_1: Bab 3.4 (hlm. 25), Ringkasan Eksekutif (hlm. 8-9) & Bab 5.2 Tabel 5.3 (hlm. 40).",
@@ -387,7 +387,7 @@
       return `
         ${ctxHtml}
         <div class="mt-block">
-          <span class="mt-lbl">1. Arti Angka (Bahasa Awam)</span>
+          <span class="mt-lbl">1. Penjelasan Ringkas</span>
           <p>${escapeHtml(meta.awam)}</p>
         </div>
         <div class="mt-block">
@@ -527,18 +527,18 @@
   const TOUR_STEPS = [
     {
       target: "#tourTargetHeader",
-      title: "Selamat Datang di Mikrosimulasi Lalu Lintas 3D v5.0",
-      body: "Visualisasi interaktif Bidang Bina Marga DPUPR Kota Depok untuk Simpang 3 Jl. Margonda Raya - Jl. Siliwangi beserta interaksi Underpass Dewi Sartika, titik merge INTERAKSI SPACE, Kali Baru, dan rel ganda KRL. Klik 'Lanjutkan' atau 'Lewati' untuk langsung menjelajah.",
+      title: "Selamat Datang di Mikrosimulasi Lalu Lintas 3D v5.1",
+      body: "Visualisasi interaktif Bidang Bina Marga DPUPR Kota Depok untuk Simpang 3 Jl. Margonda Raya - Jl. Siliwangi beserta interaksi Underpass Dewi Sartika, titik merge INTERAKSI SPACE, Kali Baru, rel ganda KRL, 10 pos survei TC, dan CCTV Dishub Depok.",
     },
     {
       target: "#tourTargetToolbar",
       title: "Skenario Alt 0-4, Tahun 2026-2046 & Mode Malam Realistis",
-      body: "Bandingkan 5 skenario (Alt 0 Eksisting, Alt 1 MRLL, Alt 2 Rekomendasi 2026-2036, Alt 3 Pelebaran Siliwangi, hingga Alt 4 Flyover 550m Roadmap >2036) lengkap proyeksi +20 Tahun (2026-2046), kepadatan instan (steady-state), serta pencahayaan malam (lampu kendaraan, sein, hazard, & bias PJU).",
+      body: "Bandingkan 5 skenario (Alt 0 Eksisting, Alt 1 MRLL, Alt 2 Rekomendasi 2026-2036, Alt 3 Pelebaran Siliwangi, hingga Alt 4 Flyover 550m Roadmap >2036) lengkap proyeksi +20 Tahun (2026-2046), kepadatan instan (steady-state), serta pencahayaan malam (lampu kendaraan, KRL, gedung, & bias PJU).",
     },
     {
       target: "#scenarioSpotlightCard",
-      title: "Panel Narasi Awam Dinamis & Titik Intervensi",
-      body: "Kartu kiri atas langsung menjelaskan dengan bahasa sehari-hari apa yang terjadi, solusi skenario aktif, dan seberapa besar pengurangan kemacetan dibanding kondisi eksisting (Alt 0). Arahkan kursor pada angka apa pun untuk melihat rumus & rujukan resminya.",
+      title: "Panel Ringkasan Dinamis & Titik Intervensi",
+      body: "Kartu kiri atas merangkum kondisi aktual koridor, penanganan skenario aktif, serta perbandingan kinerja terhadap kondisi eksisting (Alt 0). Arahkan kursor pada angka bergaris bawah untuk melihat rumus & rujukan resminya.",
     },
     {
       target: "#tourTargetCamera",
@@ -558,7 +558,7 @@
     {
       target: "#tourTargetTelemetry",
       title: "Telemetri Langsung & Hover Metodologi Resmi",
-      body: "Pantau kendaraan aktif, throughput, kecepatan, tundaan, antrean Simpang 3, antrean titik merge Underpass, dan Tingkat Pelayanan (LOS). Arahkan kursor pada setiap angka untuk melihat arti awam, rumus PKJI 2023, dan halaman rujukan resminya.",
+      body: "Pantau kendaraan aktif, throughput, kecepatan, tundaan, antrean Simpang 3, antrean titik merge Underpass, dan Tingkat Pelayanan (LOS). Arahkan kursor pada setiap angka untuk melihat penjelasan ringkas, rumus PKJI 2023, dan halaman rujukan resminya.",
     },
     {
       target: "#btnDashboard",
