@@ -179,6 +179,178 @@
     return new THREE.CanvasTexture(cvs);
   }
 
+  // 3x2 Atlas Texture for PM 34/2014 Pavement Lane Arrows (1 Single Draw Call!)
+  // Canvas +X = Forward along road; Canvas -Y (top) = Left of travel; Canvas +Y (bottom) = Right of travel
+  function makeArrowAtlasTexture() {
+    const cvs = document.createElement("canvas");
+    cvs.width = 768;
+    cvs.height = 512;
+    const ctx = cvs.getContext("2d");
+    ctx.clearRect(0, 0, 768, 512);
+
+    function drawArrowTile(col, row, drawFn) {
+      ctx.save();
+      ctx.translate(col * 256, row * 256);
+      ctx.fillStyle = "rgba(241, 245, 249, 0.94)";
+      ctx.strokeStyle = "rgba(241, 245, 249, 0.94)";
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      drawFn(ctx);
+      ctx.restore();
+    }
+
+    const head = (c, tipX, tipY, ang, sz = 36) => {
+      c.beginPath();
+      c.moveTo(tipX, tipY);
+      c.lineTo(tipX - Math.cos(ang - 0.52) * sz, tipY - Math.sin(ang - 0.52) * sz);
+      c.lineTo(tipX - Math.cos(ang + 0.52) * sz, tipY - Math.sin(ang + 0.52) * sz);
+      c.closePath();
+      c.fill();
+    };
+
+    // Tile 0 (0,0): Straight
+    drawArrowTile(0, 0, (c) => {
+      c.lineWidth = 22;
+      c.beginPath(); c.moveTo(32, 128); c.lineTo(204, 128); c.stroke();
+      head(c, 228, 128, 0, 44);
+    });
+    // Tile 1 (1,0): Left turn (toward -Y canvas = Left of LHT road)
+    drawArrowTile(1, 0, (c) => {
+      c.lineWidth = 22;
+      c.beginPath(); c.moveTo(34, 164); c.lineTo(118, 164); c.quadraticCurveTo(158, 164, 158, 118); c.lineTo(158, 56); c.stroke();
+      head(c, 158, 30, -Math.PI / 2, 42);
+    });
+    // Tile 2 (2,0): Right turn (toward +Y canvas = Right of LHT road)
+    drawArrowTile(2, 0, (c) => {
+      c.lineWidth = 22;
+      c.beginPath(); c.moveTo(34, 92); c.lineTo(118, 92); c.quadraticCurveTo(158, 92, 158, 138); c.lineTo(158, 200); c.stroke();
+      head(c, 158, 226, Math.PI / 2, 42);
+    });
+    // Tile 3 (0,1): Straight + Right
+    drawArrowTile(0, 1, (c) => {
+      c.lineWidth = 20;
+      c.beginPath(); c.moveTo(28, 108); c.lineTo(202, 108); c.stroke();
+      head(c, 226, 108, 0, 38);
+      c.beginPath(); c.moveTo(86, 108); c.quadraticCurveTo(142, 108, 142, 160); c.lineTo(142, 202); c.stroke();
+      head(c, 142, 226, Math.PI / 2, 36);
+    });
+    // Tile 4 (1,1): Straight + Left
+    drawArrowTile(1, 1, (c) => {
+      c.lineWidth = 20;
+      c.beginPath(); c.moveTo(28, 148); c.lineTo(202, 148); c.stroke();
+      head(c, 226, 148, 0, 38);
+      c.beginPath(); c.moveTo(86, 148); c.quadraticCurveTo(142, 148, 142, 96); c.lineTo(142, 54); c.stroke();
+      head(c, 142, 30, -Math.PI / 2, 36);
+    });
+    // Tile 5 (2,1): Merge Right (taper cue)
+    drawArrowTile(2, 1, (c) => {
+      c.lineWidth = 22;
+      c.beginPath(); c.moveTo(32, 72); c.quadraticCurveTo(116, 76, 198, 182); c.stroke();
+      head(c, 218, 206, 0.72, 42);
+    });
+
+    const tex = new THREE.CanvasTexture(cvs);
+    tex.anisotropy = 4;
+    return tex;
+  }
+
+  function buildPavementArrowsMesh(specs) {
+    if (!specs.length) return null;
+    const pos = [];
+    const norm = [];
+    const uvs = [];
+    const idx = [];
+    let vOff = 0;
+
+    for (const sp of specs) {
+      const smp = sp.helper.sampleAtS(Math.max(2, Math.min(sp.helper.totalLen - 2, sp.s)));
+      const fwdX = smp.dir.x;
+      const fwdZ = smp.dir.z;
+      const leftX = fwdZ;
+      const leftZ = -fwdX;
+      const cx = smp.pos.x + leftX * (sp.lat || 0);
+      const cz = smp.pos.z + leftZ * (sp.lat || 0);
+      const y = sp.y || 0.081;
+      const hw = (sp.len || 4.8) * 0.5;
+      const hh = (sp.wid || 2.1) * 0.5;
+
+      // Quad: Canvas +X -> fwd, Canvas -Y (top, v1) -> +left, Canvas +Y (bot, v0) -> -left
+      const p00 = [cx - fwdX * hw - leftX * hh, y, cz - fwdZ * hw - leftZ * hh]; // bot-left (u0, v0)
+      const p10 = [cx + fwdX * hw - leftX * hh, y, cz + fwdZ * hw - leftZ * hh]; // bot-right (u1, v0)
+      const p11 = [cx + fwdX * hw + leftX * hh, y, cz + fwdZ * hw + leftZ * hh]; // top-right (u1, v1)
+      const p01 = [cx - fwdX * hw + leftX * hh, y, cz - fwdZ * hw + leftZ * hh]; // top-left (u0, v1)
+
+      pos.push(...p00, ...p10, ...p11, ...p01);
+      for (let n = 0; n < 4; n++) norm.push(0, 1, 0);
+
+      const tile = sp.tile || 0;
+      const col = tile % 3;
+      const row = Math.floor(tile / 3);
+      const u0 = col / 3 + 0.008;
+      const u1 = (col + 1) / 3 - 0.008;
+      const v1 = 1 - row / 2 - 0.01;
+      const v0 = 1 - (row + 1) / 2 + 0.01;
+      uvs.push(u0, v0, u1, v0, u1, v1, u0, v1);
+      idx.push(vOff, vOff + 1, vOff + 2, vOff, vOff + 2, vOff + 3);
+      vOff += 4;
+    }
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute("normal", new THREE.Float32BufferAttribute(norm, 3));
+    geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+    geo.setIndex(idx);
+    const mat = new THREE.MeshBasicMaterial({
+      map: makeArrowAtlasTexture(),
+      transparent: true,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -3,
+      polygonOffsetUnits: -3,
+    });
+    return new THREE.Mesh(geo, mat);
+  }
+
+  // 2x2 Atlas Texture for 4 Green 3D RPPJ Overhead Gantries (1 Single Draw Call!)
+  function makeRppjAtlasTexture(entries) {
+    const cvs = document.createElement("canvas");
+    cvs.width = 1024;
+    cvs.height = 512;
+    const ctx = cvs.getContext("2d");
+    entries.slice(0, 4).forEach((ent, i) => {
+      const ox = (i % 2) * 512;
+      const oy = Math.floor(i / 2) * 256;
+      ctx.save();
+      ctx.translate(ox, oy);
+      ctx.fillStyle = "#065f46";
+      ctx.fillRect(0, 0, 512, 256);
+      ctx.strokeStyle = "#f8fafc";
+      ctx.lineWidth = 8;
+      ctx.strokeRect(10, 10, 492, 236);
+      ctx.fillStyle = "#f8fafc";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.font = "900 28px Calibri, Segoe UI, sans-serif";
+      ctx.fillText(ent.line1, 28, 72);
+      ctx.font = "700 20px Calibri, Segoe UI, sans-serif";
+      ctx.fillStyle = "#d1fae5";
+      ctx.fillText(ent.sub1, 28, 106);
+      ctx.strokeStyle = "rgba(255,255,255,0.45)";
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(26, 134); ctx.lineTo(486, 134); ctx.stroke();
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "900 28px Calibri, Segoe UI, sans-serif";
+      ctx.fillText(ent.line2, 28, 168);
+      ctx.font = "700 20px Calibri, Segoe UI, sans-serif";
+      ctx.fillStyle = "#fde68a";
+      ctx.fillText(ent.sub2, 28, 202);
+      ctx.restore();
+    });
+    const tex = new THREE.CanvasTexture(cvs);
+    tex.anisotropy = 4;
+    return tex;
+  }
+
   function makeClockFaceTexture() {
     const cvs = document.createElement("canvas");
     cvs.width = 256;
@@ -784,6 +956,7 @@
       zebraMeta: [],
       rhkStopMeta: {},
       labelAnchors: [],
+      directionAnchors: [],
     };
 
     const upCutoutPoly = geomData?.underpass_cutout_poly || null;
@@ -939,6 +1112,35 @@
     addSolidLineAlongHelper(refs.siliwangiCenterDoubleGroup, helpers.siliwangiEast, 58, helpers.siliwangiEast.totalLen - 6, 0.14, 0.14, 0.077, markYellowMat);
     scene.add(markingsGrp, refs.atGradeRampMarkingsGroup, refs.siliwangiCenterSingleGroup, refs.siliwangiCenterDoubleGroup);
 
+    // 4B. PM 34/2014 Pavement Lane Arrows (1 Single Batched Draw Call!)
+    const arrowSpecs = [
+      // Margonda SB approach (3 lanes before RHK)
+      { helper: helpers.margondaSB, s: helpers.margondaSB.totalLen - 52, lat: 0.2, tile: 0 },
+      { helper: helpers.margondaSB, s: helpers.margondaSB.totalLen - 84, lat: 0.2, tile: 0 },
+      { helper: helpers.margondaSB, s: helpers.margondaSB.totalLen - 52, lat: -2.35, tile: 0 },
+      { helper: helpers.margondaSB, s: helpers.margondaSB.totalLen - 84, lat: -2.35, tile: 0 },
+      { helper: helpers.margondaSB, s: helpers.margondaSB.totalLen - 52, lat: 2.95, tile: 1 },
+      { helper: helpers.margondaSB, s: helpers.margondaSB.totalLen - 84, lat: 2.95, tile: 1 },
+      // Kartini NB approach (2 lanes before stop line)
+      { helper: helpers.kartiniNB, s: helpers.kartiniNB.totalLen - 44, lat: 1.45, tile: 0 },
+      { helper: helpers.kartiniNB, s: helpers.kartiniNB.totalLen - 76, lat: 1.45, tile: 0 },
+      { helper: helpers.kartiniNB, s: helpers.kartiniNB.totalLen - 44, lat: -1.45, tile: 3 },
+      { helper: helpers.kartiniNB, s: helpers.kartiniNB.totalLen - 76, lat: -1.45, tile: 3 },
+      // Siliwangi WB approach & Free Left Slip Lane
+      { helper: helpers.siliwangiMouthWB, s: 24, lat: -0.25, tile: 2 },
+      { helper: helpers.siliwangiBKi, s: helpers.siliwangiBKi.totalLen * 0.48, lat: 0, tile: 1 },
+      { helper: helpers.siliwangiEast, s: 120, lat: 1.85, tile: 0 },
+      // Margonda NB & Underpass Ramp Merge Arrows
+      { helper: helpers.margondaNB, s: 64, lat: 0.0, tile: 0 },
+      { helper: helpers.margondaNB, s: sMergeOnMargondaNB - 28, lat: 1.45, tile: 5 },
+      { helper: helpers.margondaNB, s: sMergeOnMargondaNB + 75, lat: -2.15, tile: 0 },
+      { helper: helpers.margondaNB, s: sMergeOnMargondaNB + 75, lat: 2.35, tile: 0 },
+      { helper: helpers.upRamp, s: helpers.upRamp.totalLen - 28, lat: -1.65, tile: 5 },
+      { helper: helpers.upRamp, s: helpers.upRamp.totalLen - 28, lat: 1.65, tile: 0 },
+    ];
+    const arrowMesh = buildPavementArrowsMesh(arrowSpecs);
+    if (arrowMesh) markingsGrp.add(arrowMesh);
+
     // 5. MEDIANS & WATER BARRIERS (Satellite-Exact Positions across 500 m, InstancedMesh Batched!)
     const medMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.72 });
     const medTurfMat = new THREE.MeshStandardMaterial({ color: 0x2f855a, roughness: 0.88 });
@@ -1038,8 +1240,8 @@
       (idxSw++ % 2 === 0 ? wbOrangeBucket : wbWhiteBucket).push(wbDummy.matrix.clone());
     }
     pushExtrudedWallMatrices(permMedBucket, silWbH, 0, 0.85, 0.34, () => 0.05);
-    flushBoxBucket(scene, medConcreteBucket, medMat);
-    flushBoxBucket(scene, medTurfBucket, medTurfMat);
+    medConcreteBucket.forEach((mtx) => staticLandmarkParts.push({ geo: UNIT_BOX_GEO, color: 0xe2e8f0, parentMatrix: mtx }));
+    medTurfBucket.forEach((mtx) => staticLandmarkParts.push({ geo: UNIT_BOX_GEO, color: 0x2f855a, parentMatrix: mtx }));
     flushBoxBucket(refs.permanentMedianGroup, permMedBucket, medMat);
     flushBoxBucket(refs.waterBarrierGroup, wbOrangeBucket, wbMat, false);
     flushBoxBucket(refs.waterBarrierGroup, wbWhiteBucket, wbWhiteMat, false);
@@ -1117,8 +1319,8 @@
     scene.add(createTexturedRibbon3D(louverH, 8.2, texUnderpass2Lane, 0.06, -1.6));
     pushExtrudedWallMatrices(retWallBucket, louverH, -4.5, 0.52, 1.4, () => -1.7);
     pushExtrudedWallMatrices(retWallBucket, louverH, 4.5, 0.52, 1.4, () => -1.7);
-    flushBoxBucket(scene, retWallBucket, retWallMat);
-    flushBoxBucket(scene, railMetalBucket, railMetalMat);
+    retWallBucket.forEach((mtx) => staticLandmarkParts.push({ geo: UNIT_BOX_GEO, color: 0xcbd5e1, parentMatrix: mtx }));
+    railMetalBucket.forEach((mtx) => staticLandmarkParts.push({ geo: UNIT_BOX_GEO, color: 0x334155, parentMatrix: mtx }));
     const numRibs = 18;
     const ribInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.95, 0.65, 9.6), louverMat, numRibs);
     const ribDummy = new THREE.Object3D();
@@ -1669,20 +1871,20 @@
     // 11D-North: Connect Flyover North Ramp Mouth (s = FO_NORTH_RAMP_S) seamlessly out to s = FO_NORTH_RAMP_S + 88m on Margonda
     const sMargStart = Math.max(30, helpers.margMedian.closestS(foCoords[0][0], foCoords[0][1]));
     const sMargEnd = Math.min(helpers.margMedian.totalLen - 8, sMargStart + 88);
-    // Flush asphalt transition apron (first 16m outward from ramp threshold)
+    // Flush asphalt transition apron reaching straight to concrete median nose (ZERO grass strip gap!)
     const apronNCrds = [];
-    for (let s = sMargStart - 2; s <= Math.min(helpers.margMedian.totalLen - 8, sMargStart + 16); s += 3) {
+    for (let s = sMargStart - 2; s <= Math.min(helpers.margMedian.totalLen - 8, sMargStart + 24); s += 3) {
       const smp = helpers.margMedian.sampleAtS(s);
       apronNCrds.push([smp.pos.x, -smp.pos.z]);
     }
     const apronNMesh = createSolidRibbon(apronNCrds, 13.8, 0.067, foApronMat);
     if (apronNMesh) refs.flyoverGroup.add(apronNMesh);
-    // Center double-yellow median connector across ramp touchdown threshold
-    addVariableSolidLine(refs.flyoverGroup, helpers.margMedian, sMargStart - 2, sMargStart + 20, () => 0.16, 0.16, 0.082, foMarkYellowMat);
-    addVariableSolidLine(refs.flyoverGroup, helpers.margMedian, sMargStart - 2, sMargStart + 20, () => -0.16, 0.16, 0.082, foMarkYellowMat);
-    // Outer solid white edge tapers (left SB +6.41m -> +6.0m, right NB -6.41m -> -3.8m gore split)
-    addVariableSolidLine(refs.flyoverGroup, helpers.margMedian, sMargStart - 1, sMargStart + 36, (f) => lerp(6.41, 1.15, f), 0.22, 0.083, foMarkWhiteMat);
-    addVariableSolidLine(refs.flyoverGroup, helpers.margMedian, sMargStart - 1, sMargStart + 36, (f) => lerp(-6.41, -1.15, f), 0.22, 0.083, foMarkWhiteMat);
+    // Center double-yellow median flares smoothly around the concrete median nose
+    addVariableSolidLine(refs.flyoverGroup, helpers.margMedian, sMargStart - 2, sMargStart + 22, (f) => lerp(0.16, 0.62, Math.max(0, (f - 0.5) * 2)), 0.16, 0.082, foMarkYellowMat);
+    addVariableSolidLine(refs.flyoverGroup, helpers.margMedian, sMargStart - 2, sMargStart + 22, (f) => -lerp(0.16, 0.62, Math.max(0, (f - 0.5) * 2)), 0.16, 0.082, foMarkYellowMat);
+    // Outer solid white edge lines stay along outer pavement edge (NEVER crossing traffic lanes!)
+    addVariableSolidLine(refs.flyoverGroup, helpers.margMedian, sMargStart - 1, sMargStart + 24, (f) => lerp(6.41, 6.75, f), 0.22, 0.083, foMarkWhiteMat);
+    addVariableSolidLine(refs.flyoverGroup, helpers.margMedian, sMargStart - 1, sMargStart + 24, (f) => lerp(-6.41, -6.75, f), 0.22, 0.083, foMarkWhiteMat);
     // Continuous dashed lane dividers matching Flyover (+3.40m NB West, -3.40m SB East) blending seamlessly into outer surface lanes!
     addVariableDashedLine(foMarkBucket, helpers.margMedian, sMargStart, sMargEnd, (f) => lerp(3.40, 4.40, f), 3.2, 4.2, 0.16, 0.083);
     addVariableDashedLine(foMarkBucket, helpers.margMedian, sMargStart, sMargEnd, (f) => lerp(-3.40, -2.98, f), 3.2, 4.2, 0.16, 0.083);
@@ -1692,16 +1894,16 @@
     const sKartStart = Math.max(30, helpers.kartMedian.closestS(lastFoPt[0], lastFoPt[1]));
     const sKartEnd = Math.min(helpers.kartMedian.totalLen - 8, sKartStart + 88);
     const apronSCrds = [];
-    for (let s = sKartStart - 2; s <= Math.min(helpers.kartMedian.totalLen - 8, sKartStart + 16); s += 3) {
+    for (let s = sKartStart - 2; s <= Math.min(helpers.kartMedian.totalLen - 8, sKartStart + 24); s += 3) {
       const smp = helpers.kartMedian.sampleAtS(s);
       apronSCrds.push([smp.pos.x, -smp.pos.z]);
     }
     const apronSMesh = createSolidRibbon(apronSCrds, 13.8, 0.067, foApronMat);
     if (apronSMesh) refs.flyoverGroup.add(apronSMesh);
-    addVariableSolidLine(refs.flyoverGroup, helpers.kartMedian, sKartStart - 2, sKartStart + 16, () => 0.16, 0.16, 0.082, foMarkYellowMat);
-    addVariableSolidLine(refs.flyoverGroup, helpers.kartMedian, sKartStart - 2, sKartStart + 16, () => -0.16, 0.16, 0.082, foMarkYellowMat);
-    addVariableSolidLine(refs.flyoverGroup, helpers.kartMedian, sKartStart - 1, sKartStart + 36, (f) => lerp(6.41, 1.15, f), 0.22, 0.083, foMarkWhiteMat);
-    addVariableSolidLine(refs.flyoverGroup, helpers.kartMedian, sKartStart - 1, sKartStart + 36, (f) => lerp(-6.41, -1.15, f), 0.22, 0.083, foMarkWhiteMat);
+    addVariableSolidLine(refs.flyoverGroup, helpers.kartMedian, sKartStart - 2, sKartStart + 20, (f) => lerp(0.16, 0.58, Math.max(0, (f - 0.5) * 2)), 0.16, 0.082, foMarkYellowMat);
+    addVariableSolidLine(refs.flyoverGroup, helpers.kartMedian, sKartStart - 2, sKartStart + 20, (f) => -lerp(0.16, 0.58, Math.max(0, (f - 0.5) * 2)), 0.16, 0.082, foMarkYellowMat);
+    addVariableSolidLine(refs.flyoverGroup, helpers.kartMedian, sKartStart - 1, sKartStart + 24, (f) => lerp(6.41, 6.65, f), 0.22, 0.083, foMarkWhiteMat);
+    addVariableSolidLine(refs.flyoverGroup, helpers.kartMedian, sKartStart - 1, sKartStart + 24, (f) => lerp(-6.41, -6.65, f), 0.22, 0.083, foMarkWhiteMat);
     addVariableDashedLine(foMarkBucket, helpers.kartMedian, sKartStart, sKartEnd, (f) => lerp(3.40, 4.65, f), 3.2, 4.2, 0.16, 0.083);
     addVariableDashedLine(foMarkBucket, helpers.kartMedian, sKartStart, sKartEnd, (f) => lerp(-3.40, -3.67, f), 3.2, 4.2, 0.16, 0.083);
     flushPlaneBucket(refs.flyoverGroup, foMarkBucket, foMarkWhiteMat);
@@ -1829,12 +2031,88 @@
       { geo: UNIT_BOX_GEO, sx: 0.65, sy: 5.0, sz: 0.65, x: 4.2, y: 2.5, color: 0xf8fafc, parentMatrix: shellMat4 }
     );
 
-    // Flush ALL static landmarks, gantries, sidewalk pads, bridge & Tugu Jam body into ONE single Mesh draw call!
-    scene.add(mergeStaticPartsToMesh(staticLandmarkParts, 0.65, 0.12));
+    // 12B. 4 GREEN 3D RPPJ OVERHEAD CANTILEVER SIGNS (Poles in staticLandmarkParts, Faces in 1 Single Atlas Draw Call!)
+    const rppjSpecs = [
+      {
+        helper: helpers.margondaSB, s: helpers.margondaSB.totalLen - 78, latPost: 5.8, armDir: -1,
+        line1: "↓  JL. RAYA KARTINI", sub1: "St. Depok Lama · GDC · Citayam",
+        line2: "←  JL. SILIWANGI", sub2: "RS Hermina · Jemb. Panus · Sukmajaya",
+      },
+      {
+        helper: helpers.kartiniNB, s: helpers.kartiniNB.totalLen - 72, latPost: -5.2, armDir: 1,
+        line1: "↑  JL. MARGONDA RAYA", sub1: "Balai Kota · ITC Depok · UI · Jakarta",
+        line2: "→  JL. SILIWANGI", sub2: "RS Hermina · Jemb. Panus · Sukmajaya",
+      },
+      {
+        helper: helpers.siliwangiEast, s: 58, latPost: -5.2, armDir: -1, flipHeading: true,
+        line1: "→  JL. MARGONDA RAYA", sub1: "Balai Kota · Depok Baru · Jakarta",
+        line2: "←  JL. RAYA KARTINI", sub2: "Belok Kiri Langsung · GDC · Citayam",
+      },
+      {
+        helper: helpers.margondaNB, s: sMergeOnMargondaNB - 12, latPost: 6.4, armDir: -1,
+        line1: "↑  JL. MARGONDA RAYA", sub1: "Balai Kota · UI · Jakarta",
+        line2: "↗  PENYATUAN UNDERPASS", sub2: "Dari Jl. Dewi Sartika · Zipper Merge",
+      },
+    ];
+    const rppjPos = [], rppjNorm = [], rppjUv = [], rppjIdx = [];
+    let rppjV = 0;
+    const rppjTmpMat = new THREE.Matrix4();
+    const rppjBoxGeo = new THREE.PlaneGeometry(5.6, 2.2);
+    rppjSpecs.forEach((rp, ti) => {
+      const smp = rp.helper.sampleAtS(Math.max(8, Math.min(rp.helper.totalLen - 8, rp.s)));
+      const dX = rp.flipHeading ? -smp.dir.x : smp.dir.x;
+      const dZ = rp.flipHeading ? -smp.dir.z : smp.dir.z;
+      const leftX = dZ;
+      const leftZ = -dX;
+      const postPos = new THREE.Vector3(smp.pos.x + leftX * rp.latPost, 0, smp.pos.z + leftZ * rp.latPost);
+      const rotY = rotYFromTangent(dX, dZ);
+      const rpMat4 = makeGroupMatrix(postPos, rotY);
+      const armZ = rp.armDir * 2.6;
+      staticLandmarkParts.push(
+        { geo: UNIT_BOX_GEO, sx: 0.28, sy: 6.8, sz: 0.28, y: 3.4, color: 0x334155, parentMatrix: rpMat4 },
+        { geo: UNIT_BOX_GEO, sx: 0.22, sy: 0.22, sz: 5.4, y: 6.65, z: armZ, color: 0x334155, parentMatrix: rpMat4 },
+        { geo: UNIT_BOX_GEO, sx: 0.16, sy: 2.32, sz: 5.75, y: 6.1, z: armZ * 1.15, color: 0x064e3b, parentMatrix: rpMat4 }
+      );
+      // Sign face oriented toward oncoming drivers (-X in local rotY frame -> rotation.y = -PI/2)
+      const faceLocal = new THREE.Object3D();
+      faceLocal.position.set(-0.11, 6.1, armZ * 1.15);
+      faceLocal.rotation.y = -Math.PI / 2;
+      faceLocal.updateMatrix();
+      rppjTmpMat.multiplyMatrices(rpMat4, faceLocal.matrix);
+      const fGeo = rppjBoxGeo.clone();
+      fGeo.applyMatrix4(rppjTmpMat);
+      const pAttr = fGeo.attributes.position;
+      const nAttr = fGeo.attributes.normal;
+      const uAttr = fGeo.attributes.uv;
+      const col = ti % 2;
+      const row = Math.floor(ti / 2);
+      const u0 = col * 0.5 + 0.004, u1 = (col + 1) * 0.5 - 0.004;
+      const v1 = 1 - row * 0.5 - 0.006, v0 = 1 - (row + 1) * 0.5 + 0.006;
+      for (let k = 0; k < pAttr.count; k++) {
+        rppjPos.push(pAttr.getX(k), pAttr.getY(k), pAttr.getZ(k));
+        rppjNorm.push(nAttr.getX(k), nAttr.getY(k), nAttr.getZ(k));
+        rppjUv.push(u0 + uAttr.getX(k) * (u1 - u0), v0 + uAttr.getY(k) * (v1 - v0));
+      }
+      const fIdx = fGeo.index;
+      for (let k = 0; k < fIdx.count; k++) rppjIdx.push(rppjV + fIdx.getX(k));
+      rppjV += pAttr.count;
+      fGeo.dispose();
+    });
+    rppjBoxGeo.dispose();
+    if (rppjV > 0) {
+      const rGeo = new THREE.BufferGeometry();
+      rGeo.setAttribute("position", new THREE.Float32BufferAttribute(rppjPos, 3));
+      rGeo.setAttribute("normal", new THREE.Float32BufferAttribute(rppjNorm, 3));
+      rGeo.setAttribute("uv", new THREE.Float32BufferAttribute(rppjUv, 2));
+      rGeo.setIndex(rppjIdx);
+      const rMat = new THREE.MeshBasicMaterial({ map: makeRppjAtlasTexture(rppjSpecs) });
+      scene.add(new THREE.Mesh(rGeo, rMat));
+    }
+
     tuguConeGeo.dispose();
     ppRoofCone.dispose();
 
-    // 13. PJU LED STREETLIGHTS + NIGHT ADDITIVE LIGHT POOLS & VOLUMETRIC CONES (InstancedMesh, Balanced Visibility!)
+    // 13. PJU LED STREETLIGHTS (Poles & arms merged into staticLandmarkParts -> ZERO extra draw calls!) + NIGHT GLOW
     refs.pjuLampMat = new THREE.MeshBasicMaterial({ color: 0xfef3c7 });
     const pjuSpecs = [];
     function queuePjuPole(pos3, rotY, dualArm = false) {
@@ -1870,15 +2148,13 @@
     refs.pjuPositions = pjuSpecs;
     if (pjuSpecs.length > 0) {
       const pDummy = new THREE.Object3D();
-      const poleInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.09, 0.13, 7.2, 6), poleMat, pjuSpecs.length);
-      const armList = [];
       const lampList = [];
-      pjuSpecs.forEach((sp, i) => {
+      pjuSpecs.forEach((sp) => {
         pDummy.position.set(sp.pos.x, sp.pos.y + 3.6, sp.pos.z);
         pDummy.rotation.set(0, sp.rotY, 0);
-        pDummy.scale.set(1, 1, 1);
+        pDummy.scale.set(0.20, 7.2, 0.20);
         pDummy.updateMatrix();
-        poleInst.setMatrixAt(i, pDummy.matrix);
+        staticLandmarkParts.push({ geo: UNIT_BOX_GEO, color: 0x334155, parentMatrix: pDummy.matrix.clone() });
 
         const armSides = sp.dualArm ? [1, -1] : [1];
         for (const sgn of armSides) {
@@ -1890,20 +2166,13 @@
           pDummy.rotation.set(0, sp.rotY, 0);
           pDummy.scale.set(0.12, 0.10, 2.2);
           pDummy.updateMatrix();
-          armList.push(pDummy.matrix.clone());
+          staticLandmarkParts.push({ geo: UNIT_BOX_GEO, color: 0x334155, parentMatrix: pDummy.matrix.clone() });
 
           const lx = sp.pos.x + sinR * (2.0 * sgn);
           const lz = sp.pos.z + cosR * (2.0 * sgn);
           lampList.push({ x: lx, y: sp.pos.y + 6.96, z: lz, groundY: Math.max(0.098, sp.pos.y + 0.098), rotY: sp.rotY });
         }
       });
-      poleInst.instanceMatrix.needsUpdate = true;
-      scene.add(poleInst);
-
-      const armInst = new THREE.InstancedMesh(UNIT_BOX_GEO, poleMat, armList.length);
-      armList.forEach((mtx, i) => armInst.setMatrixAt(i, mtx));
-      armInst.instanceMatrix.needsUpdate = true;
-      scene.add(armInst);
 
       const lampInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.38, 0.16, 0.82), refs.pjuLampMat, lampList.length);
       refs.pjuPoolMat = new THREE.MeshBasicMaterial({
@@ -1934,7 +2203,13 @@
         side: THREE.DoubleSide,
       });
 
-      const poolInst = new THREE.InstancedMesh(UNIT_PLANE_GEO, refs.pjuPoolMat, lampList.length);
+      const lmExtraPools = [
+        { p: pt(shellPos.dx, shellPos.dy, 0.11), s: 24.0 },
+        { p: pt(interPos.dx, interPos.dy, 0.11), s: 26.0 },
+        { p: pt(posPos.dx, posPos.dy, 0.11), s: 12.0 },
+        { p: pt(tuguPos.dx, tuguPos.dy, 0.34), s: 14.0 },
+      ];
+      const poolInst = new THREE.InstancedMesh(UNIT_PLANE_GEO, refs.pjuPoolMat, lampList.length + lmExtraPools.length);
       const coneGeo = new THREE.CylinderGeometry(0.32, 5.4, 6.85, 12, 1, true);
       const coneInst = new THREE.InstancedMesh(coneGeo, refs.pjuConeMat, lampList.length);
       const bulbInst = new THREE.InstancedMesh(new THREE.SphereGeometry(0.46, 8, 6), refs.pjuBulbGlowMat, lampList.length);
@@ -1963,6 +2238,13 @@
         pDummy.updateMatrix();
         bulbInst.setMatrixAt(i, pDummy.matrix);
       });
+      lmExtraPools.forEach((ep, k) => {
+        pDummy.position.copy(ep.p);
+        pDummy.rotation.set(0, 0, 0);
+        pDummy.scale.set(ep.s, 1, ep.s);
+        pDummy.updateMatrix();
+        poolInst.setMatrixAt(lampList.length + k, pDummy.matrix);
+      });
       lampInst.instanceMatrix.needsUpdate = true;
       poolInst.instanceMatrix.needsUpdate = true;
       coneInst.instanceMatrix.needsUpdate = true;
@@ -1973,6 +2255,9 @@
       refs.pjuGlowGroup.visible = false;
       scene.add(refs.pjuGlowGroup);
     }
+
+    // Flush ALL static landmarks, medians, retaining walls, gantries, RPPJ & PJU poles into ONE single Mesh draw call!
+    scene.add(mergeStaticPartsToMesh(staticLandmarkParts, 0.65, 0.12));
 
     // 14. 1,300+ EXACT OSM BUILDING FOOTPRINTS + REALISTIC NIGHT LIT WINDOWS (1 Batched Mesh!)
     const wallPos = [], wallNorm = [], wallCol = [];
@@ -2134,26 +2419,6 @@
     lmGlowMesh.receiveShadow = false;
     refs.nightBuildingsGroup.add(lmGlowMesh);
 
-    // Warm ground spill pools beneath SPBU Shell, INTERAKSI SPACE, Pos Polisi & Tugu Jam
-    if (refs.pjuPoolMat) {
-      const lmPools = [
-        { p: pt(shellPos.dx, shellPos.dy, 0.11), s: 24.0 },
-        { p: pt(interPos.dx, interPos.dy, 0.11), s: 26.0 },
-        { p: pt(posPos.dx, posPos.dy, 0.11), s: 12.0 },
-        { p: pt(tuguPos.dx, tuguPos.dy, 0.34), s: 14.0 },
-      ];
-      const lmPoolInst = new THREE.InstancedMesh(UNIT_PLANE_GEO, refs.pjuPoolMat, lmPools.length);
-      const lmPDummy = new THREE.Object3D();
-      lmPools.forEach((lp, i) => {
-        lmPDummy.position.copy(lp.p);
-        lmPDummy.rotation.set(0, 0, 0);
-        lmPDummy.scale.set(lp.s, 1, lp.s);
-        lmPDummy.updateMatrix();
-        lmPoolInst.setMatrixAt(i, lmPDummy.matrix);
-      });
-      lmPoolInst.instanceMatrix.needsUpdate = true;
-      refs.nightBuildingsGroup.add(lmPoolInst);
-    }
     refs.nightBuildingsGroup.visible = false;
     scene.add(refs.nightBuildingsGroup);
 
@@ -2187,27 +2452,76 @@
       refs.krlTrainGroup
     );
 
-    // 16. VERIFIED TOPONYMY LABELS (Main vs Detail - Exact Satellite Positions!)
+    // 16. VERIFIED TOPONYMY LABELS (Calibrated Low-Elevation Anchors Directly Over Real Objects!)
     refs.labelAnchors = [
-      // Main tier (clear vertical separation from 3D Hotspot Pins!)
-      { text: "Simpang 3 Jl. Margonda - Jl. Siliwangi", pos: pt(juncXY[0] - 12, juncXY[1] + 18, 21.5), kind: "road", tier: "main" },
-      { text: "Tugu Jam Margonda (Pulau Segitiga)", pos: pt(tuguPos.dx + 4, tuguPos.dy - 6, 15.2), kind: "landmark", tier: "main" },
-      { text: "Underpass Dewi Sartika (1-Arah)", pos: pt(-24, 10, 6.0), kind: "road", tier: "main" },
-      { text: "Titik Merge Underpass (INTERAKSI SPACE)", pos: pt(mergeXY[0] + 10, mergeXY[1] + 22, 21.5), kind: "road", tier: "main" },
-      { text: "Jl. Margonda Raya (Utara)", pos: pt(158, 252, 8.5), kind: "road", tier: "main" },
-      { text: "Jl. Raya Kartini (Selatan 4/2-T)", pos: pt(-58, -145, 8.5), kind: "road", tier: "main" },
-      { text: "Jl. Siliwangi (4 -> 2/2-TT)", pos: pt(168, -31, 8.5), kind: "road", tier: "main" },
-      { text: "Rel Ganda KRL Jakarta Kota - Bogor", pos: pt(-158, -110, 10.5), kind: "road", tier: "main" },
+      // Main tier (ground-hugging proportional elevations 1.8m - 7.6m!)
+      { text: "Simpang 3 Jl. Margonda - Jl. Siliwangi", pos: pt(juncXY[0], juncXY[1], 3.0), kind: "road", tier: "main" },
+      { text: "Tugu Jam Margonda (Pulau Segitiga)", pos: pt(tuguPos.dx, tuguPos.dy, 7.6), kind: "landmark", tier: "main" },
+      { text: "Underpass Dewi Sartika (1-Arah)", pos: pt(-32, -4, 1.8), kind: "road", tier: "main" },
+      { text: "Titik Merge Underpass (INTERAKSI SPACE)", pos: pt(mergeXY[0], mergeXY[1], 3.0), kind: "road", tier: "main" },
+      { text: "Jl. Margonda Raya (Utara)", pos: pt(152, 240, 2.4), kind: "road", tier: "main" },
+      { text: "Jl. Raya Kartini (Selatan 4/2-T)", pos: pt(-50, -155, 2.4), kind: "road", tier: "main" },
+      { text: "Jl. Siliwangi (4 -> 2/2-TT)", pos: pt(168, -31, 2.4), kind: "road", tier: "main" },
+      { text: "Rel Ganda KRL Jakarta Kota - Bogor", pos: pt(-158, -110, 3.0), kind: "road", tier: "main" },
       // Detail tier
-      { text: "Pos Polisi & Tiang ATCS", pos: pt(posPos.dx, posPos.dy, 6.2), kind: "landmark", tier: "detail" },
-      { text: "Taman Ra. Tribhuana", pos: pt(-14, 22, 6.5), kind: "landmark", tier: "detail" },
-      { text: "Kisi Beton Mulut Underpass (Revo Billiard)", pos: pt(-72, -55, 6.5), kind: "landmark", tier: "detail" },
-      { text: "Zebra Cross INTERAKSI SPACE", pos: pt(82, 128, 6.5), kind: "landmark", tier: "detail" },
-      { text: "Bendung 1 Kalibaru (Kali Baru)", pos: pt(bendPos.dx, bendPos.dy, 6.5), kind: "landmark", tier: "detail" },
-      { text: "KPP Pratama Depok Sawangan", pos: pt(kppPos.dx, kppPos.dy, 12.5), kind: "landmark", tier: "detail" },
-      { text: "SPBU Shell Siliwangi", pos: pt(shellPos.dx, shellPos.dy, 8.0), kind: "landmark", tier: "detail" },
-      { text: "Kompleks Mardi Yuana (Utara Jl. Cempaka)", pos: pt(392, 42, 10.5), kind: "landmark", tier: "detail" },
-      { text: "U-Turn Aktif Kartini (Jl. Puri Permata)", pos: pt(-74, -252, 6.0), kind: "landmark", tier: "detail" },
+      { text: "Pos Polisi & Tiang ATCS", pos: pt(posPos.dx, posPos.dy, 3.4), kind: "landmark", tier: "detail" },
+      { text: "Taman Ra. Tribhuana", pos: pt(-14, 22, 2.2), kind: "landmark", tier: "detail" },
+      { text: "Kisi Beton Mulut Underpass (Revo Billiard)", pos: pt(-72, -55, 2.5), kind: "landmark", tier: "detail" },
+      { text: "Zebra Cross INTERAKSI SPACE", pos: pt(82, 128, 2.0), kind: "landmark", tier: "detail" },
+      { text: "Bendung 1 Kalibaru (Kali Baru)", pos: pt(bendPos.dx, bendPos.dy, 2.4), kind: "landmark", tier: "detail" },
+      { text: "KPP Pratama Depok Sawangan", pos: pt(kppPos.dx, kppPos.dy, 5.2), kind: "landmark", tier: "detail" },
+      { text: "SPBU Shell Siliwangi", pos: pt(shellPos.dx, shellPos.dy, 4.2), kind: "landmark", tier: "detail" },
+      { text: "Kompleks Mardi Yuana (Utara Jl. Cempaka)", pos: pt(392, 42, 4.5), kind: "landmark", tier: "detail" },
+      { text: "U-Turn Aktif Kartini (Jl. Puri Permata)", pos: pt(-74, -252, 2.2), kind: "landmark", tier: "detail" },
+    ];
+
+    // 17. GOOGLE-MAPS-VERIFIED CORRIDOR DIRECTION BADGES ("Ke Arah Jalan ...")
+    refs.directionAnchors = [
+      {
+        id: "dir_north",
+        arrow: "↑",
+        title: "Ke Arah Jl. Margonda Raya",
+        sub: "Balai Kota · UI · Jakarta",
+        pos: pt(215, 345, 2.4),
+        camPos: [235, 78, -265],
+        camTgt: [195, 0, -335],
+      },
+      {
+        id: "dir_south",
+        arrow: "↓",
+        title: "Ke Arah Jl. Raya Kartini",
+        sub: "St. Depok Lama · GDC · Citayam",
+        pos: pt(-64, -360, 2.4),
+        camPos: [-12, 82, 425],
+        camTgt: [-60, 0, 340],
+      },
+      {
+        id: "dir_east",
+        arrow: "→",
+        title: "Ke Arah Jl. Siliwangi",
+        sub: "RS Hermina · Jemb. Panus · Sukmajaya",
+        pos: pt(330, -61, 2.4),
+        camPos: [255, 76, 130],
+        camTgt: [320, 0, 58],
+      },
+      {
+        id: "dir_west_in",
+        arrow: "→",
+        title: "Dari Jl. Dewi Sartika / Sawangan",
+        sub: "Masuk Underpass (1-Arah)",
+        pos: pt(-340, -60, 2.4),
+        camPos: [-395, 72, 135],
+        camTgt: [-310, 0, 60],
+      },
+      {
+        id: "dir_up_out",
+        arrow: "↗",
+        title: "Keluar Underpass Dewi Sartika",
+        sub: "1-Arah ke Jl. Margonda Raya",
+        pos: pt(-24, 14, 2.2),
+        camPos: [-85, 52, 65],
+        camTgt: [12, 0, -40],
+      },
     ];
 
     return refs;

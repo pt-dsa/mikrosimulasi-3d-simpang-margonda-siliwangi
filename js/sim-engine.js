@@ -120,6 +120,91 @@
     return new THREE.CanvasTexture(cvs);
   }
 
+  /* ------------------------------------------------------------------------
+     Procedural Contoured Vehicle Builder Helpers (Low-Poly Extrude + Alloy Wheels)
+     ------------------------------------------------------------------------ */
+  function makeSideProfileGeo(pts2D, width, bevel = 0.035) {
+    const shape = new THREE.Shape();
+    for (let i = 0; i < pts2D.length; i++) {
+      const [z, y] = pts2D[i];
+      if (i === 0) shape.moveTo(z, y);
+      else shape.lineTo(z, y);
+    }
+    shape.closePath();
+    const coreW = Math.max(0.06, width - bevel * 2);
+    const geo = new THREE.ExtrudeGeometry(shape, {
+      depth: coreW,
+      bevelEnabled: bevel > 0.005,
+      bevelThickness: bevel,
+      bevelSize: bevel,
+      bevelSegments: 1,
+      curveSegments: 2,
+      steps: 1,
+    });
+    geo.translate(0, 0, -coreW * 0.5);
+    // Rotate -90deg around Y so Shape.x -> +Z (vehicle forward) and Shape.y -> +Y (up)
+    geo.rotateY(-Math.PI / 2);
+    geo.computeVertexNormals();
+    return geo;
+  }
+
+  function makeWheelParts(radius, tireW, hx, zs, yCenter, rimColor = 0xcbd5e1) {
+    const tireGeo = new THREE.CylinderGeometry(radius, radius, tireW, 12);
+    tireGeo.rotateZ(Math.PI / 2);
+    const rimGeo = new THREE.CylinderGeometry(radius * 0.58, radius * 0.58, tireW + 0.018, 10);
+    rimGeo.rotateZ(Math.PI / 2);
+    const hubGeo = new THREE.CylinderGeometry(radius * 0.22, radius * 0.22, tireW + 0.03, 8);
+    hubGeo.rotateZ(Math.PI / 2);
+    const arr = [];
+    for (const sx of [-hx, hx]) {
+      for (const sz of zs) {
+        arr.push({ geo: tireGeo, x: sx, y: yCenter, z: sz, color: 0x111827 });
+        arr.push({ geo: rimGeo, x: sx, y: yCenter, z: sz, color: rimColor });
+        arr.push({ geo: hubGeo, x: sx, y: yCenter, z: sz, color: 0x334155 });
+      }
+    }
+    return arr;
+  }
+
+  function makeMotoWheelParts(radius, tireW, zs, yCenter, rimColor = 0x334155) {
+    const tireGeo = new THREE.CylinderGeometry(radius, radius, tireW, 12);
+    tireGeo.rotateZ(Math.PI / 2);
+    const rimGeo = new THREE.CylinderGeometry(radius * 0.56, radius * 0.56, tireW + 0.015, 10);
+    rimGeo.rotateZ(Math.PI / 2);
+    const arr = [];
+    for (const sz of zs) {
+      arr.push({ geo: tireGeo, x: 0, y: yCenter, z: sz, color: 0x111827 });
+      arr.push({ geo: rimGeo, x: 0, y: yCenter, z: sz, color: rimColor });
+    }
+    return arr;
+  }
+
+  function makeRiderParts(seatY, leanFwd, jacketColor, helmetColor, handleZ, handleY) {
+    const torsoGeo = new THREE.BoxGeometry(0.38, 0.48, 0.24);
+    const armGeo = new THREE.BoxGeometry(0.10, 0.36, 0.10);
+    const legGeo = new THREE.BoxGeometry(0.13, 0.38, 0.14);
+    const headGeo = new THREE.SphereGeometry(0.175, 9, 7);
+    const visorGeo = new THREE.BoxGeometry(0.24, 0.10, 0.10);
+    const torsoY = seatY + 0.32;
+    const torsoZ = -0.14;
+    const headY = torsoY + 0.35;
+    const headZ = torsoZ + Math.sin(leanFwd) * 0.26;
+    return [
+      // Pelvis & Torso
+      { geo: new THREE.BoxGeometry(0.32, 0.16, 0.24), x: 0, y: seatY + 0.08, z: -0.18, color: 0x1e293b },
+      { geo: torsoGeo, x: 0, y: torsoY, z: torsoZ, rx: leanFwd, color: jacketColor },
+      // Arms reaching handlebar grips
+      { geo: armGeo, x: -0.22, y: (torsoY + 0.14 + handleY) * 0.5, z: (torsoZ + handleZ) * 0.5, rx: 0.95, ry: -0.12, color: jacketColor },
+      { geo: armGeo, x: 0.22, y: (torsoY + 0.14 + handleY) * 0.5, z: (torsoZ + handleZ) * 0.5, rx: 0.95, ry: 0.12, color: jacketColor },
+      // Legs resting on floorboard/pegs
+      { geo: legGeo, x: -0.15, y: seatY - 0.16, z: 0.04, rx: -0.45, color: 0x1e293b },
+      { geo: legGeo, x: 0.15, y: seatY - 0.16, z: 0.04, rx: -0.45, color: 0x1e293b },
+      // Helmet + dark tinted visor
+      { geo: headGeo, x: 0, y: headY, z: headZ, color: helmetColor },
+      { geo: visorGeo, x: 0, y: headY + 0.01, z: headZ + 0.14, color: 0x0f172a },
+    ];
+  }
+
   function initPool() {
     if (POOL.ready) return;
     POOL.ready = true;
@@ -161,9 +246,9 @@
       side: THREE.DoubleSide,
     });
 
-    // Color palettes for per-instance tinting (MP & SM)
-    m.mpPalette = [0xf8fafc, 0xcbd5e1, 0x475569, 0x1e293b, 0x991b1b, 0x1e3a8a].map((h) => new THREE.Color(h));
-    m.smPalette = [0x1e293b, 0xdc2626, 0x0284c7, 0xfacc15, 0xf8fafc].map((h) => new THREE.Color(h));
+    // Realistic Indonesian Color Palettes (per-instance tinted!)
+    m.mpPalette = [0xf8fafc, 0xcfd8e3, 0x4b5563, 0x1e293b, 0x881337, 0x1e3a8a, 0x7c5c43].map((h) => new THREE.Color(h));
+    m.smPalette = [0x1f2937, 0xdc2626, 0xf8fafc, 0x1d4ed8, 0x0f766e, 0xe7d8c9].map((h) => new THREE.Color(h));
 
     // Pedestrian materials
     m.pedShirts = [0x0284c7, 0xea580c, 0x16a34a, 0x9333ea, 0xe11d48, 0xf59e0b].map(
@@ -185,69 +270,198 @@
     m.krlLedRear = new THREE.MeshBasicMaterial({ color: 0xff1e1e });
     m.krlDestBoard = new THREE.MeshBasicMaterial({ color: 0xf97316 });
 
-    // Base Wheel primitives
-    const wCar = new THREE.CylinderGeometry(0.30, 0.30, 0.20, 8); wCar.rotateZ(Math.PI / 2);
-    const wHeavy = new THREE.CylinderGeometry(0.42, 0.42, 0.26, 8); wHeavy.rotateZ(Math.PI / 2);
-    const wSm = new THREE.CylinderGeometry(0.23, 0.23, 0.11, 7); wSm.rotateZ(Math.PI / 2);
+    // ------------------------------------------------------------------------
+    // 1. SEPEDA MOTOR (4 Varian Khas Indonesia: BeAT/Vario, NMAX/PCX, Scoopy/Fazzio, Supra/Gear)
+    // ------------------------------------------------------------------------
+    const barGeo = new THREE.BoxGeometry(0.60, 0.05, 0.06);
+    const mirrorStemGeo = new THREE.BoxGeometry(0.11, 0.08, 0.04);
+    const exhaustGeo = new THREE.CylinderGeometry(0.055, 0.065, 0.62, 8);
+    exhaustGeo.rotateX(Math.PI / 2);
 
-    const makeWheelParts = (wGeo, hx, zs, yc) => {
-      const arr = [];
-      for (const sx of [-hx, hx]) {
-        for (const sz of zs) arr.push({ geo: wGeo, x: sx, y: yc, z: sz, color: 0x111827 });
-      }
-      return arr;
-    };
-
-    // 1. SM (Sepeda Motor) - Split Painted Body + Trim/Rider
-    g.smBody = mergeColoredParts([
-      { geo: new THREE.BoxGeometry(0.42, 0.44, 1.50), y: 0.46, color: 0xffffff },
-      { geo: new THREE.BoxGeometry(0.48, 0.54, 0.40), y: 0.74, z: 0.50, color: 0xffffff },
+    // 1A. sm_compact (Honda BeAT / Vario - lincah meruncing)
+    g.smCompactBody = mergeColoredParts([
+      { geo: makeSideProfileGeo([[0.64, 0.38], [0.56, 0.92], [0.36, 0.96], [0.28, 0.36], [-0.66, 0.56], [-0.82, 0.74], [-0.42, 0.78], [0.22, 0.34]], 0.40, 0.025), color: 0xffffff },
+      { geo: new THREE.BoxGeometry(0.32, 0.14, 0.38), y: 0.96, z: 0.42, rx: -0.22, color: 0xffffff },
     ]);
-    g.smTrim = mergeColoredParts([
-      { geo: new THREE.BoxGeometry(0.64, 0.06, 0.07), y: 1.00, z: 0.42, color: 0x1e293b },
-      { geo: new THREE.BoxGeometry(0.42, 0.56, 0.32), y: 1.09, z: -0.06, rx: 0.14, color: 0x15803d },
-      { geo: new THREE.SphereGeometry(0.19, 7, 6), y: 1.52, z: -0.02, color: 0x111827 },
-      { geo: wSm, y: 0.23, z: 0.60, color: 0x111827 },
-      { geo: wSm, y: 0.23, z: -0.60, color: 0x111827 },
+    g.smCompactTrim = mergeColoredParts([
+      { geo: new THREE.BoxGeometry(0.32, 0.09, 0.64), y: 0.76, z: -0.22, color: 0x1e293b }, // Saddle
+      { geo: new THREE.BoxGeometry(0.34, 0.05, 0.46), y: 0.33, z: 0.02, color: 0x1e293b }, // Floorboard
+      { geo: barGeo, y: 1.01, z: 0.38, color: 0x111827 },
+      { geo: mirrorStemGeo, x: -0.24, y: 1.12, z: 0.38, color: 0x1e293b },
+      { geo: mirrorStemGeo, x: 0.24, y: 1.12, z: 0.38, color: 0x1e293b },
+      { geo: exhaustGeo, x: -0.22, y: 0.30, z: -0.38, color: 0x334155 },
+      ...makeMotoWheelParts(0.22, 0.11, [-0.62, 0.62], 0.22, 0x475569),
+      ...makeRiderParts(0.76, 0.16, 0x16a34a, 0x111827, 0.38, 1.01),
     ]);
 
-    // 2. MP (Mobil Pribadi / MPV) - Split Painted Body + Trim/Glass/Wheels
-    g.mpBody = mergeColoredParts([
-      { geo: new THREE.BoxGeometry(1.70, 0.62, 4.15), y: 0.60, color: 0xffffff },
-      { geo: new THREE.BoxGeometry(1.50, 0.56, 2.30), y: 1.16, z: -0.20, color: 0xffffff },
+    // 1B. sm_maxi (Yamaha NMAX / Honda PCX - bongsor + windshield gelap + jok bertingkat)
+    g.smMaxiBody = mergeColoredParts([
+      { geo: makeSideProfileGeo([[0.76, 0.40], [0.68, 0.98], [0.42, 1.04], [0.26, 0.38], [-0.74, 0.56], [-0.88, 0.78], [-0.46, 0.80], [0.24, 0.36]], 0.52, 0.03), color: 0xffffff },
+      { geo: new THREE.BoxGeometry(0.46, 0.16, 0.46), y: 0.76, z: -0.26, color: 0xffffff },
     ]);
-    g.mpTrim = mergeColoredParts([
-      { geo: new THREE.BoxGeometry(1.52, 0.42, 2.10), y: 1.14, z: -0.16, color: 0x1e3a5f },
-      { geo: new THREE.BoxGeometry(1.74, 0.22, 0.20), y: 0.42, z: 2.02, color: 0x1e293b },
-      ...makeWheelParts(wCar, 0.78, [-1.28, 1.28], 0.30),
+    g.smMaxiTrim = mergeColoredParts([
+      { geo: new THREE.BoxGeometry(0.36, 0.34, 0.06), y: 1.16, z: 0.54, rx: -0.42, color: 0x0f172a }, // Tall smoked windshield
+      { geo: new THREE.BoxGeometry(0.38, 0.11, 0.74), y: 0.79, z: -0.24, color: 0x111827 }, // Dual-step saddle
+      { geo: new THREE.BoxGeometry(0.44, 0.07, 0.52), y: 0.36, z: 0.04, color: 0x1e293b },
+      { geo: new THREE.BoxGeometry(0.68, 0.05, 0.06), y: 1.03, z: 0.38, color: 0x1e293b },
+      { geo: mirrorStemGeo, x: -0.28, y: 1.14, z: 0.42, color: 0x1e293b },
+      { geo: mirrorStemGeo, x: 0.28, y: 1.14, z: 0.42, color: 0x1e293b },
+      { geo: exhaustGeo, x: -0.27, y: 0.32, z: -0.44, color: 0x475569 },
+      ...makeMotoWheelParts(0.24, 0.14, [-0.68, 0.68], 0.24, 0xd4af37),
+      ...makeRiderParts(0.79, 0.10, 0x1e293b, 0xf8fafc, 0.38, 1.03),
     ]);
 
-    // 3. AU (Angkot Biru Depok) - Single Merged Colored Mesh!
+    // 1C. sm_retro (Honda Scoopy / Yamaha Fazzio - membulat retro + jok cokelat)
+    g.smRetroBody = mergeColoredParts([
+      { geo: makeSideProfileGeo([[0.64, 0.42], [0.62, 0.88], [0.40, 0.96], [0.24, 0.38], [-0.66, 0.52], [-0.80, 0.74], [-0.36, 0.76], [0.18, 0.34]], 0.48, 0.04), color: 0xffffff },
+    ]);
+    g.smRetroTrim = mergeColoredParts([
+      { geo: new THREE.BoxGeometry(0.35, 0.10, 0.62), y: 0.76, z: -0.22, color: 0x92400e }, // Retro tan saddle
+      { geo: new THREE.CylinderGeometry(0.10, 0.10, 0.10, 10), x: 0, y: 0.80, z: 0.63, rx: Math.PI / 2, color: 0xe2e8f0 }, // Round headlamp bezel
+      { geo: barGeo, y: 1.00, z: 0.38, color: 0x94a3b8 },
+      { geo: new THREE.CylinderGeometry(0.06, 0.06, 0.03, 10), x: -0.25, y: 1.13, z: 0.38, rx: Math.PI / 2, color: 0xcbd5e1 },
+      { geo: new THREE.CylinderGeometry(0.06, 0.06, 0.03, 10), x: 0.25, y: 1.13, z: 0.38, rx: Math.PI / 2, color: 0xcbd5e1 },
+      { geo: exhaustGeo, x: -0.23, y: 0.29, z: -0.38, color: 0x94a3b8 },
+      ...makeMotoWheelParts(0.21, 0.12, [-0.62, 0.62], 0.21, 0xe2e8f0),
+      ...makeRiderParts(0.76, 0.12, 0x0284c7, 0xe2e8f0, 0.38, 1.00),
+    ]);
+
+    // 1D. sm_bebek (Honda Supra X125 / Yamaha Gear - sayap ramping + roda 17")
+    g.smBebekBody = mergeColoredParts([
+      { geo: makeSideProfileGeo([[0.58, 0.56], [0.46, 0.94], [0.30, 0.92], [0.16, 0.44], [-0.66, 0.60], [-0.82, 0.78], [-0.30, 0.76], [0.22, 0.40]], 0.36, 0.025), color: 0xffffff },
+      { geo: new THREE.BoxGeometry(0.42, 0.34, 0.22), y: 0.66, z: 0.30, rx: -0.28, color: 0xffffff }, // Sayap fairing
+    ]);
+    g.smBebekTrim = mergeColoredParts([
+      { geo: new THREE.BoxGeometry(0.28, 0.09, 0.68), y: 0.77, z: -0.22, color: 0x111827 },
+      { geo: new THREE.BoxGeometry(0.16, 0.10, 0.30), y: 0.44, z: 0.64, rx: -0.25, color: 0x1e293b }, // Front fender
+      { geo: barGeo, y: 1.02, z: 0.38, color: 0x111827 },
+      { geo: exhaustGeo, x: -0.20, y: 0.31, z: -0.40, color: 0xcbd5e1 },
+      ...makeMotoWheelParts(0.24, 0.09, [-0.64, 0.64], 0.24, 0x94a3b8),
+      ...makeRiderParts(0.77, 0.18, 0x334155, 0x1e293b, 0.38, 1.02),
+    ]);
+
+    // ------------------------------------------------------------------------
+    // 2. MOBIL PRIBADI (4 Varian Indonesia: Avanza/Innova, BYD Atto 3 SUV, BYD Seal Sedan, Alphard)
+    // ------------------------------------------------------------------------
+    // 2A. mp_mpv (Avanza / Innova - 4.45m)
+    g.mpMpvBody = mergeColoredParts([
+      { geo: makeSideProfileGeo([[2.18, 0.28], [2.20, 0.72], [1.96, 0.88], [1.22, 1.02], [0.58, 1.62], [-1.72, 1.62], [-2.12, 1.04], [-2.18, 0.32]], 1.68, 0.045), color: 0xffffff },
+    ]);
+    g.mpMpvTrim = mergeColoredParts([
+      { geo: makeSideProfileGeo([[1.12, 1.04], [0.56, 1.56], [-1.62, 1.56], [-2.02, 1.06]], 1.54, 0.02), color: 0x162a45 }, // Side glass greenhouse
+      { geo: new THREE.BoxGeometry(1.44, 0.50, 2.38), y: 1.29, z: -0.42, color: 0x162a45 }, // Front/rear windshield tint
+      { geo: new THREE.BoxGeometry(1.18, 0.28, 0.08), y: 0.62, z: 2.20, color: 0x1e293b }, // Front grille
+      { geo: new THREE.BoxGeometry(1.68, 0.16, 0.14), y: 0.34, z: 2.16, color: 0x0f172a }, // Lower front lip
+      { geo: new THREE.BoxGeometry(1.68, 0.16, 0.14), y: 0.36, z: -2.16, color: 0x0f172a }, // Rear bumper
+      { geo: new THREE.BoxGeometry(0.18, 0.11, 0.12), x: -0.90, y: 1.06, z: 0.92, color: 0x1e293b }, // Left mirror
+      { geo: new THREE.BoxGeometry(0.18, 0.11, 0.12), x: 0.90, y: 1.06, z: 0.92, color: 0x1e293b }, // Right mirror
+      { geo: new THREE.BoxGeometry(0.07, 0.05, 1.85), x: -0.58, y: 1.65, z: -0.55, color: 0x334155 }, // Roof rail
+      { geo: new THREE.BoxGeometry(0.07, 0.05, 1.85), x: 0.58, y: 1.65, z: -0.55, color: 0x334155 },
+      ...makeWheelParts(0.32, 0.20, 0.78, [-1.34, 1.34], 0.32),
+    ]);
+
+    // 2B. mp_suv (BYD Atto 3 / SUV Kompak - 4.38m, cladding gelap & garis bahu tegas)
+    g.mpSuvBody = mergeColoredParts([
+      { geo: makeSideProfileGeo([[2.14, 0.34], [2.16, 0.80], [1.92, 0.98], [1.14, 1.08], [0.46, 1.66], [-1.52, 1.64], [-2.06, 1.08], [-2.14, 0.38]], 1.74, 0.05), color: 0xffffff },
+    ]);
+    g.mpSuvTrim = mergeColoredParts([
+      { geo: makeSideProfileGeo([[1.04, 1.10], [0.46, 1.59], [-1.46, 1.58], [-1.94, 1.12]], 1.58, 0.02), color: 0x0f243d },
+      { geo: new THREE.BoxGeometry(1.48, 0.48, 2.15), y: 1.33, z: -0.36, color: 0x0f243d },
+      { geo: new THREE.BoxGeometry(1.78, 0.14, 4.24), y: 0.34, z: 0.0, color: 0x1e293b }, // Black lower SUV cladding
+      { geo: new THREE.BoxGeometry(1.36, 0.22, 0.10), y: 0.74, z: 2.15, color: 0x94a3b8 }, // EV chrome front bar
+      { geo: new THREE.BoxGeometry(1.42, 0.08, 0.26), y: 1.64, z: -1.96, rx: -0.14, color: 0x1e293b }, // Rear spoiler
+      { geo: new THREE.BoxGeometry(0.19, 0.11, 0.12), x: -0.94, y: 1.12, z: 0.86, color: 0x1e293b },
+      { geo: new THREE.BoxGeometry(0.19, 0.11, 0.12), x: 0.94, y: 1.12, z: 0.86, color: 0x1e293b },
+      ...makeWheelParts(0.35, 0.22, 0.80, [-1.32, 1.32], 0.35),
+    ]);
+
+    // 2C. mp_sedan (BYD Seal / Sedan EV - 4.68m, siluet fastback rendah aerodinamis)
+    g.mpSedanBody = mergeColoredParts([
+      { geo: makeSideProfileGeo([[2.30, 0.26], [2.32, 0.56], [1.96, 0.76], [1.14, 0.92], [0.36, 1.42], [-0.94, 1.41], [-1.86, 1.00], [-2.28, 0.88], [-2.32, 0.30]], 1.74, 0.045), color: 0xffffff },
+    ]);
+    g.mpSedanTrim = mergeColoredParts([
+      { geo: makeSideProfileGeo([[1.02, 0.95], [0.36, 1.37], [-0.92, 1.36], [-1.74, 0.98]], 1.56, 0.02), color: 0x0f1f33 },
+      { geo: new THREE.BoxGeometry(1.46, 0.42, 2.25), y: 1.16, z: -0.26, color: 0x0f1f33 },
+      { geo: new THREE.BoxGeometry(1.76, 0.12, 0.16), y: 0.28, z: 2.26, color: 0x0f172a }, // Aero front splitter
+      { geo: new THREE.BoxGeometry(1.74, 0.15, 0.16), y: 0.30, z: -2.26, color: 0x0f172a }, // Rear diffuser
+      { geo: new THREE.BoxGeometry(0.18, 0.10, 0.12), x: -0.92, y: 0.96, z: 0.86, color: 0x1e293b },
+      { geo: new THREE.BoxGeometry(0.18, 0.10, 0.12), x: 0.92, y: 0.96, z: 0.86, color: 0x1e293b },
+      ...makeWheelParts(0.31, 0.21, 0.81, [-1.40, 1.40], 0.31, 0xe2e8f0),
+    ]);
+
+    // 2D. mp_boxy (Toyota Alphard / Vellfire - 4.86m, MPV mewah tinggi & gril besar tegas)
+    g.mpBoxyBody = mergeColoredParts([
+      { geo: makeSideProfileGeo([[2.40, 0.30], [2.42, 0.96], [2.10, 1.10], [1.46, 1.16], [0.92, 1.88], [-2.18, 1.86], [-2.36, 1.12], [-2.40, 0.34]], 1.78, 0.045), color: 0xffffff },
+    ]);
+    g.mpBoxyTrim = mergeColoredParts([
+      { geo: makeSideProfileGeo([[1.36, 1.16], [0.90, 1.80], [-2.10, 1.78], [-2.28, 1.14]], 1.80, 0.015), color: 0x0f1d32 }, // Continuous wrap greenhouse
+      { geo: new THREE.BoxGeometry(1.52, 0.62, 2.75), y: 1.48, z: -0.45, color: 0x0f1d32 },
+      { geo: new THREE.BoxGeometry(1.36, 0.62, 0.08), y: 0.68, z: 2.42, color: 0x334155 }, // Tall signature grille
+      { geo: new THREE.BoxGeometry(1.38, 0.08, 0.10), y: 0.86, z: 2.43, color: 0xcbd5e1 },
+      { geo: new THREE.BoxGeometry(1.38, 0.08, 0.10), y: 0.56, z: 2.43, color: 0xcbd5e1 },
+      { geo: new THREE.BoxGeometry(0.19, 0.13, 0.13), x: -0.96, y: 1.18, z: 1.12, color: 0x1e293b },
+      { geo: new THREE.BoxGeometry(0.19, 0.13, 0.13), x: 0.96, y: 1.18, z: 1.12, color: 0x1e293b },
+      ...makeWheelParts(0.34, 0.21, 0.82, [-1.46, 1.46], 0.34, 0xe2e8f0),
+    ]);
+
+    // ------------------------------------------------------------------------
+    // 3. ANGKOT BIRU DEPOK (Suzuki Carry / Gran Max berkontur + strip kuning ikonik)
+    // ------------------------------------------------------------------------
     g.auFull = mergeColoredParts([
-      { geo: new THREE.BoxGeometry(1.58, 0.88, 3.85), y: 0.76, color: 0x0ea5e9 },
-      { geo: new THREE.BoxGeometry(1.50, 0.68, 3.25), y: 1.50, z: -0.14, color: 0x38bdf8 },
-      { geo: new THREE.BoxGeometry(1.53, 0.48, 2.85), y: 1.48, z: -0.11, color: 0x1e3a5f },
-      { geo: new THREE.BoxGeometry(1.61, 0.17, 3.87), y: 0.94, color: 0xfacc15 },
-      ...makeWheelParts(wCar, 0.72, [-1.20, 1.20], 0.30),
+      { geo: makeSideProfileGeo([[1.92, 0.28], [1.94, 0.92], [1.66, 1.14], [1.28, 1.82], [-1.72, 1.80], [-1.90, 1.06], [-1.92, 0.32]], 1.52, 0.04), color: 0x0284c7 },
+      { geo: makeSideProfileGeo([[1.58, 1.12], [1.26, 1.74], [-1.64, 1.72], [-1.80, 1.12]], 1.54, 0.015), color: 0x1e3a5f }, // Dark windows
+      { geo: new THREE.BoxGeometry(1.55, 0.18, 3.68), y: 0.92, z: 0.0, color: 0xfacc15 }, // Yellow Depok stripe
+      { geo: new THREE.BoxGeometry(1.24, 0.24, 0.08), y: 0.62, z: 1.94, color: 0x1e293b }, // Front grille
+      { geo: new THREE.BoxGeometry(1.54, 0.16, 0.14), y: 0.35, z: 1.91, color: 0x111827 },
+      { geo: new THREE.BoxGeometry(0.17, 0.12, 0.11), x: -0.84, y: 1.16, z: 1.38, color: 0x1e293b },
+      { geo: new THREE.BoxGeometry(0.17, 0.12, 0.11), x: 0.84, y: 1.16, z: 1.38, color: 0x1e293b },
+      ...makeWheelParts(0.29, 0.18, 0.71, [-1.18, 1.24], 0.29, 0x94a3b8),
     ]);
 
-    // 4. Bus Biskita Trans Depok - Single Merged Colored Mesh!
+    // ------------------------------------------------------------------------
+    // 4. BUS BISKITA TRANS DEPOK (Medium Bus Modern Berkontur + Unit AC Atap)
+    // ------------------------------------------------------------------------
     g.busFull = mergeColoredParts([
-      { geo: new THREE.BoxGeometry(2.20, 1.05, 8.10), y: 0.92, color: 0x0284c7 },
-      { geo: new THREE.BoxGeometry(2.16, 1.30, 7.95), y: 2.08, color: 0xf8fafc },
-      { geo: new THREE.BoxGeometry(2.21, 0.88, 7.30), y: 2.08, z: 0.12, color: 0x1e3a5f },
-      { geo: new THREE.BoxGeometry(2.23, 0.26, 8.12), y: 1.38, color: 0xf97316 },
-      { geo: new THREE.BoxGeometry(1.30, 0.26, 2.60), y: 2.84, z: 0.20, color: 0xdbeafe },
-      ...makeWheelParts(wHeavy, 1.02, [-2.55, 2.55], 0.42),
+      { geo: makeSideProfileGeo([[4.04, 0.42], [4.06, 1.38], [3.86, 2.74], [-3.94, 2.74], [-4.04, 1.32], [-4.04, 0.46]], 2.18, 0.05), color: 0xf8fafc },
+      { geo: new THREE.BoxGeometry(2.20, 0.88, 8.06), y: 0.88, z: 0.0, color: 0x0284c7 }, // Blue lower skirt
+      { geo: new THREE.BoxGeometry(2.22, 0.24, 8.08), y: 1.36, z: 0.0, color: 0xf97316 }, // Orange ribbon stripe
+      { geo: makeSideProfileGeo([[3.88, 1.48], [3.74, 2.54], [-3.78, 2.54], [-3.86, 1.48]], 2.21, 0.015), color: 0x0f2942 }, // Flush panoramic glass
+      { geo: new THREE.BoxGeometry(1.76, 0.24, 0.10), y: 2.58, z: 3.92, color: 0xf97316 }, // LED destination display
+      { geo: new THREE.BoxGeometry(1.56, 0.36, 0.10), y: 0.72, z: 4.06, color: 0x1e293b }, // Front grille
+      { geo: new THREE.BoxGeometry(1.34, 0.28, 2.80), y: 2.88, z: 0.20, color: 0xe2e8f0 }, // Sculpted AC roof pod
+      { geo: new THREE.BoxGeometry(0.18, 0.26, 0.26), x: -1.16, y: 2.02, z: 3.96, color: 0x1e293b }, // Horn mirror L
+      { geo: new THREE.BoxGeometry(0.18, 0.26, 0.26), x: 1.16, y: 2.02, z: 3.96, color: 0x1e293b }, // Horn mirror R
+      ...makeWheelParts(0.43, 0.26, 1.02, [-2.55, 2.55], 0.43, 0xcbd5e1),
     ]);
 
-    // 5. KB (Truk / Kendaraan Berat) - Single Merged Colored Mesh!
-    g.kbFull = mergeColoredParts([
-      { geo: new THREE.BoxGeometry(1.80, 0.40, 6.90), y: 0.54, color: 0x1e293b },
-      { geo: new THREE.BoxGeometry(2.05, 1.88, 2.05), y: 1.50, z: 2.40, color: 0xea580c },
-      { geo: new THREE.BoxGeometry(2.08, 0.68, 1.15), y: 1.85, z: 2.74, color: 0x1e3a5f },
-      { geo: new THREE.BoxGeometry(2.16, 2.35, 4.90), y: 1.82, z: -1.10, color: 0xdbe3ec },
-      ...makeWheelParts(wHeavy, 0.98, [-2.40, -1.45, 2.35], 0.42),
+    // ------------------------------------------------------------------------
+    // 5. TRUK / KENDARAAN BERAT (2 Varian: Truk Box Colt/Fuso & Truk Bak Muatan)
+    // ------------------------------------------------------------------------
+    const kbChassisParts = [
+      { geo: new THREE.BoxGeometry(1.78, 0.36, 6.70), y: 0.54, z: -0.10, color: 0x1e293b },
+      { geo: new THREE.BoxGeometry(2.04, 0.24, 0.20), y: 0.46, z: 3.36, color: 0x0f172a }, // Steel front bumper
+      { geo: new THREE.BoxGeometry(1.62, 0.34, 0.08), y: 0.96, z: 3.38, color: 0x1e293b }, // Front radiator grille
+      { geo: new THREE.BoxGeometry(0.18, 0.26, 0.16), x: -1.10, y: 1.82, z: 2.98, color: 0x1e293b },
+      { geo: new THREE.BoxGeometry(0.18, 0.26, 0.16), x: 1.10, y: 1.82, z: 2.98, color: 0x1e293b },
+      ...makeWheelParts(0.42, 0.26, 0.98, [-2.42, -1.48, 2.35], 0.42, 0x94a3b8),
+    ];
+    // 5A. kb_box (Truk Box Aluminium Colt Diesel / Fuso)
+    g.kbBoxFull = mergeColoredParts([
+      { geo: makeSideProfileGeo([[3.38, 0.62], [3.38, 1.48], [3.10, 2.42], [1.46, 2.42], [1.42, 0.62]], 2.02, 0.04), color: 0xea580c },
+      { geo: new THREE.BoxGeometry(1.88, 0.68, 0.26), y: 1.92, z: 3.08, rx: -0.22, color: 0x0f2942 }, // Angled windshield
+      { geo: new THREE.BoxGeometry(2.14, 2.28, 4.78), y: 1.86, z: -1.12, color: 0xe2e8f0 }, // Aluminum cargo box
+      { geo: new THREE.BoxGeometry(2.18, 2.28, 0.14), y: 1.86, z: 0.45, color: 0xcbd5e1 }, // Rib 1
+      { geo: new THREE.BoxGeometry(2.18, 2.28, 0.14), y: 1.86, z: -1.12, color: 0xcbd5e1 }, // Rib 2
+      { geo: new THREE.BoxGeometry(2.18, 2.28, 0.14), y: 1.86, z: -2.68, color: 0xcbd5e1 }, // Rib 3
+      ...kbChassisParts,
+    ]);
+    // 5B. kb_bak (Truk Bak Terbuka + Muatan Terpal)
+    g.kbBakFull = mergeColoredParts([
+      { geo: makeSideProfileGeo([[3.34, 0.62], [3.34, 1.46], [3.06, 2.38], [1.46, 2.38], [1.42, 0.62]], 2.00, 0.04), color: 0x0369a1 },
+      { geo: new THREE.BoxGeometry(1.86, 0.66, 0.26), y: 1.88, z: 3.04, rx: -0.22, color: 0x0f2942 },
+      { geo: new THREE.BoxGeometry(2.10, 0.92, 4.65), y: 1.18, z: -1.08, color: 0x78350f }, // Wooden/steel cargo walls
+      { geo: new THREE.BoxGeometry(1.94, 0.85, 4.40), y: 1.85, z: -1.08, color: 0x15803d }, // Covered tarpaulin load
+      ...kbChassisParts,
     ]);
 
     // Light primitive geometries (instanced!)
@@ -257,36 +471,47 @@
     g.beamPlane.rotateY(Math.PI);
     g.glowQuad = new THREE.PlaneGeometry(1, 1);
     g.glowQuad.rotateX(-Math.PI / 2);
-    // Crossed billboard halo for turn/hazard bulbs so visible from top-down AND oblique Ikhtisar!
-    const hPlane1 = new THREE.PlaneGeometry(0.92, 0.92);
-    const hPlane2 = new THREE.PlaneGeometry(0.92, 0.92);
-    hPlane2.rotateX(-Math.PI / 2);
-    const hPlane3 = new THREE.PlaneGeometry(0.92, 0.92);
-    hPlane3.rotateY(Math.PI / 2);
-    g.turnHalo = mergeColoredParts([
-      { geo: hPlane1, color: 0xffffff },
-      { geo: hPlane2, color: 0xffffff },
-      { geo: hPlane3, color: 0xffffff },
-    ]);
-    // Keep UVs on crossed halo cleanly using simple horizontal + vertical sphere glow
-    g.turnHalo.dispose();
     g.turnHalo = new THREE.SphereGeometry(0.28, 7, 6);
-
-    wCar.dispose();
-    wHeavy.dispose();
-    wSm.dispose();
-    hPlane1.dispose();
-    hPlane2.dispose();
-    hPlane3.dispose();
   }
 
   const VEH_DIMS = {
-    sm: { length: 1.85, width: 0.68, ly: 0.72, beamW: 2.6, beamL: 6.5 },
-    mp: { length: 4.20, width: 1.72, ly: 0.64, beamW: 4.6, beamL: 10.5 },
-    au: { length: 3.90, width: 1.60, ly: 0.64, beamW: 4.4, beamL: 9.8 },
-    kb: { length: 7.20, width: 2.18, ly: 0.88, beamW: 5.8, beamL: 12.8 },
-    bus: { length: 8.20, width: 2.22, ly: 0.88, beamW: 6.0, beamL: 13.5 },
+    sm: { length: 1.88, width: 0.70, ly: 0.80, beamW: 2.6, beamL: 6.5 },
+    mp: { length: 4.50, width: 1.76, ly: 0.62, beamW: 4.7, beamL: 10.8 },
+    au: { length: 3.88, width: 1.56, ly: 0.64, beamW: 4.3, beamL: 9.6 },
+    kb: { length: 6.88, width: 2.15, ly: 0.84, beamW: 5.8, beamL: 12.8 },
+    bus: { length: 8.15, width: 2.24, ly: 0.84, beamW: 6.0, beamL: 13.5 },
   };
+
+  const VARIANT_SPECS = {
+    sm: [
+      { key: "sm_compact", w: 0.38, length: 1.84, width: 0.68, ly: 0.78, beamW: 2.5, beamL: 6.4 },
+      { key: "sm_maxi", w: 0.28, length: 1.96, width: 0.75, ly: 0.84, beamW: 2.8, beamL: 6.8 },
+      { key: "sm_retro", w: 0.18, length: 1.86, width: 0.70, ly: 0.80, beamW: 2.6, beamL: 6.4 },
+      { key: "sm_bebek", w: 0.16, length: 1.90, width: 0.68, ly: 0.78, beamW: 2.5, beamL: 6.4 },
+    ],
+    mp: [
+      { key: "mp_mpv", w: 0.42, length: 4.45, width: 1.72, ly: 0.62, beamW: 4.6, beamL: 10.5 },
+      { key: "mp_suv", w: 0.24, length: 4.38, width: 1.78, ly: 0.68, beamW: 4.7, beamL: 10.6 },
+      { key: "mp_sedan", w: 0.18, length: 4.68, width: 1.78, ly: 0.54, beamW: 4.8, beamL: 11.0 },
+      { key: "mp_boxy", w: 0.16, length: 4.86, width: 1.82, ly: 0.68, beamW: 4.8, beamL: 11.2 },
+    ],
+    au: [{ key: "au", w: 1.0, length: 3.88, width: 1.56, ly: 0.64, beamW: 4.3, beamL: 9.6 }],
+    bus: [{ key: "bus", w: 1.0, length: 8.15, width: 2.24, ly: 0.84, beamW: 6.0, beamL: 13.5 }],
+    kb: [
+      { key: "kb_box", w: 0.65, length: 6.95, width: 2.16, ly: 0.84, beamW: 5.8, beamL: 12.8 },
+      { key: "kb_bak", w: 0.35, length: 6.75, width: 2.12, ly: 0.84, beamW: 5.6, beamL: 12.4 },
+    ],
+  };
+
+  function pickVariantSpec(vType) {
+    const list = VARIANT_SPECS[vType] || VARIANT_SPECS.mp;
+    let r = Math.random();
+    for (let i = 0; i < list.length; i++) {
+      r -= list[i].w;
+      if (r <= 0) return list[i];
+    }
+    return list[0];
+  }
 
   /* ------------------------------------------------------------------------
      Realistic 8-Car KAI Commuter Line (KRL Jabodetabek JR 205) - Merged 1 Draw Call/Car!
@@ -577,12 +802,12 @@
     ];
     const sbLen = h.margondaSB.totalLen;
     for (const [lid, latStart, latEnd, share, mKey] of [
-      ["UTARA_LURUS_L1", 0.2, 1.5, 0.18, "kartini_sb_l1"],
-      ["UTARA_LURUS_L2", -2.35, -1.55, 0.16, "kartini_sb_l2"],
+      ["UTARA_LURUS_L1", 0.0, 1.5, 0.18, "kartini_sb_l1"],
+      ["UTARA_LURUS_L2", -2.65, -1.55, 0.16, "kartini_sb_l2"],
     ]) {
       const poly = buildVariableOffsetPolyline3D(
         utaraLurusBase,
-        (s) => latStart + (latEnd - latStart) * smoothStep(s, sbLen - 25, sbLen + 35)
+        (s) => latStart + (latEnd - latStart) * smoothStep(s, sbLen - 10, sbLen + 40)
       );
       const stopSm = findClosestS(poly, northSmStopPt);
       const stopCar = Math.min(stopSm - 4.2, findClosestS(poly, northCarStopPt));
@@ -596,12 +821,13 @@
       });
     }
 
-    // 1C. UTARA BKi (Jl. Margonda SB outer east lane -> Jl. Siliwangi EB -> 2/2-TT North/Left lane!)
-    const silEBpts = offsetPointsLeft(sliceHelper(h.siliwangiEast, 4, h.siliwangiEast.totalLen, 12), 1.85);
+    // 1C. UTARA BKi (Jl. Margonda SB outer east lane -> smooth continuous left turn to Jl. Siliwangi EB -> 2/2-TT!)
+    const silEBpts = offsetPointsLeft(sliceHelper(h.siliwangiEast, 0, h.siliwangiEast.totalLen, 12), 2.05);
+    const silMouthEBStem = sliceHelper(h.siliwangiMouthEB, 2, Math.max(4, h.siliwangiMouthEB.totalLen - 10), 8);
     const utaraBkiPts = [
-      ...offsetPointsLeft(sliceHelper(h.margondaSB, 0, h.margondaSB.totalLen - 22, 12), 2.95),
-      ...sliceHelper(h.margondaBKi, 2, h.margondaBKi.totalLen, 6),
-      ...sliceHelper(h.siliwangiMouthEB, 2, h.siliwangiMouthEB.totalLen, 8),
+      ...offsetPointsLeft(sliceHelper(h.margondaSB, 0, h.margondaSB.totalLen - 28, 12), 2.95),
+      ...sliceHelper(h.margondaBKi, 10, h.margondaBKi.totalLen, 6),
+      ...silMouthEBStem,
       ...silEBpts,
     ];
     const polyUBki = buildOffsetPolyline3D(utaraBkiPts, 0);
@@ -649,7 +875,7 @@
     const selBkaPts = [
       ...offsetPointsLeft(sliceHelper(h.kartiniNB, 0, h.kartiniNB.totalLen - 10, 12), -1.55),
       pt(worldRefs.juncXY[0] + 6, worldRefs.juncXY[1] - 4, 0.08),
-      ...sliceHelper(h.siliwangiMouthEB, 0, h.siliwangiMouthEB.totalLen, 8),
+      ...sliceHelper(h.siliwangiMouthEB, 0, Math.max(4, h.siliwangiMouthEB.totalLen - 10), 8),
       ...silEBpts,
     ];
     const polySelBka = buildOffsetPolyline3D(selBkaPts, 0);
@@ -665,14 +891,20 @@
     });
 
     // 3A. TIMUR BKi - FREE LEFT SLIP LANE (Siliwangi WB -> south of Pulau Tugu Jam -> Kartini SB!)
-    const silWBpts = offsetPointsLeft(sliceHelper(h.siliwangiEast, h.siliwangiEast.totalLen, 6, 12), 1.85);
+    const silWBpts = offsetPointsLeft(sliceHelper(h.siliwangiEast, h.siliwangiEast.totalLen, 0, 12), 2.05);
+    const silWbLen = h.siliwangiEast.totalLen;
     const timurBkiPts = [
       ...silWBpts,
-      pt(46.0, -21.8, 0.08),
-      ...sliceHelper(h.siliwangiBKi, 0, h.siliwangiBKi.totalLen, 5),
+      pt(46.0, -23.6, 0.08),
+      ...sliceHelper(h.siliwangiBKi, 12, Math.max(16, h.siliwangiBKi.totalLen - 4), 5),
       ...offsetPointsLeft(sliceHelper(h.kartiniSB, 32, h.kartiniSB.totalLen, 12), 1.5),
     ];
-    const polyTBki = buildOffsetPolyline3D(timurBkiPts, 0.1);
+    const polyTBki = buildVariableOffsetPolyline3D(timurBkiPts, (s) => {
+      if (s < silWbLen + 25) {
+        return -0.35 + (1.65 - -0.35) * smoothStep(s, silWbLen - 90, silWbLen - 55);
+      }
+      return 1.65 + (0.20 - 1.65) * smoothStep(s, silWbLen + 25, silWbLen + 82);
+    });
     const stopTBki = findClosestS(polyTBki, pt(24.0, -22.5, 0.08));
     routes.push({
       id: "TIMUR_BKI", group: "simpang", onlyMode: "all", rateShare: 0.10, maxVeh: 18, poly: polyTBki,
@@ -687,12 +919,12 @@
     // 3B. TIMUR BKa (Jl. Siliwangi WB -> RHK Box -> BKa to Jl. Margonda NB Lane 3!)
     const timurBkaPts = [
       ...silWBpts,
-      ...sliceHelper(h.siliwangiMouthWB, 6, h.siliwangiMouthWB.totalLen, 8),
+      ...sliceHelper(h.siliwangiMouthWB, 10, h.siliwangiMouthWB.totalLen, 8),
       ...sliceHelper(h.margondaNB, 6, h.margondaNB.totalLen, 12),
     ];
     const polyTBka = buildVariableOffsetPolyline3D(timurBkaPts, (s, total) => {
       const mApprox = total - (h.margondaNB.totalLen - worldRefs.sMergeOnMargondaNB);
-      return -0.25 + (-2.15 - -0.25) * smoothStep(s, mApprox - 70, mApprox + 25);
+      return -0.35 + (-2.15 - -0.35) * smoothStep(s, mApprox - 125, mApprox - 38);
     });
     const stopTBkaSm = findClosestS(polyTBka, eastSmStopPt);
     const stopTBkaCar = Math.min(stopTBkaSm - 4.0, findClosestS(polyTBka, eastCarStopPt));
@@ -896,15 +1128,28 @@
     const g = POOL.geo;
     const m = POOL.mat;
 
-    // 7 InstancedMeshes for ALL vehicle bodies (SM, MP, AU, Bus, KB) -> 7 draw calls total!
+    // Multi-Variant InstancedMeshes for ALL 12 realistic vehicle types + 5 light InstancedMeshes!
     const inst = {
-      smBody: new THREE.InstancedMesh(g.smBody, m.vehPainted, MAX_VEH_INST),
-      smTrim: new THREE.InstancedMesh(g.smTrim, m.vehTrim, MAX_VEH_INST),
-      mpBody: new THREE.InstancedMesh(g.mpBody, m.vehPainted, MAX_VEH_INST),
-      mpTrim: new THREE.InstancedMesh(g.mpTrim, m.vehTrim, MAX_VEH_INST),
-      auFull: new THREE.InstancedMesh(g.auFull, m.vehFixed, MAX_VEH_INST),
-      busFull: new THREE.InstancedMesh(g.busFull, m.vehFixed, 64),
-      kbFull: new THREE.InstancedMesh(g.kbFull, m.vehFixed, 96),
+      sm_compact_body: new THREE.InstancedMesh(g.smCompactBody, m.vehPainted, MAX_VEH_INST),
+      sm_compact_trim: new THREE.InstancedMesh(g.smCompactTrim, m.vehTrim, MAX_VEH_INST),
+      sm_maxi_body: new THREE.InstancedMesh(g.smMaxiBody, m.vehPainted, MAX_VEH_INST),
+      sm_maxi_trim: new THREE.InstancedMesh(g.smMaxiTrim, m.vehTrim, MAX_VEH_INST),
+      sm_retro_body: new THREE.InstancedMesh(g.smRetroBody, m.vehPainted, MAX_VEH_INST),
+      sm_retro_trim: new THREE.InstancedMesh(g.smRetroTrim, m.vehTrim, MAX_VEH_INST),
+      sm_bebek_body: new THREE.InstancedMesh(g.smBebekBody, m.vehPainted, MAX_VEH_INST),
+      sm_bebek_trim: new THREE.InstancedMesh(g.smBebekTrim, m.vehTrim, MAX_VEH_INST),
+      mp_mpv_body: new THREE.InstancedMesh(g.mpMpvBody, m.vehPainted, MAX_VEH_INST),
+      mp_mpv_trim: new THREE.InstancedMesh(g.mpMpvTrim, m.vehTrim, MAX_VEH_INST),
+      mp_suv_body: new THREE.InstancedMesh(g.mpSuvBody, m.vehPainted, MAX_VEH_INST),
+      mp_suv_trim: new THREE.InstancedMesh(g.mpSuvTrim, m.vehTrim, MAX_VEH_INST),
+      mp_sedan_body: new THREE.InstancedMesh(g.mpSedanBody, m.vehPainted, MAX_VEH_INST),
+      mp_sedan_trim: new THREE.InstancedMesh(g.mpSedanTrim, m.vehTrim, MAX_VEH_INST),
+      mp_boxy_body: new THREE.InstancedMesh(g.mpBoxyBody, m.vehPainted, MAX_VEH_INST),
+      mp_boxy_trim: new THREE.InstancedMesh(g.mpBoxyTrim, m.vehTrim, MAX_VEH_INST),
+      au: new THREE.InstancedMesh(g.auFull, m.vehFixed, MAX_VEH_INST),
+      bus: new THREE.InstancedMesh(g.busFull, m.vehFixed, 64),
+      kb_box: new THREE.InstancedMesh(g.kbBoxFull, m.vehFixed, 96),
+      kb_bak: new THREE.InstancedMesh(g.kbBakFull, m.vehFixed, 96),
       // 5 InstancedMeshes for ALL vehicle lights & night beams -> 5 draw calls total!
       headBulbs: new THREE.InstancedMesh(g.lightBulb, m.headBulbMat, MAX_LIGHT_INST),
       brakeBulbs: new THREE.InstancedMesh(g.lightBulb, m.brakeBulbMat, MAX_LIGHT_INST),
@@ -914,17 +1159,21 @@
     };
     Object.values(inst).forEach((im) => {
       im.count = 0;
+      im.visible = false;
       im.frustumCulled = false;
       im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       vehicleGroup.add(im);
     });
-    // Pre-init instanceColor on tinted meshes
     const whiteCol = new THREE.Color(0xffffff);
     const brakeColOn = new THREE.Color(0xff1e1e);
     const brakeColNight = new THREE.Color(0xb91c1c);
     const brakeColOff = new THREE.Color(0x521212);
-    inst.smBody.setColorAt(0, whiteCol);
-    inst.mpBody.setColorAt(0, whiteCol);
+    for (const k of [
+      "sm_compact_body", "sm_maxi_body", "sm_retro_body", "sm_bebek_body",
+      "mp_mpv_body", "mp_suv_body", "mp_sedan_body", "mp_boxy_body",
+    ]) {
+      inst[k].setColorAt(0, whiteCol);
+    }
     inst.brakeBulbs.setColorAt(0, brakeColOff);
 
     // Pedestrians (20 articulated off-asphalt rendered in ONLY 4 InstancedMesh draw calls!)
@@ -977,6 +1226,7 @@
       simpangDelayAccum: 0,
       simpangPassedCount: 0,
       followVehicle: null,
+      variantCounts: {},
       lightMetrics: {
         headlightBeams: 0,
         brakeCount: 0,
@@ -984,6 +1234,54 @@
         hazardActiveCount: 0,
       },
     };
+
+    // Pre-allocated 2D Spatial Hash Grid (cell = 10m, ZERO per-frame GC allocations!)
+    const GRID_CELL = 10.0;
+    const GRID_MAP = new Map();
+    const GRID_POOL = [];
+    for (let gi = 0; gi < 512; gi++) GRID_POOL.push([]);
+    let gridPoolCursor = 0;
+
+    function resetSpatialGrid() {
+      GRID_MAP.clear();
+      gridPoolCursor = 0;
+    }
+
+    function gridKey(x, z) {
+      const cx = Math.floor(x / GRID_CELL) + 256;
+      const cz = Math.floor(z / GRID_CELL) + 256;
+      return (cx << 10) | (cz & 1023);
+    }
+
+    function insertSpatialGrid(v) {
+      const k = gridKey(v._pos.x, v._pos.z);
+      let arr = GRID_MAP.get(k);
+      if (!arr) {
+        if (gridPoolCursor < GRID_POOL.length) {
+          arr = GRID_POOL[gridPoolCursor++];
+          arr.length = 0;
+        } else {
+          arr = [];
+          GRID_POOL.push(arr);
+          gridPoolCursor++;
+        }
+        GRID_MAP.set(k, arr);
+      }
+      arr.push(v);
+    }
+
+    function hasSpawnOverlap(posVec, vLen, vWidth, ignoreRouteId) {
+      for (let j = 0; j < state.vehicles.length; j++) {
+        const ov = state.vehicles[j];
+        if (ignoreRouteId && ov.route.id === ignoreRouteId) continue;
+        if (Math.abs(ov._pos.y - posVec.y) > 2.0) continue;
+        const dx = ov._pos.x - posVec.x;
+        const dz = ov._pos.z - posVec.z;
+        const minD = (vLen + ov.len) * 0.5 + 1.8;
+        if (dx * dx + dz * dz < minD * minD) return true;
+      }
+      return false;
+    }
 
     // Reusable scratch objects (ZERO per-frame allocation!)
     const _dummy = new THREE.Object3D();
@@ -997,11 +1295,11 @@
     const _vForward = new THREE.Vector3();
 
     function createVehicleData(route, vType, sStart, vInit) {
-      const dims = VEH_DIMS[vType] || VEH_DIMS.mp;
+      const spec = pickVariantSpec(vType);
       const v0Base = route.group === "underpass"
         ? (vType === "sm" ? 14.8 : 13.4)
         : (vType === "sm" ? 13.6 : vType === "kb" || vType === "bus" ? 10.8 : 12.4);
-      const baseLat = vType === "sm" ? (Math.random() < 0.5 ? 0.36 : -0.36) : 0;
+      const baseLat = vType === "sm" ? (Math.random() < 0.5 ? 0.44 : -0.44) : 0;
       const pos = new THREE.Vector3();
       const dir = new THREE.Vector3(0, 0, 1);
       sampleRouteInto(route.poly, sStart, baseLat, pos, dir);
@@ -1011,13 +1309,17 @@
       const veh = {
         id: state.nextVehId++,
         type: vType,
+        variant: spec.key,
         route,
         s: sStart,
         v: Number.isFinite(vInit) ? vInit : v0Base * 0.85,
         v0: v0Base * (0.93 + Math.random() * 0.14),
         acc: 0,
-        len: dims.length,
-        width: dims.width,
+        len: spec.length,
+        width: spec.width,
+        ly: spec.ly,
+        beamW: spec.beamW,
+        beamL: spec.beamL,
         colorIdx,
         _pos: pos,
         _dir: dir,
@@ -1122,16 +1424,27 @@
           const queueTarget = Math.min(Math.ceil(targetCount * 0.58), Math.max(2, Math.round(5 * intensity * congestionMul)));
           let qCursor = st0.s - 3.5;
           for (let q = 0; q < queueTarget && qCursor > 18; q++) {
-            const vType = q === 0 && st0.sSm > st0.s + 1.5 ? "sm" : pickVehicleType();
-            const vLen = (VEH_DIMS[vType] || VEH_DIMS.mp).length;
+            const vType = q === 0 && st0.sSm > st0.s + 1.5
+              ? "sm"
+              : (q === 1 && route.id === "TIMUR_BKA")
+                ? "bus"
+                : (q === 1 && route.id === "SELATAN_BKA")
+                  ? "kb"
+                  : pickVehicleType();
+            const vDims = VEH_DIMS[vType] || VEH_DIMS.mp;
+            const vLen = vDims.length;
             const sPos = q === 0 && vType === "sm" && st0.sSm ? st0.sSm - vLen * 0.5 - 0.6 : qCursor;
-            if (placedS.every((ps) => Math.abs(ps - sPos) > vLen + 2.6)) {
+            if (placedS.every((ps) => Math.abs(ps - sPos) > vLen + 3.0)) {
               const veh = createVehicleData(route, vType, sPos, 0.0);
-              veh.waitTime = 6.0 + q * 1.4;
-              veh.braking = true;
-              state.vehicles.push(veh);
-              placedS.push(sPos);
-              qCursor = sPos - vLen - 2.8;
+              if (!hasSpawnOverlap(veh._pos, veh.len, veh.width, route.id)) {
+                veh.waitTime = 6.0 + q * 1.4;
+                veh.braking = true;
+                state.vehicles.push(veh);
+                placedS.push(sPos);
+                qCursor = sPos - veh.len - 3.0;
+              } else {
+                qCursor -= vLen + 3.0;
+              }
             }
           }
         }
@@ -1142,17 +1455,16 @@
           const sPos = 14.0 + frac * (route.poly.totalLen - 32.0);
           // Skip inside junction conflict box or right across a RED stop line
           if (route.juncBox && sPos >= route.juncBox[0] - 5 && sPos <= route.juncBox[1] + 5) continue;
-          if (st0 && Math.abs(sPos - st0.s) < 9.0) continue;
-          if (placedS.some((ps) => Math.abs(ps - sPos) < Math.min(10.5, baseStep * 0.55))) continue;
+          if (st0 && Math.abs(sPos - st0.s) < 9.5) continue;
+          if (placedS.some((ps) => Math.abs(ps - sPos) < Math.min(11.5, baseStep * 0.6))) continue;
 
-          const vType = pickVehicleType();
+          const vType = (k === 1 && route.id === "UTARA_LURUS_L1") || (k === 2 && route.id === "UNDERPASS_L1")
+            ? "kb"
+            : (k === 1 && route.id === "FLYOVER_SB_L1") || (k === 2 && route.id === "SELATAN_LURUS_L1")
+              ? "bus"
+              : pickVehicleType();
           const veh = createVehicleData(route, vType, sPos, undefined);
-          // Avoid spawning on top of another cross-route vehicle at merge/shared exit
-          const overlap = state.vehicles.some((ov) =>
-            Math.abs(ov._pos.y - veh._pos.y) < 1.8 &&
-            Math.hypot(ov._pos.x - veh._pos.x, ov._pos.z - veh._pos.z) < 7.8
-          );
-          if (!overlap) {
+          if (!hasSpawnOverlap(veh._pos, veh.len, veh.width, route.id)) {
             state.vehicles.push(veh);
             placedS.push(sPos);
           }
@@ -1183,7 +1495,7 @@
 
       const isFlyover = cfg.scenario === "alt4";
       const routeCapMul = Math.max(0.32, Math.min(1.85, Math.pow(intensity, 0.95)));
-      const minSpawnClear = Math.max(6.2, 10.2 - Math.max(0, intensity - 1.0) * 3.8);
+      const minSpawnClear = Math.max(7.2, 10.6 - Math.max(0, intensity - 1.0) * 3.2);
 
       for (let rIdx = 0; rIdx < routes.length; rIdx++) {
         const route = routes[rIdx];
@@ -1197,18 +1509,20 @@
         const minGapTime = 1.0 / Math.max(0.03, ratePerSec);
         const last = state.lastSpawn[route.id] || -10;
         if (state.simTime - last >= minGapTime * (0.76 + Math.random() * 0.48)) {
+          const vType = pickVehicleType();
+          const vDims = VEH_DIMS[vType] || VEH_DIMS.mp;
           sampleRouteInto(route.poly, 1.0, 0, _spawnPos, _spawnDir);
           let blocked = false;
           for (let j = 0; j < state.vehicles.length; j++) {
-            const v = state.vehicles[j];
-            if (v.route.id === route.id && v.s < minSpawnClear + 2.2) { blocked = true; break; }
-            if (Math.abs(v._pos.y - _spawnPos.y) > 2.0) continue;
-            const dx = v._pos.x - _spawnPos.x;
-            const dz = v._pos.z - _spawnPos.z;
-            if (dx * dx + dz * dz < minSpawnClear * minSpawnClear) { blocked = true; break; }
+            const ov = state.vehicles[j];
+            const minClear = Math.max(minSpawnClear, (vDims.length + ov.len) * 0.5 + 2.8);
+            if (ov.route.id === route.id && ov.s < minClear + 2.5) { blocked = true; break; }
+            if (Math.abs(ov._pos.y - _spawnPos.y) > 2.0) continue;
+            const dx = ov._pos.x - _spawnPos.x;
+            const dz = ov._pos.z - _spawnPos.z;
+            if (dx * dx + dz * dz < minClear * minClear) { blocked = true; break; }
           }
           if (!blocked) {
-            const vType = pickVehicleType();
             const veh = createVehicleData(route, vType, 1.0, undefined);
             state.vehicles.push(veh);
             routeCounts[route.id] = (routeCounts[route.id] || 0) + 1;
@@ -1461,7 +1775,11 @@
       m.tailGlowMat.opacity = isNight ? 0.72 : isSunset ? 0.42 : 0.28;
       m.turnHaloMat.opacity = isNight ? 0.98 : 0.88;
 
-      let cSm = 0, cMp = 0, cAu = 0, cBus = 0, cKb = 0;
+      const vc = {
+        sm_compact: 0, sm_maxi: 0, sm_retro: 0, sm_bebek: 0,
+        mp_mpv: 0, mp_suv: 0, mp_sedan: 0, mp_boxy: 0,
+        au: 0, bus: 0, kb_box: 0, kb_bak: 0,
+      };
       let cHead = 0, cBrake = 0, cTurn = 0, cBeam = 0, cTailGlow = 0;
       let brakeCount = 0, turnActiveCount = 0, hazardActiveCount = 0;
 
@@ -1476,67 +1794,56 @@
         _lookMtx.lookAt(_vForward, _originVec, _upVec);
         _qBase.setFromRotationMatrix(_lookMtx);
 
-        // Horizontal right vector (for left/right lamp offsets; +X local is left in Three.js lookAt +Z!)
+        // Horizontal vectors (+X local is vehicle LEFT in Three.js lookAt +Z)
         const hLen = Math.hypot(dir.x, dir.z) || 1;
         const fwdX = dir.x / hLen;
         const fwdZ = dir.z / hLen;
-        // In Three.js when +Z = forward, local +X = (-fwdZ, 0, fwdX) [vehicle LEFT in driver view!]
         const leftX = fwdZ;
         const leftZ = -fwdX;
         const yawY = Math.atan2(fwdX, fwdZ);
 
-        // 1. Body Instance
+        // 1. Body / Variant Instance
         _dummy.position.copy(pos);
         _dummy.quaternion.copy(_qBase);
         _dummy.scale.set(1, 1, 1);
         _dummy.updateMatrix();
 
-        if (v.type === "sm") {
-          if (cSm < MAX_VEH_INST) {
-            inst.smBody.setMatrixAt(cSm, _dummy.matrix);
-            inst.smBody.setColorAt(cSm, m.smPalette[v.colorIdx % m.smPalette.length]);
-            inst.smTrim.setMatrixAt(cSm, _dummy.matrix);
-            cSm++;
+        const vk = v.variant || v.type;
+        if (v.type === "sm" || v.type === "mp") {
+          const bMesh = inst[`${vk}_body`];
+          const tMesh = inst[`${vk}_trim`];
+          const idx = vc[vk] || 0;
+          if (bMesh && tMesh && idx < MAX_VEH_INST) {
+            bMesh.setMatrixAt(idx, _dummy.matrix);
+            const pal = v.type === "sm" ? m.smPalette : m.mpPalette;
+            bMesh.setColorAt(idx, pal[v.colorIdx % pal.length]);
+            tMesh.setMatrixAt(idx, _dummy.matrix);
+            vc[vk] = idx + 1;
           }
-        } else if (v.type === "mp") {
-          if (cMp < MAX_VEH_INST) {
-            inst.mpBody.setMatrixAt(cMp, _dummy.matrix);
-            inst.mpBody.setColorAt(cMp, m.mpPalette[v.colorIdx % m.mpPalette.length]);
-            inst.mpTrim.setMatrixAt(cMp, _dummy.matrix);
-            cMp++;
-          }
-        } else if (v.type === "au") {
-          if (cAu < MAX_VEH_INST) {
-            inst.auFull.setMatrixAt(cAu, _dummy.matrix);
-            cAu++;
-          }
-        } else if (v.type === "bus") {
-          if (cBus < 64) {
-            inst.busFull.setMatrixAt(cBus, _dummy.matrix);
-            cBus++;
-          }
-        } else if (v.type === "kb") {
-          if (cKb < 96) {
-            inst.kbFull.setMatrixAt(cKb, _dummy.matrix);
-            cKb++;
+        } else if (inst[vk]) {
+          const im = inst[vk];
+          const maxCap = vk === "bus" ? 64 : vk.startsWith("kb") ? 96 : MAX_VEH_INST;
+          const idx = vc[vk] || 0;
+          if (idx < maxCap) {
+            im.setMatrixAt(idx, _dummy.matrix);
+            vc[vk] = idx + 1;
           }
         }
 
-        const dims = VEH_DIMS[v.type] || VEH_DIMS.mp;
-        const halfL = dims.length * 0.495;
-        const ly = dims.ly;
+        const halfL = v.len * 0.49;
+        const ly = v.ly || 0.66;
         const isSm = v.type === "sm";
 
         // 2. Headlight Bulbs (1 for SM, 2 for 4-wheelers)
         if (cHead + 2 < MAX_LIGHT_INST) {
           if (isSm) {
-            _dummy.position.set(pos.x + fwdX * 0.74, pos.y + 0.84, pos.z + fwdZ * 0.74);
+            _dummy.position.set(pos.x + fwdX * (halfL * 0.72), pos.y + ly, pos.z + fwdZ * (halfL * 0.72));
             _dummy.quaternion.copy(_qBase);
-            _dummy.scale.set(0.65, 0.9, 1);
+            _dummy.scale.set(0.60, 0.9, 1);
             _dummy.updateMatrix();
             inst.headBulbs.setMatrixAt(cHead++, _dummy.matrix);
           } else {
-            const hx = dims.width * 0.33;
+            const hx = v.width * 0.34;
             for (const sgn of [-1, 1]) {
               _dummy.position.set(pos.x + fwdX * halfL + leftX * (hx * sgn), pos.y + ly, pos.z + fwdZ * halfL + leftZ * (hx * sgn));
               _dummy.quaternion.copy(_qBase);
@@ -1552,7 +1859,7 @@
         const bCol = v.braking ? brakeColOn : beamsOn ? brakeColNight : brakeColOff;
         if (cBrake + 2 < MAX_LIGHT_INST) {
           if (isSm) {
-            _dummy.position.set(pos.x - fwdX * 0.78, pos.y + 0.66, pos.z - fwdZ * 0.78);
+            _dummy.position.set(pos.x - fwdX * (halfL * 0.86), pos.y + ly - 0.08, pos.z - fwdZ * (halfL * 0.86));
             _dummy.quaternion.copy(_qBase);
             _dummy.scale.set(0.62, 0.9, 1);
             _dummy.updateMatrix();
@@ -1560,9 +1867,9 @@
             inst.brakeBulbs.setColorAt(cBrake, bCol);
             cBrake++;
           } else {
-            const hx = dims.width * 0.33;
+            const hx = v.width * 0.34;
             for (const sgn of [-1, 1]) {
-              _dummy.position.set(pos.x - fwdX * halfL + leftX * (hx * sgn), pos.y + ly + 0.04, pos.z - fwdZ * halfL + leftZ * (hx * sgn));
+              _dummy.position.set(pos.x - fwdX * halfL + leftX * (hx * sgn), pos.y + ly + 0.05, pos.z - fwdZ * halfL + leftZ * (hx * sgn));
               _dummy.quaternion.copy(_qBase);
               _dummy.scale.set(1.08, 1.08, 1);
               _dummy.updateMatrix();
@@ -1573,17 +1880,17 @@
           }
         }
 
-        // 4. Night / Sunset Headlight Ground Beams (Additive Cone on Asphalt!)
+        // 4. Night / Sunset Headlight Ground Beams
         if (beamsOn && cBeam < MAX_VEH_INST) {
-          const beamOffset = halfL + dims.beamL * 0.48;
+          const beamOffset = halfL + v.beamL * 0.48;
           _dummy.position.set(pos.x + fwdX * beamOffset, pos.y + 0.14, pos.z + fwdZ * beamOffset);
           _dummy.rotation.set(0, yawY, 0);
-          _dummy.scale.set(dims.beamW, 1, dims.beamL);
+          _dummy.scale.set(v.beamW, 1, v.beamL);
           _dummy.updateMatrix();
           inst.headBeams.setMatrixAt(cBeam++, _dummy.matrix);
         }
 
-        // 5. Taillight / Brake Ground Glow (always visible when braking at night/sunset, subtle when braking by day)
+        // 5. Taillight / Brake Ground Glow
         if ((v.braking || isNight) && cTailGlow < MAX_VEH_INST) {
           const gScale = v.braking ? (isSm ? 2.1 : 3.6) : (isSm ? 1.2 : 2.2);
           _dummy.position.set(pos.x - fwdX * (halfL + 0.75), pos.y + 0.15, pos.z - fwdZ * (halfL + 0.75));
@@ -1593,14 +1900,14 @@
           inst.tailGlows.setMatrixAt(cTailGlow++, _dummy.matrix);
         }
 
-        // 6. Dynamic Turn Signals & Heavy-Vehicle Dual Hazard Lights (Blinking ~1.8 Hz, Balanced Visibility!)
+        // 6. Dynamic Turn Signals & Heavy-Vehicle Dual Hazard Lights
         if (v.hazard) hazardActiveCount++;
         else if (v.turnSignal) turnActiveCount++;
 
         if (blinkOn && (v.hazard || v.turnSignal) && cTurn + 4 < MAX_LIGHT_INST) {
           const sides = v.hazard ? [1, -1] : v.turnSignal === "left" ? [1] : [-1];
-          const hx = isSm ? 0.34 : dims.width * 0.48;
-          const hz = isSm ? 0.56 : dims.length * 0.47;
+          const hx = isSm ? 0.34 : v.width * 0.48;
+          const hz = isSm ? 0.56 : v.len * 0.47;
           const haloScale = v.hazard ? 1.55 : isSm ? 0.85 : 1.18;
           for (const sgn of sides) {
             for (const fSign of [1, -1]) {
@@ -1618,19 +1925,31 @@
         }
       }
 
-      inst.smBody.count = cSm; inst.smBody.instanceMatrix.needsUpdate = true; if (inst.smBody.instanceColor) inst.smBody.instanceColor.needsUpdate = true;
-      inst.smTrim.count = cSm; inst.smTrim.instanceMatrix.needsUpdate = true;
-      inst.mpBody.count = cMp; inst.mpBody.instanceMatrix.needsUpdate = true; if (inst.mpBody.instanceColor) inst.mpBody.instanceColor.needsUpdate = true;
-      inst.mpTrim.count = cMp; inst.mpTrim.instanceMatrix.needsUpdate = true;
-      inst.auFull.count = cAu; inst.auFull.instanceMatrix.needsUpdate = true;
-      inst.busFull.count = cBus; inst.busFull.instanceMatrix.needsUpdate = true;
-      inst.kbFull.count = cKb; inst.kbFull.instanceMatrix.needsUpdate = true;
-      inst.headBulbs.count = cHead; inst.headBulbs.instanceMatrix.needsUpdate = true;
-      inst.brakeBulbs.count = cBrake; inst.brakeBulbs.instanceMatrix.needsUpdate = true; if (inst.brakeBulbs.instanceColor) inst.brakeBulbs.instanceColor.needsUpdate = true;
-      inst.turnHalos.count = cTurn; inst.turnHalos.instanceMatrix.needsUpdate = true;
-      inst.headBeams.count = cBeam; inst.headBeams.instanceMatrix.needsUpdate = true;
-      inst.tailGlows.count = cTailGlow; inst.tailGlows.instanceMatrix.needsUpdate = true;
+      const uploadInst = (im, count, hasColor = false) => {
+        im.count = count;
+        im.visible = count > 0;
+        if (count > 0) {
+          im.instanceMatrix.needsUpdate = true;
+          if (hasColor && im.instanceColor) im.instanceColor.needsUpdate = true;
+        }
+      };
 
+      for (const vk of ["sm_compact", "sm_maxi", "sm_retro", "sm_bebek", "mp_mpv", "mp_suv", "mp_sedan", "mp_boxy"]) {
+        uploadInst(inst[`${vk}_body`], vc[vk], true);
+        uploadInst(inst[`${vk}_trim`], vc[vk], false);
+      }
+      uploadInst(inst.au, vc.au, false);
+      uploadInst(inst.bus, vc.bus, false);
+      uploadInst(inst.kb_box, vc.kb_box, false);
+      uploadInst(inst.kb_bak, vc.kb_bak, false);
+
+      uploadInst(inst.headBulbs, cHead, false);
+      uploadInst(inst.brakeBulbs, cBrake, true);
+      uploadInst(inst.turnHalos, cTurn, false);
+      uploadInst(inst.headBeams, cBeam, false);
+      uploadInst(inst.tailGlows, cTailGlow, false);
+
+      state.variantCounts = vc;
       state.lightMetrics.headlightBeams = cBeam;
       state.lightMetrics.brakeCount = brakeCount;
       state.lightMetrics.turnActiveCount = turnActiveCount;
@@ -1638,6 +1957,16 @@
     }
 
     function step(dt, cfg, wRefs, skipRenderSync = false) {
+      const nSub = dt > 0.085 ? Math.min(8, Math.ceil(dt / 0.08)) : 1;
+      const subDt = dt / nSub;
+      let res = null;
+      for (let s = 0; s < nSub; s++) {
+        res = stepSub(subDt, cfg, wRefs, skipRenderSync || s < nSub - 1);
+      }
+      return res;
+    }
+
+    function stepSub(dt, cfg, wRefs, skipRenderSync = false) {
       state.simTime += dt;
       if (cfg.period === "cycle24") {
         state.dynamicHour = (state.dynamicHour + dt / 20.0) % 24.0;
@@ -1656,7 +1985,7 @@
       const overloadPenalty = intensity > 1.05 ? Math.max(0.68, 1.0 - (intensity - 1.05) * 0.34) : Math.min(1.12, 1.0 + (1.0 - intensity) * 0.14);
       const capacityBonus = (cfg.scenario === "alt4" ? 1.24 : cfg.scenario === "alt3" ? 1.18 : cfg.scenario === "alt2" ? 1.14 : cfg.scenario === "alt1" ? 0.96 : 0.80) * overloadPenalty;
 
-      // Pre-compute signal states ONCE per substep (5 lookups instead of 1,500!)
+      // Pre-compute signal states ONCE per substep
       const sigCache = {
         north: getSignalState(state.simTime, cfg, "north"),
         southStraight: getSignalState(state.simTime, cfg, "southStraight"),
@@ -1665,15 +1994,16 @@
         midblock: getSignalState(state.simTime, cfg, "midblock"),
       };
 
-      // Pre-cache positions, active junction box occupancy, and O(N) grouping by route AND mergeLaneKey!
+      // Pre-cache positions, spatial hash grid, junction box occupancy, and route grouping
+      resetSpatialGrid();
       const activeInJuncBox = { north: false, southStraight: false, southRight: false, east: false };
       const byRoute = {};
-      const byMergeKey = {};
       let mergeBusyCount = 0;
 
       for (let i = 0; i < state.vehicles.length; i++) {
         const v = state.vehicles[i];
         sampleRouteInto(v.route.poly, v.s, v.lateralOffset, v._pos, v._dir);
+        insertSpatialGrid(v);
         if (v.route.juncBox && v.s >= v.route.juncBox[0] && v.s <= v.route.juncBox[1]) {
           if (v.route.phaseGroup && v.route.phaseGroup in activeInJuncBox) {
             activeInJuncBox[v.route.phaseGroup] = true;
@@ -1684,16 +2014,10 @@
         const rid = v.route.id;
         if (!byRoute[rid]) byRoute[rid] = [];
         byRoute[rid].push(v);
-
-        const mk = v.route.mergeLaneKey;
-        if (mk) {
-          if (!byMergeKey[mk]) byMergeKey[mk] = [];
-          byMergeKey[mk].push(v);
-        }
       }
       for (const rid in byRoute) byRoute[rid].sort((a, b) => b.s - a.s);
 
-      // Collect currently crossing pedestrians ONCE per substep (usually 0..6)
+      // Collect currently crossing pedestrians ONCE per substep
       const activePeds = [];
       for (let i = 0; i < state.pedestrians.length; i++) {
         if (state.pedestrians[i].onAsphalt) activePeds.push(state.pedestrians[i]);
@@ -1713,6 +2037,7 @@
 
       for (const rid in byRoute) {
         const list = byRoute[rid];
+        const allowRhkFilter = rid === "UTARA_BKI";
         for (let i = 0; i < list.length; i++) {
           const v = list[i];
           const lead = i > 0 ? list[i - 1] : null;
@@ -1741,51 +2066,150 @@
           } else {
             let gap = 999;
             let dv = 0;
+            let hardStopAt = null;
+            let sameLeadClampS = null;
+            let crossClampS = null;
+            let emergencyYield = false;
 
-            // Active RHK Motor Behavior
+            const vHLen = Math.hypot(v._dir.x, v._dir.z) || 1;
+            const fwdX = v._dir.x / vHLen;
+            const fwdZ = v._dir.z / vHLen;
+            const leftX = fwdZ;
+            const leftZ = -fwdX;
+
+            // Active RHK Motor Filtering (ONLY on outer east shoulder of UTARA_BKI when 100% clear, never snapping back into cars!)
             let effectiveLead = lead;
-            if (v.type === "sm" && lead && lead.type !== "sm" && v.route.stops.length > 0) {
+            if (allowRhkFilter && v.type === "sm" && v.route.stops.length > 0) {
               const st0 = v.route.stops[0];
-              if (st0.sSm > st0.s + 1.5 && lead.v < 0.8 && lead.s <= st0.s + 0.5 && v.s > st0.s - 28.0) {
+              if (v.rhkShoulderLock) {
+                if (v.s <= st0.sSm + 4.5) {
+                  targetLat = 1.38;
+                } else {
+                  v.rhkShoulderLock = false;
+                }
+              } else if (lead && lead.type !== "sm" && (v.id % 2 === 0) && st0.sSm > st0.s + 1.5 && lead.v < 0.8 && lead.s <= st0.s + 0.5 && v.s > st0.s - 26.0) {
                 const sig0 = sigCache[st0.leg] || getSignalState(state.simTime, cfg, st0.leg);
                 if (sig0.state === "RED") {
-                  let nextSmLead = null;
-                  for (let j = i - 1; j >= 0; j--) {
-                    if (list[j].type === "sm") { nextSmLead = list[j]; break; }
+                  const candidateLat = 1.38;
+                  let sideClear = true;
+                  const cx0 = Math.floor(v._pos.x / GRID_CELL) + 256;
+                  const cz0 = Math.floor(v._pos.z / GRID_CELL) + 256;
+                  const shiftTestX = v._pos.x + leftX * (candidateLat - v.lateralOffset);
+                  const shiftTestZ = v._pos.z + leftZ * (candidateLat - v.lateralOffset);
+                  for (let ox = -1; ox <= 1 && sideClear; ox++) {
+                    for (let oz = -1; oz <= 1 && sideClear; oz++) {
+                      const bucket = GRID_MAP.get(((cx0 + ox) << 10) | ((cz0 + oz) & 1023));
+                      if (!bucket) continue;
+                      for (let b = 0; b < bucket.length; b++) {
+                        const ov = bucket[b];
+                        if (ov === v || Math.abs(ov._pos.y - v._pos.y) > 2.0) continue;
+                        const sdx = ov._pos.x - shiftTestX;
+                        const sdz = ov._pos.z - shiftTestZ;
+                        const sfwd = sdx * fwdX + sdz * fwdZ;
+                        const slat = Math.abs(sdx * leftX + sdz * leftZ);
+                        if (sfwd > -3.2 && sfwd < 5.5 && slat < (v.width + ov.width) * 0.5 + 0.40) {
+                          sideClear = false;
+                          break;
+                        }
+                      }
+                    }
                   }
-                  effectiveLead = nextSmLead;
-                  targetLat = (v.id % 2 === 0) ? 0.62 : -0.62;
+                  if (sideClear) {
+                    v.rhkShoulderLock = true;
+                    targetLat = candidateLat;
+                  }
                 }
+              }
+              if (v.rhkShoulderLock && lead && Math.abs(v.lateralOffset - lead.lateralOffset) > (v.width + lead.width) * 0.5 + 0.25) {
+                let nextSmLead = null;
+                for (let j = i - 1; j >= 0; j--) {
+                  if (list[j].type === "sm" || Math.abs(v.lateralOffset - list[j].lateralOffset) <= (v.width + list[j].width) * 0.5 + 0.25) {
+                    nextSmLead = list[j];
+                    break;
+                  }
+                }
+                effectiveLead = nextSmLead;
               }
             }
 
             if (effectiveLead) {
-              gap = Math.max(0.25, effectiveLead.s - v.s - (effectiveLead.len * 0.5 + v.len * 0.5));
+              const rawSameGap = effectiveLead.s - v.s - (effectiveLead.len * 0.5 + v.len * 0.5);
+              gap = Math.max(0.05, rawSameGap);
               dv = v.v - effectiveLead.v;
+              sameLeadClampS = effectiveLead.s - (effectiveLead.len * 0.5 + v.len * 0.5 + 0.36);
             }
 
-            // 1B. O(N) DEADLOCK-FREE SINGLE-WINNER CROSS-ROUTE FOLLOWING (Only vehicles in same mergeLaneKey!)
-            if (v.route.mergeLaneKey) {
-              const bucket = byMergeKey[v.route.mergeLaneKey];
-              if (bucket && bucket.length > 1) {
+            // 1B. UNIVERSAL O(N) 2D SPATIAL GRID CROSS-ROUTE FOLLOWING & OBB CONFLICT AVOIDANCE
+            const vCx = Math.floor(v._pos.x / GRID_CELL) + 256;
+            const vCz = Math.floor(v._pos.z / GRID_CELL) + 256;
+            for (let ox = -1; ox <= 1; ox++) {
+              for (let oz = -1; oz <= 1; oz++) {
+                const bucket = GRID_MAP.get(((vCx + ox) << 10) | ((vCz + oz) & 1023));
+                if (!bucket) continue;
                 for (let b = 0; b < bucket.length; b++) {
                   const ov = bucket[b];
-                  if (ov === v || ov.route.id === v.route.id) continue;
+                  if (ov === v || ov.route.id === rid) continue;
                   if (Math.abs(ov._pos.y - v._pos.y) > 2.0) continue;
-                  const dot = v._dir.x * ov._dir.x + v._dir.z * ov._dir.z;
-                  if (dot < 0.86) continue;
                   const dx = ov._pos.x - v._pos.x;
                   const dz = ov._pos.z - v._pos.z;
-                  const fwd = dx * v._dir.x + dz * v._dir.z;
-                  if (fwd > 22.0) continue;
-                  const lat = Math.abs(dx * v._dir.z - dz * v._dir.x);
-                  if (lat < 1.85) {
-                    const ovHasPriority = fwd > 1.2 || (fwd > -0.35 && ov.id < v.id);
-                    if (ovHasPriority) {
-                      const crossGap = Math.max(0.25, Math.max(0.4, fwd) - (ov.len * 0.5 + v.len * 0.5));
-                      if (crossGap < gap) {
-                        gap = crossGap;
-                        dv = v.v - ov.v;
+                  if (dx * dx + dz * dz > 900.0) continue;
+
+                  const fwd = dx * fwdX + dz * fwdZ;
+                  if (fwd < -2.2 || fwd > 26.0) continue;
+                  const lat = Math.abs(dx * leftX + dz * leftZ);
+
+                  const ovHLen = Math.hypot(ov._dir.x, ov._dir.z) || 1;
+                  const ovFwdX = ov._dir.x / ovHLen;
+                  const ovFwdZ = ov._dir.z / ovHLen;
+                  const dot = fwdX * ovFwdX + fwdZ * ovFwdZ;
+                  const absDot = Math.abs(dot);
+                  const sinA = Math.sqrt(Math.max(0, 1 - dot * dot));
+                  const ovHalfProj = ov.len * 0.5 * absDot + ov.width * 0.5 * sinA;
+                  const ovHalfLat = ov.width * 0.5 * absDot + ov.len * 0.5 * sinA;
+                  const safeLat = dot >= 0.985
+                    ? (v.width + ov.width) * 0.5 + 0.24
+                    : v.width * 0.5 + ovHalfLat + 0.36;
+
+                  if (dot >= 0.22) {
+                    // Same direction / merging / diverging / turning queue (100% antisymmetric priority)
+                    if (lat < safeLat) {
+                      const fwdOv = -(dx * ovFwdX + dz * ovFwdZ);
+                      const vHalfProjOnOv = v.len * 0.5 * absDot + v.width * 0.5 * sinA;
+                      const advOv = (fwd + ovHalfProj) - v.len * 0.5;
+                      const advV = (fwdOv + vHalfProjOnOv) - ov.len * 0.5;
+                      const ovHasPriority = (advOv > advV + 0.25) || (Math.abs(advOv - advV) <= 0.25 && ov.id < v.id);
+                      if (ovHasPriority) {
+                        const crossGap = fwd - (v.len * 0.5 + ovHalfProj);
+                        const effCrossGap = Math.max(0.05, crossGap);
+                        if (effCrossGap < gap) {
+                          gap = effCrossGap;
+                          dv = v.v - ov.v * Math.max(0, dot);
+                        }
+                        const clampS = v.s + Math.max(0, crossGap - 0.42);
+                        crossClampS = crossClampS === null ? clampS : Math.min(crossClampS, clampS);
+                        if (crossGap < 0.34) emergencyYield = true;
+                      }
+                    }
+                  } else if (dot > -0.65) {
+                    // Crossing conflict inside junction / merge (100% antisymmetric deadlock-free single-winner)
+                    if (fwd > -1.0 && fwd < v.len * 0.5 + ovHalfProj + 8.5 && lat < safeLat + 0.28) {
+                      const fwdOv = -(dx * ovFwdX + dz * ovFwdZ);
+                      const vHalfProjOnOv = v.len * 0.5 * absDot + v.width * 0.5 * sinA;
+                      const advOv = (fwd + ovHalfProj) - v.len * 0.5;
+                      const advV = (fwdOv + vHalfProjOnOv) - ov.len * 0.5;
+                      const ovHasPriority = (advOv > advV + 0.25) || (Math.abs(advOv - advV) <= 0.25 && ov.id < v.id);
+                      if (ovHasPriority) {
+                        const crossGap = fwd - (v.len * 0.5 + ovHalfProj);
+                        const effCrossGap = Math.max(0.05, crossGap);
+                        if (effCrossGap < gap) {
+                          gap = effCrossGap;
+                          dv = v.v;
+                        }
+                        if (crossGap < 4.5) {
+                          const clampS = v.s + Math.max(0, crossGap - 0.45);
+                          crossClampS = crossClampS === null ? clampS : Math.min(crossClampS, clampS);
+                        }
+                        if (crossGap < 0.28) emergencyYield = true;
                       }
                     }
                   }
@@ -1794,7 +2218,6 @@
             }
 
             // 2. STRICT 3-LEG APILL COMPLIANCE + ACTIVE RHK + CONFLICT CLEARANCE
-            let hardStopAt = null;
             for (let si = 0; si < v.route.stops.length; si++) {
               const st = v.route.stops[si];
               const stopLineS = v.type === "sm" && st.sSm ? st.sSm : st.s;
@@ -1802,9 +2225,9 @@
               if (distToLine > -0.6 && distToLine < 85) {
                 if (distToLine < 38) nearStopOrConflict = true;
                 const sig = sigCache[st.leg] || getSignalState(state.simTime, cfg, st.leg);
-                let mustStop = sig.state === "RED" || (sig.state === "AMBER" && distToLine > 6.5);
+                let mustStop = sig.state === "RED" || (sig.state === "AMBER" && (distToLine > 2.8 || v.v < 5.5));
 
-                if (!mustStop && sig.state === "GREEN" && distToLine > 0.0 && distToLine < 14.0) {
+                if (st.leg !== "midblock" && !mustStop && sig.state === "GREEN" && distToLine > 0.0 && distToLine < 14.0) {
                   for (const pg in activeInJuncBox) {
                     if (activeInJuncBox[pg] && phasesConflict(v.route.phaseGroup, pg)) {
                       mustStop = true;
@@ -1825,22 +2248,21 @@
             }
 
             // 2B. TWO-WAY PEDESTRIAN SAFETY YIELD (0% Pedestrian-Vehicle Collisions!)
-            let pedEmergencyYield = false;
             if (activePeds.length > 0 && v._pos.y < 1.5) {
               for (let pi = 0; pi < activePeds.length; pi++) {
                 const ped = activePeds[pi];
                 const pdx = ped.mesh.position.x - v._pos.x;
                 const pdz = ped.mesh.position.z - v._pos.z;
-                const pfwd = pdx * v._dir.x + pdz * v._dir.z;
+                const pfwd = pdx * fwdX + pdz * fwdZ;
                 if (pfwd > -0.4 && pfwd < 24.0) {
-                  const plat = Math.abs(pdx * v._dir.z - pdz * v._dir.x);
+                  const plat = Math.abs(pdx * leftX + pdz * leftZ);
                   if (plat < 3.6) {
                     const pGap = Math.max(0.05, pfwd - v.len * 0.5 - 3.0);
                     if (pGap < gap) {
                       gap = pGap;
                       dv = v.v;
                       if (pGap < 5.0) hardStopAt = Math.min(hardStopAt ?? 1e9, v.s + Math.max(0, pGap));
-                      if (pGap < 1.4) pedEmergencyYield = true;
+                      if (pGap < 1.4) emergencyYield = true;
                     }
                   }
                 }
@@ -1858,26 +2280,35 @@
               }
             }
 
-            // 4. IDM Car-Following
-            const s0 = hardStopAt !== null ? 0.45 : 1.65;
-            const T = (v.type === "sm" ? 0.92 : 1.08) / capacityBonus;
+            // 4. IDM Car-Following + Smooth Braking + Hard Non-Overlap Position Clamp
+            const s0 = hardStopAt !== null ? 0.45 : 1.60;
+            const T = (v.type === "sm" ? 0.90 : 1.05) / capacityBonus;
             const aMax = (v.type === "sm" ? 3.25 : 2.65) * capacityBonus;
-            const bComf = 3.2;
+            const bComf = 3.0;
             const sStar = s0 + Math.max(0, v.v * T + (v.v * dv) / (2 * Math.sqrt(aMax * bComf)));
             const vDes = v.v0 * mergeSlowFactor * (1.0 - 0.14 * frictionFactor * (hasLayby ? 0.35 : 1.0));
             let acc = aMax * (1 - Math.pow(v.v / Math.max(2.5, vDes), 4) - Math.pow(sStar / Math.max(0.25, gap), 2));
+            if (acc < -6.8) acc = -6.8;
 
-            if (hardStopAt === null && gap > 3.5 && v.v < 2.0 && acc < 1.2) {
+            if (hardStopAt === null && gap > 3.8 && v.v < 2.0 && acc < 1.2) {
               acc = Math.max(acc, 1.8);
             }
 
             const prevV = v.v;
-            v.v = pedEmergencyYield ? 0 : Math.max(0, Math.min(vDes * 1.12, v.v + acc * dt));
+            v.v = emergencyYield ? 0 : Math.max(0, Math.min(vDes * 1.10, v.v + acc * dt));
             v.acc = (v.v - prevV) / Math.max(0.01, dt);
             let nextS = v.s + v.v * dt;
             if (hardStopAt !== null && v.s <= hardStopAt + 0.45 && nextS > hardStopAt) {
               nextS = hardStopAt;
               v.v = 0;
+            }
+            if (sameLeadClampS !== null && nextS > sameLeadClampS) {
+              nextS = Math.max(v.s, sameLeadClampS);
+              v.v = Math.min(v.v, Math.max(0, (nextS - v.s) / Math.max(0.01, dt)));
+            }
+            if (crossClampS !== null && nextS > crossClampS) {
+              nextS = Math.max(v.s, crossClampS);
+              v.v = Math.min(v.v, Math.max(0, (nextS - v.s) / Math.max(0.01, dt)));
             }
             v.s = nextS;
             v.braking = v.v < prevV - 0.05 || v.v < 0.85;

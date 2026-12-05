@@ -28,6 +28,7 @@
     showScenarioHotspots: true,
     showTcPins: true,
     showCctvPins: true,
+    showDirectionSigns: true,
     showLabelsMain: true,
     showLabelsDetail: false,
     showBuildings: true,
@@ -42,7 +43,7 @@
   let renderer, scene, camera, controls, lights, worldRefs, engine;
   let telemetryHistory = [];
   let lastHudUpdate = 0;
-  let lastLabelUpdate = 0;
+  let lastChartDraw = 0;
   let lastMeasuredFps = 60;
   let cachedWrapW = 800;
   let cachedWrapH = 600;
@@ -53,6 +54,7 @@
   let activeHotspots = [];
   let activeTcPins = [];
   let activeCctvPins = [];
+  let activeDirectionBadges = [];
   let activeCctvCamId = "20228063";
   let activeHlsInstance = null;
   let hlsScriptPromise = null;
@@ -60,6 +62,18 @@
   let hovercardHideTimer = null;
   let activeHoverTrigger = null;
   const _projVec = new THREE.Vector3();
+  const _uiTextCache = {};
+  const _occupiedRects = [];
+
+  function setTextCached(id, txt) {
+    const s = String(txt);
+    if (_uiTextCache[id] === s) return;
+    const el = document.getElementById(id);
+    if (el) {
+      el.textContent = s;
+      _uiTextCache[id] = s;
+    }
+  }
 
   function showToast(msg, durationMs = 3400) {
     const el = document.getElementById("toastBanner");
@@ -224,11 +238,11 @@
     const volEl = document.getElementById("lblTimeVolume");
     if (yrEl) {
       const gStr = snap.growthPct > 0.1 ? `+${snap.growthPct.toFixed(1).replace(".", ",")}%` : "Dasar";
-      yrEl.textContent = `${snap.year} (${gStr})`;
+      setTextCached("lblTimeYear", `${snap.year} (${gStr})`);
     }
-    if (perEl) perEl.textContent = snap.periodLabel;
+    if (perEl) setTextCached("lblTimePeriod", snap.periodLabel);
     if (volEl) {
-      volEl.textContent = `${snap.simpKendHr.toLocaleString("id-ID")} kend/j (${Math.round(snap.simpSmpHr).toLocaleString("id-ID")} smp/j)`;
+      setTextCached("lblTimeVolume", `${snap.simpKendHr.toLocaleString("id-ID")} kend/j (${Math.round(snap.simpSmpHr).toLocaleString("id-ID")} smp/j)`);
     }
     return snap;
   }
@@ -300,7 +314,7 @@
     const timeStr = CFG.period === "cycle24"
       ? `Jam ${String(dynHrInt).padStart(2, "0")}:${String(dynMinInt).padStart(2, "0")} WIB`
       : `${hh}:${mm}:${ss}`;
-    document.getElementById("lblSimTime").textContent = timeStr;
+    setTextCached("lblSimTime", timeStr);
 
     if (CFG.period === "cycle24" && dynHrInt !== lastCycle24Hour) {
       lastCycle24Hour = dynHrInt;
@@ -321,12 +335,12 @@
         ? Math.round((engine.state.throughputCount / engine.state.simTime) * 3600)
         : Math.round(demandTotal * 0.84);
 
-    document.getElementById("kpiActive").textContent = stats.active;
-    document.getElementById("kpiThroughput").textContent = thrHr.toLocaleString("id-ID");
-    document.getElementById("kpiSpeed").textContent = `${stats.avgSpeedKmh.toFixed(1).replace(".", ",")} km/j`;
-    document.getElementById("kpiDelay").textContent = `${stats.avgDelayS.toFixed(1).replace(".", ",")} det`;
-    document.getElementById("kpiQueueSimpang").textContent = `${Math.round(stats.simpangQueueM)} m`;
-    document.getElementById("kpiQueueMerge").textContent = `${Math.round(stats.mergeQueueM)} m`;
+    setTextCached("kpiActive", stats.active);
+    setTextCached("kpiThroughput", thrHr.toLocaleString("id-ID"));
+    setTextCached("kpiSpeed", `${stats.avgSpeedKmh.toFixed(1).replace(".", ",")} km/j`);
+    setTextCached("kpiDelay", `${stats.avgDelayS.toFixed(1).replace(".", ",")} det`);
+    setTextCached("kpiQueueSimpang", `${Math.round(stats.simpangQueueM)} m`);
+    setTextCached("kpiQueueMerge", `${Math.round(stats.mergeQueueM)} m`);
     if (stats.classCounts) {
       lastClassCounts = stats.classCounts;
       updateVehicleCompositionUI(stats.classCounts);
@@ -336,21 +350,21 @@
     const los = d <= 5 ? "A" : d <= 15 ? "B" : d <= 25 ? "C" : d <= 40 ? "D" : d <= 60 ? "E" : "F";
     const losEl = document.getElementById("losGrade");
     const banEl = document.getElementById("losBanner");
-    losEl.textContent = los;
+    setTextCached("losGrade", los);
     const okLos = los === "A" || los === "B" || los === "C" || los === "D";
-    banEl.style.borderColor = okLos ? "var(--accent-green)" : "var(--accent-red)";
-    losEl.style.color = okLos ? "var(--accent-green)" : "var(--accent-red)";
+    if (banEl) banEl.style.borderColor = okLos ? "var(--accent-green)" : "var(--accent-red)";
+    if (losEl) losEl.style.color = okLos ? "var(--accent-green)" : "var(--accent-red)";
 
     const mEl = document.getElementById("lblMergeStatus");
     if (stats.mergeQueueM > 95 || (CFG.scenario === "alt0" && stats.mergeQueueM > 55)) {
-      mEl.textContent = "KONFLIK";
-      mEl.style.color = "var(--accent-red)";
+      setTextCached("lblMergeStatus", "KONFLIK");
+      if (mEl) mEl.style.color = "var(--accent-red)";
     } else if (stats.mergeQueueM > 45) {
-      mEl.textContent = "PADAT";
-      mEl.style.color = "var(--accent-amber)";
+      setTextCached("lblMergeStatus", "PADAT");
+      if (mEl) mEl.style.color = "var(--accent-amber)";
     } else {
-      mEl.textContent = "LANCAR";
-      mEl.style.color = "var(--accent-green)";
+      setTextCached("lblMergeStatus", "LANCAR");
+      if (mEl) mEl.style.color = "var(--accent-green)";
     }
 
     telemetryHistory.push({
@@ -364,7 +378,11 @@
       los,
     });
     if (telemetryHistory.length > 140) telemetryHistory.shift();
-    drawLiveChart();
+    const nowMs = performance.now();
+    if (nowMs - lastChartDraw >= 550) {
+      lastChartDraw = nowMs;
+      drawLiveChart();
+    }
   }
 
   function drawLiveChart() {
@@ -566,13 +584,86 @@
     window.SIM3D.Dashboard.refresh();
   }
 
-  function update2DLabels() {
-    const layer = document.getElementById("labelLayer");
-    if (!CFG.showLabelsMain && !CFG.showLabelsDetail) {
-      if (layer.style.display !== "none") layer.style.display = "none";
+  function projectOverlayGroup(items, layerEl, isVisible, displayVal, occupiedRects, allowDeclutter, filterFn) {
+    if (!layerEl) return;
+    if (!isVisible || !items || items.length === 0) {
+      if (layerEl.style.display !== "none") layerEl.style.display = "none";
       return;
     }
-    if (layer.style.display !== "block") layer.style.display = "block";
+    if (layerEl.style.display !== "block") layerEl.style.display = "block";
+    const w = cachedWrapW;
+    const h = cachedWrapH;
+    const useIndividualTranslate = CSS?.supports?.("translate", "0px");
+
+    for (let idx = 0; idx < items.length; idx++) {
+      const item = items[idx];
+      const el = layerEl.children[idx];
+      const worldPos = item.worldPos || item.pos;
+      if (!el || !worldPos) continue;
+      if (filterFn && !filterFn(item)) {
+        if (el.style.display !== "none") el.style.display = "none";
+        continue;
+      }
+
+      _projVec.copy(worldPos).project(camera);
+      if (_projVec.z > 1 || _projVec.x < -0.96 || _projVec.x > 0.96 || _projVec.y < -0.94 || _projVec.y > 0.94) {
+        if (el.style.display !== "none") el.style.display = "none";
+        continue;
+      }
+
+      if (el.style.display !== displayVal) el.style.display = displayVal;
+      const bw = item._bw || (item._bw = el.offsetWidth || 92);
+      const bh = item._bh || (item._bh = el.offsetHeight || 24);
+      const halfW = bw * 0.5 + 8;
+      const px = (_projVec.x * 0.5 + 0.5) * w;
+      const py = (-_projVec.y * 0.5 + 0.5) * h;
+      const nx = Math.round(Math.max(halfW, Math.min(w - halfW, px)));
+      const ny = Math.round(Math.max(46, Math.min(h - 54, py)));
+
+      if (item._lx !== nx || item._ly !== ny) {
+        if (useIndividualTranslate) {
+          el.style.translate = `${nx}px ${ny}px`;
+        } else {
+          el.style.left = `${nx}px`;
+          el.style.top = `${ny}px`;
+        }
+        item._lx = nx;
+        item._ly = ny;
+      }
+
+      const rLeft = nx - bw * 0.5 - 4;
+      const rRight = nx + bw * 0.5 + 4;
+      const rTop = ny - bh - 12;
+      const rBottom = ny + 2;
+
+      let overlaps = false;
+      if (allowDeclutter) {
+        for (let r = 0; r < occupiedRects.length; r++) {
+          const o = occupiedRects[r];
+          if (rLeft < o.r && rRight > o.l && rTop < o.b && rBottom > o.t) {
+            overlaps = true;
+            break;
+          }
+        }
+      }
+      if (overlaps) {
+        if (!item._decluttered) {
+          el.classList.add("is-decluttered");
+          item._decluttered = true;
+        }
+      } else {
+        if (item._decluttered) {
+          el.classList.remove("is-decluttered");
+          item._decluttered = false;
+        }
+        occupiedRects.push({ l: rLeft, r: rRight, t: rTop, b: rBottom });
+      }
+    }
+  }
+
+  function ensureLabelDomBuilt() {
+    const layer = document.getElementById("labelLayer");
+    if (!layer || !worldRefs?.labelAnchors) return null;
     const anchors = worldRefs.labelAnchors;
     if (layer.childElementCount !== anchors.length) {
       layer.innerHTML = "";
@@ -586,29 +677,56 @@
         layer.appendChild(div);
       });
     }
-
-    const w = cachedWrapW;
-    const h = cachedWrapH;
-    for (let idx = 0; idx < anchors.length; idx++) {
-      const la = anchors[idx];
-      const el = layer.children[idx];
-      const allowed = (la.tier === "main" && CFG.showLabelsMain) || (la.tier === "detail" && CFG.showLabelsDetail);
-      if (!allowed) { if (el.style.display !== "none") el.style.display = "none"; continue; }
-      _projVec.copy(la.pos).project(camera);
-      if (_projVec.z > 1 || _projVec.x < -0.96 || _projVec.x > 0.96 || _projVec.y < -0.94 || _projVec.y > 0.94) {
-        if (el.style.display !== "none") el.style.display = "none";
-      } else {
-        if (el.style.display !== "block") el.style.display = "block";
-        const px = (_projVec.x * 0.5 + 0.5) * w;
-        const py = (-_projVec.y * 0.5 + 0.5) * h;
-        const halfW = la._halfW || (la._halfW = (el.offsetWidth || 80) * 0.5 + 8);
-        const nx = Math.round(Math.max(halfW, Math.min(w - halfW, px)));
-        const ny = Math.round(Math.max(46, Math.min(h - 56, py)));
-        if (la._lx !== nx) { el.style.left = `${nx}px`; la._lx = nx; }
-        if (la._ly !== ny) { el.style.top = `${ny}px`; la._ly = ny; }
-      }
-    }
+    return layer;
   }
+
+  function buildDirectionBadges() {
+    const layer = document.getElementById("directionLayer");
+    const anchors = worldRefs?.directionAnchors || [];
+    activeDirectionBadges = anchors.map((d) => ({ ...d, worldPos: d.pos }));
+    if (!layer) return;
+    layer.innerHTML = "";
+    activeDirectionBadges.forEach((d) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "dir-sign-badge";
+      btn.dataset.dirId = d.id;
+      btn.setAttribute("aria-label", `${d.title} (${d.sub})`);
+      btn.innerHTML = `<span class="dir-arrow">${d.arrow}</span><span class="dir-txt"><strong>${d.title}</strong><span>${d.sub}</span></span>`;
+      btn.addEventListener("click", () => {
+        flyCameraTo(d.camPos, d.camTgt, 760);
+        showToast(`${d.arrow} ${d.title} (${d.sub})`, 3600);
+      });
+      layer.appendChild(btn);
+    });
+  }
+
+  function updateAllOverlays() {
+    if (!camera || !controls || !worldRefs) return;
+    const camDist = camera.position.distanceTo(controls.target);
+    _occupiedRects.length = 0;
+
+    // Priority order: 1. Direction Badges -> 2. Hotspot Pins -> 3. CCTV Pins -> 4. TC Pins -> 5. Main Labels -> 6. Detail Labels
+    projectOverlayGroup(activeDirectionBadges, document.getElementById("directionLayer"), CFG.showDirectionSigns, "inline-flex", _occupiedRects, false);
+    projectOverlayGroup(activeHotspots, document.getElementById("hotspotLayer"), CFG.showScenarioHotspots, "inline-flex", _occupiedRects, false);
+    projectOverlayGroup(activeCctvPins, document.getElementById("cctvPinLayer"), CFG.showCctvPins, "inline-flex", _occupiedRects, false);
+    projectOverlayGroup(activeTcPins, document.getElementById("tcPinLayer"), CFG.showTcPins, "inline-flex", _occupiedRects, camDist > 340);
+
+    const lblLayer = ensureLabelDomBuilt();
+    const anchors = worldRefs.labelAnchors || [];
+    projectOverlayGroup(
+      anchors,
+      lblLayer,
+      CFG.showLabelsMain || CFG.showLabelsDetail,
+      "block",
+      _occupiedRects,
+      true,
+      (la) => (la.tier === "main" && CFG.showLabelsMain) || (la.tier === "detail" && CFG.showLabelsDetail)
+    );
+  }
+
+  function update2DLabels() { updateAllOverlays(); }
+  function updateDirectionBadges() { updateAllOverlays(); }
 
   /* ------------------------------------------------------------------------
      Smooth Camera Fly-To, Scenario Info Card & Interactive 3D Hotspot Pins
@@ -692,19 +810,19 @@
         hotspots: [
           {
             id: "a0_simpang", num: 1, label: "Kejenuhan APILL 3 Fase", area: "Simpang 3 Margonda-Siliwangi",
-            worldPos: pt(jx + 4, jy + 2, 7.5), camPos: [jx + 48, 50, -jy + 74], camTgt: [jx + 6, 0, -jy - 2],
+            worldPos: pt(jx + 4, jy + 2, 2.8), camPos: [jx + 48, 50, -jy + 74], camTgt: [jx + 6, 0, -jy - 2],
             desc: "Siklus panjang 115 detik tanpa fase overlap memicu antrean panjang di Jl. Margonda SB & Jl. Siliwangi WB serta gesekan penyeberang.",
             impact: `SSOT ${yrLbl} (${snap.periodLabel}): DJ = ${fmt(met.djEff, 3)} | Tundaan ${fmt(met.tEff, 2)} det (LOS ${met.losEff}).`,
           },
           {
             id: "a0_merge", num: 2, label: "Konflik Merge Underpass", area: "INTERAKSI SPACE (170,9 m N)",
-            worldPos: pt(mx - 10, my - 18, 6.5), camPos: [mx + 34, 58, -my + 102], camTgt: [mx - 14, 0, -my + 26],
+            worldPos: pt(mx - 4, my - 8, 2.8), camPos: [mx + 34, 58, -my + 102], camTgt: [mx - 14, 0, -my + 26],
             desc: "Penyatuan mendadak 2 lajur keluar Underpass + 2 lajur Margonda NB menjadi 3 lajur tanpa taper panjang memicu antrean balik.",
             impact: `V/C Merge ${yrLbl} = ${fmt(met.vcEff, 3)} (LOS ${met.mergeLosEff}, Taper eksisting ${mg.taper_m || 20} m).`,
           },
           {
             id: "a0_sil", num: 3, label: "Water Barrier & Bottleneck", area: "Mulut Jl. Siliwangi",
-            worldPos: pt(98, -24, 5.5), camPos: [56, 68, 56], camTgt: [165, 0, 30],
+            worldPos: pt(98, -24, 2.4), camPos: [56, 68, 56], camTgt: [165, 0, 30],
             desc: "Pembagi sementara water barrier di depan KPP Pratama serta angkot ngetem di mulut penyempitan 4 -> 2/2-TT menurunkan kapasitas efektif.",
             impact: "Skor Hambatan Samping Eksisting = 724,0 (Kelas Tinggi).",
           },
@@ -723,13 +841,13 @@
         hotspots: [
           {
             id: "a1_apill", num: 1, label: "Re-timing APILL S=100d", area: "Simpang 3 APILL",
-            worldPos: pt(jx + 6, jy + 4, 7.5), camPos: [jx + 46, 48, -jy + 72], camTgt: [jx + 6, 0, -jy - 2],
+            worldPos: pt(jx + 4, jy + 2, 2.8), camPos: [jx + 46, 48, -jy + 72], camTgt: [jx + 6, 0, -jy - 2],
             desc: "Pemangkasan siklus dari 115d menjadi 100d (F1 Utara 35d, F2 Selatan 27d, F3 Timur 23d) memperbaiki tundaan tetapi belum memakai fase overlap.",
             impact: `SSOT ${yrLbl} (${snap.periodLabel}): DJ = ${fmt(met.djEff, 3)} | Tundaan ${fmt(met.tEff, 2)} det (LOS ${met.losEff}) | Investasi ${invTxt}.`,
           },
           {
             id: "a1_mrll", num: 2, label: "Penertiban Parkir & Marka", area: "Mulut Jl. Siliwangi & Merge",
-            worldPos: pt(85, -22, 5.5), camPos: [56, 68, 56], camTgt: [165, 0, 30],
+            worldPos: pt(85, -22, 2.4), camPos: [56, 68, 56], camTgt: [165, 0, 30],
             desc: "Penerapan rambu larangan parkir 25 m dan marka chevron awal (35 m) menekan hambatan samping, namun kapasitas simpang tetap jenuh.",
             impact: `BCR ${fmt(ek?.bcr, 2)} | IRR ${fmt(ek?.irr_pct, 1)}% | MCA ${fmt(mcaVal, 2)} (Peringkat #2).`,
           },
@@ -748,13 +866,13 @@
         hotspots: [
           {
             id: "a3_widen", num: 1, label: `Pelebaran 4/2-T (+${alt3LandM2} m2)`, area: "Koridor Jl. Siliwangi Timur",
-            worldPos: pt(155, -29, 6.0), camPos: [56, 68, 56], camTgt: [178, 0, 32],
+            worldPos: pt(155, -29, 2.4), camPos: [56, 68, 56], camTgt: [178, 0, 32],
             desc: `Penambahan 2 lajur + median ganda pada koridor Jl. Siliwangi membutuhkan akuisisi lahan ruko padat (${alt3LandM2} m2) sehingga biaya melonjak tajam.`,
             impact: `Investasi ${invTxt} | NPV ${npvTxt} | BCR ${fmt(ek?.bcr, 2)} | IRR ${irrTxt} (20 Thn, Tidak Layak APBD).`,
           },
           {
             id: "a3_simpang", num: 2, label: "Paket APILL Overlap S=90d", area: "Simpang 3 Margonda-Siliwangi",
-            worldPos: pt(jx + 5, jy + 2, 7.5), camPos: [jx + 50, 52, -jy + 76], camTgt: [jx + 6, 0, -jy - 2],
+            worldPos: pt(jx + 4, jy + 2, 2.8), camPos: [jx + 50, 52, -jy + 76], camTgt: [jx + 6, 0, -jy - 2],
             desc: "Manfaat tambahan penurunan DJ dibanding Alt 2 hanya 0,028 (0,659 -> 0,631), tidak sebanding dengan lonjakan biaya pembebasan lahan.",
             impact: `SSOT ${yrLbl} (${snap.periodLabel}): DJ = ${fmt(met.djEff, 3)} | Tundaan ${fmt(met.tEff, 2)} det (LOS ${met.losEff}) | MCA ${fmt(mcaVal, 2)}.`,
           },
@@ -773,13 +891,13 @@
         hotspots: [
           {
             id: "a4_deck", num: 1, label: "Dek Flyover 4/2-T (+6,8 m)", area: "Atas Simpang 3 Margonda-Kartini",
-            worldPos: pt(jx + 2, jy + 10, 12.0), camPos: [76, 78, 118], camTgt: [8, 5, -8],
+            worldPos: pt(jx + 2, jy + 6, 8.2), camPos: [76, 78, 118], camTgt: [8, 5, -8],
             desc: "Arus lurus Margonda <-> Kartini melintas bebas hambatan di atas 12 pier T beton prategang, sementara Simpang 3 bawah hanya melayani belok Siliwangi.",
             impact: `SSOT ${yrLbl} (${snap.periodLabel}): DJ = ${fmt(met.djEff, 3)} (LOS ${met.losEff}) | Tundaan ${fmt(met.tEff, 2)} det (2046 puncak: ${fmt(dj46Val, 3)}).`,
           },
           {
             id: "a4_ramp", num: 2, label: "Kelayakan APBN / KPBU >2036", area: "Ramp Utara & Selatan (550 m)",
-            worldPos: pt(80, 115, 10.5), camPos: [115, 92, -35], camTgt: [48, 4, -95],
+            worldPos: pt(76, 108, 7.2), camPos: [115, 92, -35], camTgt: [48, 4, -95],
             desc: `Investasi ${invTxt} melampaui kapasitas APBD Depok dengan BCR ${fmt(ek?.bcr, 2)} pada horizon 20 tahun -> direkomendasikan sebagai Roadmap Jangka Panjang pasca-2036.`,
             impact: `Investasi ${invTxt} | NPV ${npvTxt} | BCR ${fmt(ek?.bcr, 2)} | MCA ${fmt(mcaVal, 2)} (Roadmap >2036).`,
           },
@@ -798,25 +916,25 @@
       hotspots: [
         {
           id: "a2_apill", num: 1, label: "ATCS Overlap 95d + Pelican 5d", area: "Simpang 3 & RHK Motor",
-          worldPos: pt(jx + 10, jy + 10, 7.8), camPos: [jx + 52, 54, -jy + 78], camTgt: [jx + 6, 0, -jy - 4],
+          worldPos: pt(jx + 6, jy + 6, 2.8), camPos: [jx + 52, 54, -jy + 78], camTgt: [jx + 6, 0, -jy - 4],
           desc: "Fase 1 Overlap menjalankan Utara & Selatan Lurus simultan (35d) + jendela All-Red Pelican 5d (PV2 > 1,7x10^9) dan RHK Motor presisi.",
           impact: `SSOT ${yrLbl} (${snap.periodLabel}): DJ = ${fmt(met.djEff, 3)} | Tundaan ${fmt(met.tEff, 2)} det (LOS ${met.losEff}; puncak 2046: ${fmt(dj46Val, 3)}).`,
         },
         {
           id: "a2_tugu", num: 2, label: "Pulau Tugu Jam & Slip Lane", area: "Sudut Tenggara Simpang 3",
-          worldPos: pt(9.0, -20.5, 11.5), camPos: [42, 38, 56], camTgt: [12, 2, 16],
+          worldPos: pt(7.2, -20.5, 7.8), camPos: [42, 38, 56], camTgt: [12, 2, 16],
           desc: "Penataan radius kanalisasi Pulau Segitiga Tugu Jam memisahkan arus Free Left Siliwangi -> Kartini secara aman dari antrean RHK Siliwangi WB.",
           impact: "0 m2 Pembebasan Lahan | Mengurangi konflik silang sudut Tenggara.",
         },
         {
           id: "a2_merge", num: 3, label: "Zipper Merge 60 m + Teluk Halte", area: "INTERAKSI SPACE (170,9 m N)",
-          worldPos: pt(mx - 8, my - 12, 7.0), camPos: [mx + 34, 58, -my + 102], camTgt: [mx - 14, 0, -my + 26],
+          worldPos: pt(mx - 4, my - 6, 2.8), camPos: [mx + 34, 58, -my + 102], camTgt: [mx - 14, 0, -my + 26],
           desc: "Deliniator & marka Zipper Merge 1:15 (60 m) plus Teluk Halte Biskita mengurai penyatuan 2 lajur Underpass + 2 lajur Margonda NB -> 3 lajur.",
           impact: `V/C Merge ${yrLbl} = ${fmt(met.vcEff, 3)} (LOS ${met.mergeLosEff}; 2026 puncak: ${fmt(mg.vc_2026, 3)}).`,
         },
         {
           id: "a2_med", num: 4, label: "Median Permanen & Drainase", area: "Jl. Siliwangi & Jl. Kartini",
-          worldPos: pt(94, -24, 5.5), camPos: [56, 68, 56], camTgt: [165, 0, 30],
+          worldPos: pt(94, -24, 2.4), camPos: [56, 68, 56], camTgt: [165, 0, 30],
           desc: "Penggantian water barrier menjadi median beton permanen, marka garis kuning ganda Siliwangi, teluk halte Biskita, serta normalisasi drainase Kali Baru.",
           impact: `Investasi ${invTxt} | NPV ${npvTxt} | BCR ${fmt(ek?.bcr, 2)} | IRR ${irrTxt} | MCA ${fmt(mcaVal, 2)} (#1, 20 Thn).`,
         },
@@ -1078,38 +1196,11 @@
       });
     }
     window.SIM3D.Glossary?.decorate?.(document.getElementById("scenarioSpotlightCard"));
+    updateAllOverlays();
     return guide;
   }
 
-  function updateHotspotPins() {
-    const layer = document.getElementById("hotspotLayer");
-    if (!layer) return;
-    if (!CFG.showScenarioHotspots || activeHotspots.length === 0) {
-      if (layer.style.display !== "none") layer.style.display = "none";
-      return;
-    }
-    if (layer.style.display !== "block") layer.style.display = "block";
-    const w = cachedWrapW;
-    const h = cachedWrapH;
-    for (let idx = 0; idx < activeHotspots.length; idx++) {
-      const hs = activeHotspots[idx];
-      const el = layer.children[idx];
-      if (!el || !hs.worldPos) continue;
-      _projVec.copy(hs.worldPos).project(camera);
-      if (_projVec.z > 1 || _projVec.x < -0.96 || _projVec.x > 0.96 || _projVec.y < -0.94 || _projVec.y > 0.94) {
-        if (el.style.display !== "none") el.style.display = "none";
-      } else {
-        if (el.style.display !== "inline-flex") el.style.display = "inline-flex";
-        const px = (_projVec.x * 0.5 + 0.5) * w;
-        const py = (-_projVec.y * 0.5 + 0.5) * h;
-        const halfW = hs._halfW || (hs._halfW = (el.offsetWidth || 90) * 0.5 + 8);
-        const nx = Math.round(Math.max(halfW, Math.min(w - halfW, px)));
-        const ny = Math.round(Math.max(54, Math.min(h - 62, py)));
-        if (hs._lx !== nx) { el.style.left = `${nx}px`; hs._lx = nx; }
-        if (hs._ly !== ny) { el.style.top = `${ny}px`; hs._ly = ny; }
-      }
-    }
-  }
+  function updateHotspotPins() { updateAllOverlays(); }
 
   /* ------------------------------------------------------------------------
      v5.1: 10 Traffic Counting Survey Station Pins (TC-01..TC-10) & Quick Input
@@ -1123,7 +1214,7 @@
       return {
         ...st,
         obs,
-        worldPos: window.SIM3D.World.pt(st.dx, st.dy, 2.8),
+        worldPos: window.SIM3D.World.pt(st.dx, st.dy, 1.8),
         camPos: [st.dx + 44, 52, -st.dy + 64],
         camTgt: [st.dx, 0, -st.dy],
       };
@@ -1157,33 +1248,10 @@
       });
       layer.appendChild(btn);
     });
-    updateTcPins();
+    updateAllOverlays();
   }
 
-  function updateTcPins() {
-    const layer = document.getElementById("tcPinLayer");
-    if (!layer) return;
-    if (!CFG.showTcPins || activeTcPins.length === 0) {
-      if (layer.style.display !== "none") layer.style.display = "none";
-      return;
-    }
-    if (layer.style.display !== "block") layer.style.display = "block";
-    const w = cachedWrapW;
-    const h = cachedWrapH;
-    for (let idx = 0; idx < activeTcPins.length; idx++) {
-      const st = activeTcPins[idx];
-      const el = layer.children[idx];
-      if (!el || !st.worldPos) continue;
-      _projVec.copy(st.worldPos).project(camera);
-      if (_projVec.z > 1 || _projVec.x < -0.96 || _projVec.x > 0.96 || _projVec.y < -0.94 || _projVec.y > 0.94) {
-        if (el.style.display !== "none") el.style.display = "none";
-      } else {
-        if (el.style.display !== "inline-flex") el.style.display = "inline-flex";
-        el.style.left = `${((_projVec.x * 0.5 + 0.5) * w).toFixed(1)}px`;
-        el.style.top = `${((-_projVec.y * 0.5 + 0.5) * h).toFixed(1)}px`;
-      }
-    }
-  }
+  function updateTcPins() { updateAllOverlays(); }
 
   function focusTcStation(stationId, openDialogAfter = false) {
     const st = activeTcPins.find((s) => s.id === stationId);
@@ -1281,7 +1349,7 @@
     const cams = window.SIM3D.SSOT?.getCctvCameras?.() || [];
     activeCctvPins = cams.map((c) => ({
       ...c,
-      worldPos: window.SIM3D.World.pt(c.pinDx, c.pinDy, 14.5),
+      worldPos: window.SIM3D.World.pt(c.pinDx, c.pinDy, 4.2),
       camPos: [c.pinDx + 46, 56, -c.pinDy + 68],
       camTgt: [c.pinDx, 0, -c.pinDy],
     }));
@@ -1309,33 +1377,10 @@
       });
       layer.appendChild(btn);
     });
-    updateCctvPins();
+    updateAllOverlays();
   }
 
-  function updateCctvPins() {
-    const layer = document.getElementById("cctvPinLayer");
-    if (!layer) return;
-    if (!CFG.showCctvPins || activeCctvPins.length === 0) {
-      if (layer.style.display !== "none") layer.style.display = "none";
-      return;
-    }
-    if (layer.style.display !== "block") layer.style.display = "block";
-    const w = cachedWrapW;
-    const h = cachedWrapH;
-    for (let idx = 0; idx < activeCctvPins.length; idx++) {
-      const cam = activeCctvPins[idx];
-      const el = layer.children[idx];
-      if (!el || !cam.worldPos) continue;
-      _projVec.copy(cam.worldPos).project(camera);
-      if (_projVec.z > 1 || _projVec.x < -0.96 || _projVec.x > 0.96 || _projVec.y < -0.94 || _projVec.y > 0.94) {
-        if (el.style.display !== "none") el.style.display = "none";
-      } else {
-        if (el.style.display !== "inline-flex") el.style.display = "inline-flex";
-        el.style.left = `${((_projVec.x * 0.5 + 0.5) * w).toFixed(1)}px`;
-        el.style.top = `${((-_projVec.y * 0.5 + 0.5) * h).toFixed(1)}px`;
-      }
-    }
-  }
+  function updateCctvPins() { updateAllOverlays(); }
 
   function ensureHlsLib() {
     if (window.Hls) return Promise.resolve(window.Hls);
@@ -1812,10 +1857,20 @@
     });
     document.getElementById("chkCctvPins")?.addEventListener("change", (e) => {
       CFG.showCctvPins = e.target.checked;
-      updateCctvPins();
+      updateAllOverlays();
     });
-    document.getElementById("chkLabelsMain").addEventListener("change", (e) => (CFG.showLabelsMain = e.target.checked));
-    document.getElementById("chkLabelsDetail").addEventListener("change", (e) => (CFG.showLabelsDetail = e.target.checked));
+    document.getElementById("chkDirectionSigns")?.addEventListener("change", (e) => {
+      CFG.showDirectionSigns = e.target.checked;
+      updateAllOverlays();
+    });
+    document.getElementById("chkLabelsMain").addEventListener("change", (e) => {
+      CFG.showLabelsMain = e.target.checked;
+      updateAllOverlays();
+    });
+    document.getElementById("chkLabelsDetail").addEventListener("change", (e) => {
+      CFG.showLabelsDetail = e.target.checked;
+      updateAllOverlays();
+    });
     document.getElementById("chkBuildings").addEventListener("change", (e) => {
       CFG.showBuildings = e.target.checked;
       if (worldRefs.osmBuildingsMesh) worldRefs.osmBuildingsMesh.visible = CFG.showBuildings;
@@ -1998,7 +2053,7 @@
     cachedWrapW = wrap.clientWidth || 800;
     cachedWrapH = wrap.clientHeight || 600;
     renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance", preserveDrawingBuffer: false });
-    let currentDpr = Math.min(window.devicePixelRatio || 1, 1.25);
+    let currentDpr = Math.min(window.devicePixelRatio || 1, 1.15);
     renderer.setPixelRatio(currentDpr);
     renderer.setSize(cachedWrapW, cachedWrapH);
     renderer.shadowMap.enabled = true;
@@ -2055,6 +2110,7 @@
       }
       if (reason === "auto-update") showToast("Pembaruan otomatis Excel SSOT terdeteksi dan diterapkan!");
     });
+    buildDirectionBadges();
     buildTcPins();
     buildCctvPins();
     refreshDataStatusUI();
@@ -2090,6 +2146,7 @@
       getActiveHotspots: () => activeHotspots,
       getActiveTcPins: () => activeTcPins,
       getActiveCctvPins: () => activeCctvPins,
+      getDirectionBadges: () => activeDirectionBadges,
       setCustomCamera: (pos, tgt) => {
         cancelCamAnim();
         camera.position.set(pos[0], pos[1], pos[2]);
@@ -2109,10 +2166,7 @@
         controls.update();
         updateCompassNeedle();
         renderer.render(scene, camera);
-        update2DLabels();
-        updateHotspotPins();
-        updateTcPins();
-        updateCctvPins();
+        updateAllOverlays();
       },
     };
 
@@ -2121,11 +2175,11 @@
     updateTimeContextBadges();
     updateSignalVisuals();
     if (initStats) { lastHudUpdate = -1; updateTelemetryUI(initStats); }
+    updateAllOverlays();
 
     let lastTime = performance.now();
     let fpsFrames = 0;
     let fpsTimer = lastTime;
-    let lowFpsStreak = 0;
 
     function animate(now) {
       requestAnimationFrame(animate);
@@ -2135,7 +2189,7 @@
 
       if (CFG.playing) {
         const dt = rawDt * CFG.speedMul;
-        const subSteps = Math.max(1, Math.ceil(dt / 0.05));
+        const subSteps = Math.max(1, Math.min(3, Math.ceil(dt / 0.05)));
         let stats;
         for (let s = 0; s < subSteps; s++) {
           stats = engine.step(dt / subSteps, CFG, worldRefs, s < subSteps - 1);
@@ -2153,32 +2207,24 @@
       controls.update();
       renderer.render(scene, camera);
 
-      if (cameraDirty || now - lastLabelUpdate >= 80) {
+      if (cameraDirty) {
         updateCompassNeedle();
-        update2DLabels();
-        updateHotspotPins();
-        updateTcPins();
-        updateCctvPins();
+        updateAllOverlays();
         cameraDirty = false;
-        lastLabelUpdate = now;
       }
 
       fpsFrames++;
       if (now - fpsTimer >= 600) {
         const fps = Math.round((fpsFrames * 1000) / (now - fpsTimer));
         lastMeasuredFps = fps;
-        const fpsEl = document.getElementById("lblFps");
-        if (fpsEl) fpsEl.textContent = `${fps} FPS`;
-        // Gentle Adaptive DPR scaling on low-fill-rate iGPUs to keep motion silky smooth!
-        if (fps > 0 && fps < 38) {
-          lowFpsStreak++;
-          if (lowFpsStreak >= 2 && currentDpr > 0.85) {
-            currentDpr = currentDpr > 1.02 ? 1.0 : 0.85;
-            renderer.setPixelRatio(currentDpr);
-            lowFpsStreak = 0;
-          }
-        } else {
-          lowFpsStreak = 0;
+        setTextCached("lblFps", `${fps} FPS`);
+        // Fast Adaptive DPR scaling to keep motion silky smooth on iGPUs!
+        if (fps > 0 && fps < 42 && currentDpr > 0.80) {
+          currentDpr = currentDpr > 1.0 ? 0.95 : 0.80;
+          renderer.setPixelRatio(currentDpr);
+        } else if (fps >= 55 && currentDpr < Math.min(window.devicePixelRatio || 1, 1.15)) {
+          currentDpr = Math.min(window.devicePixelRatio || 1, currentDpr < 0.92 ? 0.95 : 1.15);
+          renderer.setPixelRatio(currentDpr);
         }
         fpsFrames = 0;
         fpsTimer = now;

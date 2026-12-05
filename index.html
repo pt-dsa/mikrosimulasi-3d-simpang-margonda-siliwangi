@@ -234,6 +234,7 @@
           <label class="toggle-row"><input type="checkbox" id="chkScenarioHotspots" checked /><span>Pin Hotspot Perubahan Skenario 3D</span></label>
           <label class="toggle-row"><input type="checkbox" id="chkTcPins" checked /><span>Titik Survei Traffic Counting (TC-01..TC-10)</span></label>
           <label class="toggle-row"><input type="checkbox" id="chkCctvPins" checked /><span>Pin Kamera CCTV Dishub Depok</span></label>
+          <label class="toggle-row"><input type="checkbox" id="chkDirectionSigns" checked /><span>Penunjuk Arah Jalan (&ldquo;Ke Arah ...&rdquo;)</span></label>
           <label class="toggle-row"><input type="checkbox" id="chkLabelsMain" checked /><span>Toponimi Utama (Jalan &amp; Landmark)</span></label>
           <label class="toggle-row"><input type="checkbox" id="chkLabelsDetail" /><span>Toponimi Detail (Halte, Ruko &amp; Gang)</span></label>
           <label class="toggle-row"><input type="checkbox" id="chkBuildings" checked /><span>Massa Bangunan 3D OSM Real</span></label>
@@ -246,6 +247,7 @@
       <section class="viewport-wrap" id="tourTargetViewport">
         <canvas id="simCanvas"></canvas>
         <div id="labelLayer" class="label-layer"></div>
+        <div id="directionLayer" class="hotspot-layer" aria-label="Penunjuk Arah Koridor Jalan"></div>
         <div id="hotspotLayer" class="hotspot-layer" aria-label="Pin Titik Intervensi Skenario"></div>
         <div id="tcPinLayer" class="hotspot-layer" aria-label="Pin Lokasi Pos Survei Traffic Counting"></div>
         <div id="cctvPinLayer" class="hotspot-layer" aria-label="Pin Lokasi Kamera CCTV Dishub Depok"></div>
