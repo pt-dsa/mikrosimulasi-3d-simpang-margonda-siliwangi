@@ -103,19 +103,26 @@
     cvs.width = 512;
     cvs.height = 512;
     const ctx = cvs.getContext("2d");
-    ctx.fillStyle = "#343b46";
+    ctx.fillStyle = "#363c44";
     ctx.fillRect(0, 0, 512, 512);
+    for (let i = 0; i < 3200; i++) {
+      const x = Math.random() * 512;
+      const y = Math.random() * 512;
+      const v = 44 + Math.floor(Math.random() * 24);
+      ctx.fillStyle = `rgb(${v},${v + 3},${v + 7})`;
+      ctx.fillRect(x, y, 2, 2);
+    }
     // Double yellow median line down center
     ctx.fillStyle = "#facc15";
-    ctx.fillRect(246, 0, 7, 512);
-    ctx.fillRect(259, 0, 7, 512);
+    ctx.fillRect(247, 0, 6, 512);
+    ctx.fillRect(259, 0, 6, 512);
     // White edge lines
-    ctx.fillStyle = "#f8fafc";
+    ctx.fillStyle = "#f1f5f9";
     ctx.fillRect(14, 0, 8, 512);
     ctx.fillRect(490, 0, 8, 512);
-    // Dashed lane splits for 2+2 lanes
+    // Crisp 3.2m-scale dashed lane splits for 2+2 lanes
     for (const lx of [130, 382]) {
-      for (let y = 18; y < 512; y += 112) ctx.fillRect(lx - 3, y, 6, 54);
+      for (let y = 24; y < 512; y += 256) ctx.fillRect(lx - 3, y, 6, 114);
     }
     const tex = new THREE.CanvasTexture(cvs);
     tex.wrapS = THREE.ClampToEdgeWrapping;
@@ -601,20 +608,41 @@
     return inst;
   }
 
-  function addSolidLineAlongHelper(group, helper, sStart, sEnd, lateralLeft, width, y, mat) {
-    const coords = [];
-    for (let s = sStart; s <= sEnd; s += 4.5) {
-      const smp = helper.sampleAtS(s);
+  function addVariableDashedLine(bucket, helper, sStart, sEnd, latFn, dashLen, gapLen, width, y) {
+    const span = Math.max(1, sEnd - sStart);
+    for (let s = sStart; s < sEnd - dashLen * 0.5; s += dashLen + gapLen) {
+      const sMid = s + dashLen * 0.5;
+      const frac = Math.max(0, Math.min(1, (sMid - sStart) / span));
+      const smp = helper.sampleAtS(Math.max(0, Math.min(helper.totalLen, sMid)));
       const leftV = new THREE.Vector3(smp.dir.z, 0, -smp.dir.x);
-      const p = smp.pos.clone().addScaledVector(leftV, lateralLeft);
+      const lat = typeof latFn === "function" ? latFn(frac, sMid) : Number(latFn || 0);
+      const p = smp.pos.clone().addScaledVector(leftV, lat);
+      bucket.push({ x: p.x, y, z: p.z, rotY: rotYFromTangent(smp.dir.x, smp.dir.z), sx: dashLen, sz: width });
+    }
+  }
+
+  function addVariableSolidLine(group, helper, sStart, sEnd, latFn, width, y, mat) {
+    const coords = [];
+    const span = Math.max(1, sEnd - sStart);
+    for (let s = sStart; s <= sEnd; s += 4.0) {
+      const frac = Math.max(0, Math.min(1, (s - sStart) / span));
+      const smp = helper.sampleAtS(Math.max(0, Math.min(helper.totalLen, s)));
+      const leftV = new THREE.Vector3(smp.dir.z, 0, -smp.dir.x);
+      const lat = typeof latFn === "function" ? latFn(frac, s) : Number(latFn || 0);
+      const p = smp.pos.clone().addScaledVector(leftV, lat);
       coords.push([p.x, -p.z]);
     }
-    const last = helper.sampleAtS(sEnd);
-    const lLast = new THREE.Vector3(last.dir.z, 0, -last.dir.x);
-    const pLast = last.pos.clone().addScaledVector(lLast, lateralLeft);
-    coords.push([pLast.x, -pLast.z]);
+    const smpEnd = helper.sampleAtS(Math.max(0, Math.min(helper.totalLen, sEnd)));
+    const leftEnd = new THREE.Vector3(smpEnd.dir.z, 0, -smpEnd.dir.x);
+    const latEnd = typeof latFn === "function" ? latFn(1, sEnd) : Number(latFn || 0);
+    const pEnd = smpEnd.pos.clone().addScaledVector(leftEnd, latEnd);
+    coords.push([pEnd.x, -pEnd.z]);
     const mesh = createSolidRibbon(coords, width, y, mat);
     if (mesh) group.add(mesh);
+  }
+
+  function addSolidLineAlongHelper(group, helper, sStart, sEnd, lateralLeft, width, y, mat) {
+    addVariableSolidLine(group, helper, sStart, sEnd, () => lateralLeft, width, y, mat);
   }
 
   /* ------------------------------------------------------------------------
@@ -654,29 +682,60 @@
     };
 
     const sMergeOnMargondaNB = helpers.margondaNB.closestS(mergeXY[0], mergeXY[1]);
+    const FO_NORTH_RAMP_S = 278;
+    const FO_SOUTH_RAMP_S = 278;
 
-    // Build Flyover 550m 4/2-T Centerline Helper (Alt 4 Roadmap >2036: North Margonda -> over Simpang 3 -> South Kartini)
-    const foCoords = [];
-    for (let s = 275; s >= 8; s -= 18) {
-      const pSB = helpers.margondaSB.sampleAtS(helpers.margondaSB.totalLen - s).pos;
-      const pNB = helpers.margondaNB.sampleAtS(Math.min(helpers.margondaNB.totalLen, s)).pos;
-      foCoords.push([(pSB.x + pNB.x) * 0.5, -(pSB.z + pNB.z) * 0.5]);
+    // Exact Road Median Helpers (shared 1:1 between surface concrete/turf medians AND Alt 4 Flyover centerline!)
+    const margMedianPts = [];
+    for (let s = 30; s < helpers.margondaNB.totalLen - 8; s += 12) {
+      const snb = helpers.margondaNB.sampleAtS(s);
+      const rightOfNB = new THREE.Vector3(-snb.dir.z, 0, snb.dir.x);
+      const midPt = snb.pos.clone().addScaledVector(rightOfNB, s < sMergeOnMargondaNB ? 5.2 : 6.0);
+      margMedianPts.push([midPt.x, -midPt.z]);
     }
-    foCoords.push([juncXY[0] - 1.0, juncXY[1] + 0.5]);
-    for (let s = 12; s <= 275; s += 18) {
-      const pSB = helpers.kartiniSB.sampleAtS(Math.min(helpers.kartiniSB.totalLen, s)).pos;
-      const pNB = helpers.kartiniNB.sampleAtS(Math.max(0, helpers.kartiniNB.totalLen - s)).pos;
-      foCoords.push([(pSB.x + pNB.x) * 0.5, -(pSB.z + pNB.z) * 0.5]);
+    const margMedianH = buildPolylineHelper(margMedianPts, () => 0.08);
+    helpers.margMedian = margMedianH;
+
+    const kartMedianPts = [];
+    for (let s = 32; s < helpers.kartiniSB.totalLen - 8; s += 10) {
+      const sk = helpers.kartiniSB.sampleAtS(s);
+      const rightOfSB = new THREE.Vector3(-sk.dir.z, 0, sk.dir.x);
+      const mp = sk.pos.clone().addScaledVector(rightOfSB, 4.65);
+      kartMedianPts.push([mp.x, -mp.z]);
+    }
+    const kartMedianH = buildPolylineHelper(kartMedianPts, () => 0.08);
+    helpers.kartMedian = kartMedianH;
+
+    // Build Flyover 550m 4/2-T Centerline Helper strictly COAXIAL with Margonda & Kartini medians!
+    const foCoords = [];
+    for (let s = FO_NORTH_RAMP_S; s >= 30; s -= 16) {
+      const snb = helpers.margondaNB.sampleAtS(Math.min(helpers.margondaNB.totalLen, s));
+      const rightOfNB = new THREE.Vector3(-snb.dir.z, 0, snb.dir.x);
+      const mp = snb.pos.clone().addScaledVector(rightOfNB, s < sMergeOnMargondaNB ? 5.2 : 6.0);
+      foCoords.push([mp.x, -mp.z]);
+    }
+    foCoords.push([juncXY[0] - 0.8, juncXY[1] + 0.4]);
+    for (let s = 32; s <= FO_SOUTH_RAMP_S; s += 16) {
+      const sk = helpers.kartiniSB.sampleAtS(Math.min(helpers.kartiniSB.totalLen, s));
+      const rightOfSB = new THREE.Vector3(-sk.dir.z, 0, sk.dir.x);
+      const mp = sk.pos.clone().addScaledVector(rightOfSB, 4.65);
+      foCoords.push([mp.x, -mp.z]);
+    }
+    if ((FO_SOUTH_RAMP_S - 32) % 16 !== 0) {
+      const skEnd = helpers.kartiniSB.sampleAtS(Math.min(helpers.kartiniSB.totalLen, FO_SOUTH_RAMP_S));
+      const rightEnd = new THREE.Vector3(-skEnd.dir.z, 0, skEnd.dir.x);
+      const mpEnd = skEnd.pos.clone().addScaledVector(rightEnd, 4.65);
+      foCoords.push([mpEnd.x, -mpEnd.z]);
     }
     const flyoverHelper = buildPolylineHelper(foCoords, (frac) => {
-      // Smooth 1:18 ramp up over 22%, flat +6.8m bridge deck across 56% over Simpang 3, 1:18 ramp down 22%
-      if (frac < 0.22) {
-        const u = frac / 0.22;
-        return 0.08 + 6.72 * (u * u * (3 - 2 * u));
+      // Zero-slope flush touchdown (0.072m) -> smooth S-curve ramp up -> +6.8m bridge deck -> zero-slope touchdown!
+      if (frac < 0.24) {
+        const u = frac / 0.24;
+        return 0.072 + 6.728 * (u * u * (3 - 2 * u));
       }
-      if (frac > 0.78) {
-        const u = (1 - frac) / 0.22;
-        return 0.08 + 6.72 * (u * u * (3 - 2 * u));
+      if (frac > 0.76) {
+        const u = (1 - frac) / 0.24;
+        return 0.072 + 6.728 * (u * u * (3 - 2 * u));
       }
       return 6.8;
     });
@@ -689,6 +748,8 @@
       portalEntryXY,
       helpers,
       sMergeOnMargondaNB,
+      foNorthRampS: FO_NORTH_RAMP_S,
+      foSouthRampS: FO_SOUTH_RAMP_S,
       groundMat: null,
       satelliteMesh: null,
       localRoadMat: null,
@@ -696,6 +757,7 @@
       osmBuildingsMesh: null,
       siliwangiCenterSingleGroup: new THREE.Group(),
       siliwangiCenterDoubleGroup: new THREE.Group(),
+      atGradeRampMarkingsGroup: new THREE.Group(),
       waterBarrierGroup: new THREE.Group(),
       permanentMedianGroup: new THREE.Group(),
       mergeTaperGroup: new THREE.Group(),
@@ -837,25 +899,45 @@
     const markYellowMat = new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide });
     const markingsGrp = new THREE.Group();
     const whiteDashBucket = [];
+    const rampOverlapDashBucket = [];
+    const sMargRampOuter = FO_NORTH_RAMP_S + 88;
+    const sMargRampInner = FO_NORTH_RAMP_S - 20;
+    const ptMargOuter = helpers.margMedian.sampleAtS(Math.max(30, sMargRampOuter - 30)).pos;
+    const ptMargInner = helpers.margMedian.sampleAtS(Math.max(30, sMargRampInner - 30)).pos;
+    const sbMargRampStart = Math.max(8, helpers.margondaSB.closestS(ptMargOuter.x, -ptMargOuter.z));
+    const sbMargRampEnd = Math.max(sbMargRampStart + 10, helpers.margondaSB.closestS(ptMargInner.x, -ptMargInner.z));
+    const sKartRampOuter = FO_SOUTH_RAMP_S + 88;
+    const sKartRampInner = FO_SOUTH_RAMP_S - 20;
+    const ptKartOuter = helpers.kartMedian.sampleAtS(Math.max(30, sKartRampOuter - 32)).pos;
+    const ptKartInner = helpers.kartMedian.sampleAtS(Math.max(30, sKartRampInner - 32)).pos;
+    const nbKartRampStart = Math.max(8, helpers.kartiniNB.closestS(ptKartOuter.x, -ptKartOuter.z));
+    const nbKartRampEnd = Math.max(nbKartRampStart + 10, helpers.kartiniNB.closestS(ptKartInner.x, -ptKartInner.z));
 
-    // Margonda NB dashed lane divider (2 lanes before merge, 3 lanes after merge!)
+    // Margonda NB dashed lane divider (2 lanes before merge, 3 lanes after merge; ramp transition slice toggleable for Alt 4!)
     addDashedLineAlongHelper(whiteDashBucket, helpers.margondaNB, 28, sMergeOnMargondaNB - 12, 0.0, 3.2, 4.2, 0.16, 0.076, markWhiteMat);
-    addDashedLineAlongHelper(whiteDashBucket, helpers.margondaNB, sMergeOnMargondaNB + 58, helpers.margondaNB.totalLen - 8, -1.6, 3.2, 4.2, 0.16, 0.076, markWhiteMat);
+    addDashedLineAlongHelper(whiteDashBucket, helpers.margondaNB, sMargRampOuter, helpers.margondaNB.totalLen - 8, -1.6, 3.2, 4.2, 0.16, 0.076, markWhiteMat);
     addDashedLineAlongHelper(whiteDashBucket, helpers.margondaNB, sMergeOnMargondaNB + 58, helpers.margondaNB.totalLen - 8, 1.6, 3.2, 4.2, 0.16, 0.076, markWhiteMat);
+    addDashedLineAlongHelper(rampOverlapDashBucket, helpers.margondaNB, sMergeOnMargondaNB + 58, sMargRampOuter, -1.6, 3.2, 4.2, 0.16, 0.076, markWhiteMat);
 
-    // Margonda SB 3-lane dashed dividers (stopping cleanly before RHK box!)
-    addDashedLineAlongHelper(whiteDashBucket, helpers.margondaSB, 8, helpers.margondaSB.totalLen - 34, -1.55, 3.2, 4.2, 0.16, 0.076, markWhiteMat);
+    // Margonda SB 3-lane dashed dividers (stopping cleanly before RHK box; inner lane split in ramp zone toggleable!)
+    addDashedLineAlongHelper(whiteDashBucket, helpers.margondaSB, 8, sbMargRampStart, -1.55, 3.2, 4.2, 0.16, 0.076, markWhiteMat);
+    addDashedLineAlongHelper(rampOverlapDashBucket, helpers.margondaSB, sbMargRampStart, sbMargRampEnd, -1.55, 3.2, 4.2, 0.16, 0.076, markWhiteMat);
+    addDashedLineAlongHelper(whiteDashBucket, helpers.margondaSB, sbMargRampEnd, helpers.margondaSB.totalLen - 34, -1.55, 3.2, 4.2, 0.16, 0.076, markWhiteMat);
     addDashedLineAlongHelper(whiteDashBucket, helpers.margondaSB, 8, helpers.margondaSB.totalLen - 34, 1.55, 3.2, 4.2, 0.16, 0.076, markWhiteMat);
 
-    // Kartini NB & SB 2-lane dashed dividers
-    addDashedLineAlongHelper(whiteDashBucket, helpers.kartiniNB, 8, helpers.kartiniNB.totalLen - 30, 0.0, 3.2, 4.2, 0.16, 0.076, markWhiteMat);
-    addDashedLineAlongHelper(whiteDashBucket, helpers.kartiniSB, 32, helpers.kartiniSB.totalLen - 8, 0.0, 3.2, 4.2, 0.16, 0.076, markWhiteMat);
+    // Kartini NB & SB 2-lane dashed dividers (ramp transition slices toggleable for Alt 4!)
+    addDashedLineAlongHelper(whiteDashBucket, helpers.kartiniNB, 8, nbKartRampStart, 0.0, 3.2, 4.2, 0.16, 0.076, markWhiteMat);
+    addDashedLineAlongHelper(rampOverlapDashBucket, helpers.kartiniNB, nbKartRampStart, nbKartRampEnd, 0.0, 3.2, 4.2, 0.16, 0.076, markWhiteMat);
+    addDashedLineAlongHelper(whiteDashBucket, helpers.kartiniNB, nbKartRampEnd, helpers.kartiniNB.totalLen - 30, 0.0, 3.2, 4.2, 0.16, 0.076, markWhiteMat);
+    addDashedLineAlongHelper(whiteDashBucket, helpers.kartiniSB, 32, sKartRampInner, 0.0, 3.2, 4.2, 0.16, 0.076, markWhiteMat);
+    addDashedLineAlongHelper(rampOverlapDashBucket, helpers.kartiniSB, sKartRampInner, sKartRampOuter, 0.0, 3.2, 4.2, 0.16, 0.076, markWhiteMat);
+    addDashedLineAlongHelper(whiteDashBucket, helpers.kartiniSB, sKartRampOuter, helpers.kartiniSB.totalLen - 8, 0.0, 3.2, 4.2, 0.16, 0.076, markWhiteMat);
 
     // Jl. Siliwangi East 2/2-TT centerline (after median/water-barrier ends at ~95m along siliwangiEast -> total ~150m E)
     addSolidLineAlongHelper(refs.siliwangiCenterSingleGroup, helpers.siliwangiEast, 58, helpers.siliwangiEast.totalLen - 6, 0.0, 0.18, 0.077, markWhiteMat);
     addSolidLineAlongHelper(refs.siliwangiCenterDoubleGroup, helpers.siliwangiEast, 58, helpers.siliwangiEast.totalLen - 6, -0.14, 0.14, 0.077, markYellowMat);
     addSolidLineAlongHelper(refs.siliwangiCenterDoubleGroup, helpers.siliwangiEast, 58, helpers.siliwangiEast.totalLen - 6, 0.14, 0.14, 0.077, markYellowMat);
-    scene.add(markingsGrp, refs.siliwangiCenterSingleGroup, refs.siliwangiCenterDoubleGroup);
+    scene.add(markingsGrp, refs.atGradeRampMarkingsGroup, refs.siliwangiCenterSingleGroup, refs.siliwangiCenterDoubleGroup);
 
     // 5. MEDIANS & WATER BARRIERS (Satellite-Exact Positions across 500 m, InstancedMesh Batched!)
     const medMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.72 });
@@ -869,23 +951,37 @@
     const wbWhiteBucket = [];
     const wbDummy = new THREE.Object3D();
 
-    // 5A. Margonda North Concrete + Planted Median (starts cleanly north of Zebra Utara!)
-    const medPts = [];
+    // 5A. Margonda North Concrete + Planted Median (with clean ramp-touchdown gap toggled for Alt 4)
+    const medNorthBefore = [];
+    const medNorthRampGap = [];
+    const medNorthAfter = [];
     for (let s = 30; s < helpers.margondaNB.totalLen - 10; s += 14) {
       const snb = helpers.margondaNB.sampleAtS(s);
       const rightOfNB = new THREE.Vector3(-snb.dir.z, 0, snb.dir.x);
       const midPt = snb.pos.clone().addScaledVector(rightOfNB, s < sMergeOnMargondaNB ? 5.2 : 6.0);
-      medPts.push([midPt.x, -midPt.z]);
+      const xy = [midPt.x, -midPt.z];
+      if (s < FO_NORTH_RAMP_S - 28) medNorthBefore.push(xy);
+      else if (s <= FO_NORTH_RAMP_S + 18) medNorthRampGap.push(xy);
+      else medNorthAfter.push(xy);
     }
-    if (medPts.length >= 2) {
-      const medH = buildPolylineHelper(medPts, () => 0.14);
-      pushExtrudedWallMatrices(medConcreteBucket, medH, 0, 1.3, 0.34, () => 0.05);
-      pushExtrudedWallMatrices(medTurfBucket, medH, 0, 0.72, 0.38, () => 0.32);
+    [medNorthBefore, medNorthAfter].forEach((seg) => {
+      if (seg.length >= 2) {
+        const hSeg = buildPolylineHelper(seg, () => 0.14);
+        pushExtrudedWallMatrices(medConcreteBucket, hSeg, 0, 1.3, 0.34, () => 0.05);
+        pushExtrudedWallMatrices(medTurfBucket, hSeg, 0, 0.72, 0.38, () => 0.32);
+      }
+    });
+    const rampGapConcBucket = [];
+    const rampGapTurfBucket = [];
+    if (medNorthRampGap.length >= 2) {
+      const hGapN = buildPolylineHelper(medNorthRampGap, () => 0.14);
+      pushExtrudedWallMatrices(rampGapConcBucket, hGapN, 0, 1.3, 0.34, () => 0.05);
+      pushExtrudedWallMatrices(rampGapTurfBucket, hGapN, 0, 0.72, 0.38, () => 0.32);
     }
 
-    // 5B. Jl. Raya Kartini South Median (Satellite-verified: water barrier at Jl. Kemuning ~115m,
-    //     Active U-Turn #1 at Jl. Puri Permata Asri ~270m, solid at Wuling ~355m, Active U-Turn #2 at Jl. Pemuda ~445m!)
-    const kartMedSegs = [[], [], [], []];
+    // 5B. Jl. Raya Kartini South Median (with clean ramp-touchdown gap at FO_SOUTH_RAMP_S toggled for Alt 4)
+    const kartMedSegs = [[], [], [], [], []];
+    const kartMedRampGap = [];
     const kartBarrierGap = [];
     for (let s = 32; s < helpers.kartiniSB.totalLen - 12; s += 10) {
       const sk = helpers.kartiniSB.sampleAtS(s);
@@ -894,8 +990,9 @@
       const xy = [mp.x, -mp.z];
       if (s < 102) kartMedSegs[0].push(xy);
       else if (s <= 128) kartBarrierGap.push(xy); // Jl. Kemuning (~115m) closed by water barriers!
-      else if (s < 258) kartMedSegs[1].push(xy); // Solid up to U-Turn #1 (~270m)
-      else if (s > 282 && s < 432) kartMedSegs[2].push(xy); // Solid past Wuling Depok (~355m) up to U-Turn #2 (~445m)!
+      else if (s < FO_SOUTH_RAMP_S - 28) kartMedSegs[1].push(xy);
+      else if (s <= FO_SOUTH_RAMP_S + 14) kartMedRampGap.push(xy);
+      else if (s > FO_SOUTH_RAMP_S + 14 && s < 432) kartMedSegs[2].push(xy); // Solid past Wuling Depok (~355m) up to U-Turn #2 (~445m)!
       else if (s > 456) kartMedSegs[3].push(xy);
     }
     kartMedSegs.forEach((seg) => {
@@ -905,6 +1002,13 @@
         pushExtrudedWallMatrices(medTurfBucket, hSeg, 0, 0.65, 0.38, () => 0.32);
       }
     });
+    if (kartMedRampGap.length >= 2) {
+      const hGapS = buildPolylineHelper(kartMedRampGap, () => 0.14);
+      pushExtrudedWallMatrices(rampGapConcBucket, hGapS, 0, 1.2, 0.34, () => 0.05);
+      pushExtrudedWallMatrices(rampGapTurfBucket, hGapS, 0, 0.65, 0.38, () => 0.32);
+    }
+    flushBoxBucket(refs.atGradeRampMarkingsGroup, rampGapConcBucket, medMat);
+    flushBoxBucket(refs.atGradeRampMarkingsGroup, rampGapTurfBucket, medTurfMat);
     if (kartBarrierGap.length >= 2) {
       const kGapH = buildPolylineHelper(kartBarrierGap, () => 0.14);
       let idxB = 0;
@@ -987,6 +1091,7 @@
       });
     }
     flushPlaneBucket(markingsGrp, whiteDashBucket, markWhiteMat);
+    flushPlaneBucket(refs.atGradeRampMarkingsGroup, rampOverlapDashBucket, markWhiteMat);
 
     // Retaining Parapet Walls & Louver Walls batched into ONLY 2 InstancedMesh!
     const retWallMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.74 });
@@ -1493,14 +1598,14 @@
     const silWideStrip = createTexturedRibbon3D(helpers.siliwangiEast, 14.2, makeFlyover4LaneTexture(), 0.055, -0.004);
     refs.wideningGroup.add(silWideStrip);
 
-    // 11D. ALT 4: FLYOVER UTARA-SELATAN MARGONDA-KARTINI (550m 4/2-T Elevasi +6.8m, Roadmap >2036!)
+    // 11D. ALT 4: FLYOVER UTARA-SELATAN MARGONDA-KARTINI (550m 4/2-T Elevasi +6.8m, Flush Ramp Touchdown & Seamless Markings!)
     const foDeckTex = makeFlyover4LaneTexture();
-    const foDeckRibbon = createTexturedRibbon3D(flyoverHelper, 13.8, foDeckTex, 0.055, 0.14);
+    const foDeckRibbon = createTexturedRibbon3D(flyoverHelper, 13.8, foDeckTex, 0.055, 0.0);
     foDeckRibbon.material.polygonOffset = true;
-    foDeckRibbon.material.polygonOffsetFactor = -2;
-    foDeckRibbon.material.polygonOffsetUnits = -2;
+    foDeckRibbon.material.polygonOffsetFactor = -1;
+    foDeckRibbon.material.polygonOffsetUnits = -1;
     refs.flyoverGroup.add(foDeckRibbon);
-    // Prestressed Concrete Box Girder Underside (strictly below deck -0.28m -> ZERO z-fighting!) + Parapets + T-Piers
+    // Prestressed Concrete Box Girder Underside + Tapered Parapets & Center Barrier (only rising once y >= 0.25m!)
     const foConcMat = new THREE.MeshLambertMaterial({ color: 0xe2e8f0 });
     const foGirderMat = new THREE.MeshLambertMaterial({ color: 0x94a3b8 });
     const foGirderBucket = [];
@@ -1512,24 +1617,94 @@
         const p0 = gPts[i];
         const p1 = gPts[i + 1];
         const midY = (p0.y + p1.y) * 0.5;
-        if (midY < 0.48) continue; // Ramp base rests directly on grade asphalt -> zero poking corners!
         const d = new THREE.Vector3().subVectors(p1, p0);
         const horizLen = Math.hypot(d.x, d.z);
         if (horizLen < 0.1) continue;
-        const topY = midY - 0.28;
-        const botY = Math.max(0.04, midY - 1.45);
-        const h = Math.max(0.24, topY - botY);
+        const dir = new THREE.Vector3(d.x, 0, d.z).normalize();
+        const leftV = new THREE.Vector3(dir.z, 0, -dir.x);
+        const rotY = rotYFromTangent(dir.x, dir.z);
         const slopePitch = Math.atan2(p1.y - p0.y, horizLen);
-        gDummy.position.set((p0.x + p1.x) * 0.5, botY + h * 0.5, (p0.z + p1.z) * 0.5);
-        gDummy.rotation.set(0, rotYFromTangent(d.x, d.z), slopePitch, "YXZ");
-        gDummy.scale.set(horizLen + 0.18, h, 12.6);
-        gDummy.updateMatrix();
-        foGirderBucket.push(gDummy.matrix.clone());
+
+        if (midY >= 0.45) {
+          const topY = midY - 0.28;
+          const botY = Math.max(0.04, midY - 1.45);
+          const h = Math.max(0.24, topY - botY);
+          gDummy.position.set((p0.x + p1.x) * 0.5, botY + h * 0.5, (p0.z + p1.z) * 0.5);
+          gDummy.rotation.set(0, rotY, slopePitch, "YXZ");
+          gDummy.scale.set(horizLen + 0.18, h, 12.6);
+          gDummy.updateMatrix();
+          foGirderBucket.push(gDummy.matrix.clone());
+        }
+
+        // Taper parapets and center barrier smoothly after touchdown zone (midY >= 0.24m)
+        if (midY >= 0.24) {
+          const rampUpFactor = Math.min(1.0, (midY - 0.24) / 0.55);
+          const sideH = 0.28 + 0.78 * rampUpFactor;
+          const midX = (p0.x + p1.x) * 0.5;
+          const midZ = (p0.z + p1.z) * 0.5;
+          for (const lat of [-6.95, 6.95]) {
+            gDummy.position.set(midX + leftV.x * lat, midY + sideH * 0.42, midZ + leftV.z * lat);
+            gDummy.rotation.set(0, rotY, slopePitch, "YXZ");
+            gDummy.scale.set(horizLen + 0.14, sideH, 0.48);
+            gDummy.updateMatrix();
+            foConcBucket.push(gDummy.matrix.clone());
+          }
+          const cenH = 0.22 + 0.52 * rampUpFactor;
+          gDummy.position.set(midX, midY + cenH * 0.48, midZ);
+          gDummy.rotation.set(0, rotY, slopePitch, "YXZ");
+          gDummy.scale.set(horizLen + 0.14, cenH, 0.52);
+          gDummy.updateMatrix();
+          foConcBucket.push(gDummy.matrix.clone());
+        }
       }
     }
-    pushExtrudedWallMatrices(foConcBucket, flyoverHelper, -6.95, 0.5, (y) => y + 1.12, (y) => Math.max(0.05, y - 0.12));
-    pushExtrudedWallMatrices(foConcBucket, flyoverHelper, 6.95, 0.5, (y) => y + 1.12, (y) => Math.max(0.05, y - 0.12));
-    pushExtrudedWallMatrices(foConcBucket, flyoverHelper, 0, 0.55, (y) => y + 0.80, (y) => y + 0.14);
+
+    // Seamless Ground-Level Approach & Departure Markings Connected 100% Flush to Both Ramp Mouths!
+    const foApronMat = new THREE.MeshLambertMaterial({ color: 0x363c44, side: THREE.DoubleSide });
+    const foMarkWhiteMat = new THREE.MeshBasicMaterial({ color: 0xf1f5f9, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+    const foMarkYellowMat = new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+    const foMarkBucket = [];
+    const lerp = (a, b, f) => a + (b - a) * f;
+
+    // 11D-North: Connect Flyover North Ramp Mouth (s = FO_NORTH_RAMP_S) seamlessly out to s = FO_NORTH_RAMP_S + 88m on Margonda
+    const sMargStart = Math.max(30, helpers.margMedian.closestS(foCoords[0][0], foCoords[0][1]));
+    const sMargEnd = Math.min(helpers.margMedian.totalLen - 8, sMargStart + 88);
+    // Flush asphalt transition apron (first 16m outward from ramp threshold)
+    const apronNCrds = [];
+    for (let s = sMargStart - 2; s <= Math.min(helpers.margMedian.totalLen - 8, sMargStart + 16); s += 3) {
+      const smp = helpers.margMedian.sampleAtS(s);
+      apronNCrds.push([smp.pos.x, -smp.pos.z]);
+    }
+    const apronNMesh = createSolidRibbon(apronNCrds, 13.8, 0.067, foApronMat);
+    if (apronNMesh) refs.flyoverGroup.add(apronNMesh);
+    // Center double-yellow median connector across ramp touchdown threshold
+    addVariableSolidLine(refs.flyoverGroup, helpers.margMedian, sMargStart - 2, sMargStart + 20, () => 0.16, 0.16, 0.082, foMarkYellowMat);
+    addVariableSolidLine(refs.flyoverGroup, helpers.margMedian, sMargStart - 2, sMargStart + 20, () => -0.16, 0.16, 0.082, foMarkYellowMat);
+    // Outer solid white edge tapers (left SB +6.41m -> +6.0m, right NB -6.41m -> -3.8m gore split)
+    addVariableSolidLine(refs.flyoverGroup, helpers.margMedian, sMargStart - 1, sMargStart + 36, (f) => lerp(6.41, 1.15, f), 0.22, 0.083, foMarkWhiteMat);
+    addVariableSolidLine(refs.flyoverGroup, helpers.margMedian, sMargStart - 1, sMargStart + 36, (f) => lerp(-6.41, -1.15, f), 0.22, 0.083, foMarkWhiteMat);
+    // Continuous dashed lane dividers matching Flyover (+3.40m NB West, -3.40m SB East) blending seamlessly into outer surface lanes!
+    addVariableDashedLine(foMarkBucket, helpers.margMedian, sMargStart, sMargEnd, (f) => lerp(3.40, 4.40, f), 3.2, 4.2, 0.16, 0.083);
+    addVariableDashedLine(foMarkBucket, helpers.margMedian, sMargStart, sMargEnd, (f) => lerp(-3.40, -2.98, f), 3.2, 4.2, 0.16, 0.083);
+
+    // 11D-South: Connect Flyover South Ramp Mouth (s = FO_SOUTH_RAMP_S) seamlessly out to s = FO_SOUTH_RAMP_S + 88m on Kartini
+    const lastFoPt = foCoords[foCoords.length - 1];
+    const sKartStart = Math.max(30, helpers.kartMedian.closestS(lastFoPt[0], lastFoPt[1]));
+    const sKartEnd = Math.min(helpers.kartMedian.totalLen - 8, sKartStart + 88);
+    const apronSCrds = [];
+    for (let s = sKartStart - 2; s <= Math.min(helpers.kartMedian.totalLen - 8, sKartStart + 16); s += 3) {
+      const smp = helpers.kartMedian.sampleAtS(s);
+      apronSCrds.push([smp.pos.x, -smp.pos.z]);
+    }
+    const apronSMesh = createSolidRibbon(apronSCrds, 13.8, 0.067, foApronMat);
+    if (apronSMesh) refs.flyoverGroup.add(apronSMesh);
+    addVariableSolidLine(refs.flyoverGroup, helpers.kartMedian, sKartStart - 2, sKartStart + 16, () => 0.16, 0.16, 0.082, foMarkYellowMat);
+    addVariableSolidLine(refs.flyoverGroup, helpers.kartMedian, sKartStart - 2, sKartStart + 16, () => -0.16, 0.16, 0.082, foMarkYellowMat);
+    addVariableSolidLine(refs.flyoverGroup, helpers.kartMedian, sKartStart - 1, sKartStart + 36, (f) => lerp(6.41, 1.15, f), 0.22, 0.083, foMarkWhiteMat);
+    addVariableSolidLine(refs.flyoverGroup, helpers.kartMedian, sKartStart - 1, sKartStart + 36, (f) => lerp(-6.41, -1.15, f), 0.22, 0.083, foMarkWhiteMat);
+    addVariableDashedLine(foMarkBucket, helpers.kartMedian, sKartStart, sKartEnd, (f) => lerp(3.40, 4.65, f), 3.2, 4.2, 0.16, 0.083);
+    addVariableDashedLine(foMarkBucket, helpers.kartMedian, sKartStart, sKartEnd, (f) => lerp(-3.40, -3.67, f), 3.2, 4.2, 0.16, 0.083);
+    flushPlaneBucket(refs.flyoverGroup, foMarkBucket, foMarkWhiteMat);
 
     const pierDummy = new THREE.Object3D();
     for (let s = 75; s < flyoverHelper.totalLen - 75; s += 34) {
@@ -2042,6 +2217,9 @@
     const isUpgraded = scenario === "alt2" || scenario === "alt3" || scenario === "alt4";
     refs.siliwangiCenterSingleGroup.visible = !isUpgraded;
     refs.siliwangiCenterDoubleGroup.visible = isUpgraded;
+    if (refs.atGradeRampMarkingsGroup) {
+      refs.atGradeRampMarkingsGroup.visible = scenario !== "alt4";
+    }
   }
 
   function setSatelliteVisible(refs, visible) {

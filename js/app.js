@@ -1123,7 +1123,7 @@
       return {
         ...st,
         obs,
-        worldPos: window.SIM3D.World.pt(st.dx, st.dy, 4.6),
+        worldPos: window.SIM3D.World.pt(st.dx, st.dy, 2.8),
         camPos: [st.dx + 44, 52, -st.dy + 64],
         camTgt: [st.dx, 0, -st.dy],
       };
@@ -1137,7 +1137,9 @@
       btn.className = `tc-pin ${pCls}${st.obs ? " has-data" : ""}`;
       btn.dataset.tcId = st.id;
       btn.setAttribute("aria-label", `Pos Survei ${st.id}: ${st.name}`);
-      btn.innerHTML = `<span class="tc-pin-badge">${st.id}</span><span>${st.obs ? `${st.obs.totalKend.toLocaleString("id-ID")} kend/j` : st.priority}</span>`;
+      btn.innerHTML = st.obs
+        ? `<span class="tc-pin-badge">${st.id}</span><span>${st.obs.totalKend.toLocaleString("id-ID")}</span>`
+        : `<span class="tc-pin-badge">${st.id}</span>`;
       const hsCompat = {
         tag: `Pos Survei ${st.id} (${st.priorityLabel})`,
         area: `WGS84: ${st.lat.toFixed(6)}, ${st.lng.toFixed(6)}`,
@@ -1277,9 +1279,9 @@
   function buildCctvPins() {
     const layer = document.getElementById("cctvPinLayer");
     const cams = window.SIM3D.SSOT?.getCctvCameras?.() || [];
-    activeCctvPins = cams.filter((c) => c.inCorridor500m).map((c) => ({
+    activeCctvPins = cams.map((c) => ({
       ...c,
-      worldPos: window.SIM3D.World.pt(c.pinDx, c.pinDy, 8.8),
+      worldPos: window.SIM3D.World.pt(c.pinDx, c.pinDy, 14.5),
       camPos: [c.pinDx + 46, 56, -c.pinDy + 68],
       camTgt: [c.pinDx, 0, -c.pinDy],
     }));
@@ -1291,7 +1293,7 @@
       btn.className = `cctv-pin ${cam.portalStatus}`;
       btn.dataset.cctvId = cam.id;
       btn.setAttribute("aria-label", `CCTV ${cam.name}`);
-      btn.innerHTML = `<span class="cctv-pin-dot"></span><span>CCTV ${cam.name}</span>`;
+      btn.innerHTML = `<span class="cctv-pin-dot"></span><span>&#128249; ${cam.name}</span>`;
       const hsCompat = {
         tag: `CCTV Dishub Depok (${cam.portalStatus === "online" ? "Portal Online" : "Portal Offline"})`,
         area: `Jarak ${cam.distKm.toFixed(2).replace(".", ",")} km · ${cam.lat.toFixed(5)}, ${cam.lng.toFixed(5)}`,
@@ -1927,12 +1929,12 @@
     document.getElementById("btnResetBaseline").addEventListener("click", async () => {
       await window.SIM3D.SSOT.resetToBaseline();
       document.getElementById("tcImportResult").hidden = true;
+      document.getElementById("btnReloadSsot")?.focus();
       showToast("Data dikembalikan ke Baseline SSOT 2026.");
     });
 
-    // CCTV Dishub Depok Modal Controls
+    // CCTV Dishub Depok Modal Controls (triggered directly from 3D Map CCTV Pins)
     const cctvDlg = document.getElementById("cctvDialog");
-    document.getElementById("btnCctvModal")?.addEventListener("click", () => openCctvModal());
     document.getElementById("btnCctvTabHls")?.addEventListener("click", () => setCctvTab("hls"));
     document.getElementById("btnCctvTabPortal")?.addEventListener("click", () => setCctvTab("portal"));
     document.getElementById("btnCctvSwitchPortal")?.addEventListener("click", () => setCctvTab("portal"));

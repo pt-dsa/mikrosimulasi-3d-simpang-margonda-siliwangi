@@ -755,40 +755,39 @@
     // 5A-5D. ALT 4 FLYOVER UTARA-SELATAN (FIXED v5.0: FULL CONTINUOUS CORRIDOR APPROACH & DEPARTURE!)
     // Vehicles spawn cleanly at the far north edge of Jl. Margonda Raya (or far south edge of Jl. Raya Kartini),
     // drive along surface lanes, climb seamlessly onto the +6.8m Flyover ramp, cross Simpang 3, descend, and exit!
-    if (h.flyoverCenter) {
+    if (h.flyoverCenter && h.margMedian && h.kartMedian) {
       const foSBBase = sliceHelper(h.flyoverCenter, 0, h.flyoverCenter.totalLen, 10);
       const foNBBase = sliceHelper(h.flyoverCenter, h.flyoverCenter.totalLen, 0, 10);
+      const fo0 = foSBBase[0];
+      const fo1 = foSBBase[foSBBase.length - 1];
+      const sMargMouth = h.margMedian.closestS(fo0.x, -fo0.z);
+      const sKartMouth = h.kartMedian.closestS(fo1.x, -fo1.z);
 
-      // Surface approaches & departures (leaving ~16m transition zone for smooth CatmullRom alignment onto ramp)
-      const sMargEndSB = Math.max(16, h.margondaSB.totalLen - 292);
-      const sKartStartSB = Math.min(h.kartiniSB.totalLen - 16, 292);
-      const sKartEndNB = Math.max(16, h.kartiniNB.totalLen - 292);
-      const sMargStartNB = Math.min(h.margondaNB.totalLen - 16, 292);
+      const margApproachSB = sliceHelper(h.margMedian, h.margMedian.totalLen, Math.min(h.margMedian.totalLen, sMargMouth + 8), 12);
+      const kartDepartSB = sliceHelper(h.kartMedian, Math.min(h.kartMedian.totalLen, sKartMouth + 8), h.kartMedian.totalLen, 12);
+      const kartApproachNB = sliceHelper(h.kartMedian, h.kartMedian.totalLen, Math.min(h.kartMedian.totalLen, sKartMouth + 8), 12);
+      const margDepartNB = sliceHelper(h.margMedian, Math.min(h.margMedian.totalLen, sMargMouth + 8), h.margMedian.totalLen, 12);
 
-      const margApproachSB = sliceHelper(h.margondaSB, 0, sMargEndSB, 12);
-      const kartDepartSB = sliceHelper(h.kartiniSB, sKartStartSB, h.kartiniSB.totalLen, 12);
-      const kartApproachNB = sliceHelper(h.kartiniNB, 0, sKartEndNB, 12);
-      const margDepartNB = sliceHelper(h.margondaNB, sMargStartNB, h.margondaNB.totalLen, 12);
-
+      // Exact aligned lanes: +4.95m (outer lane between 3.40m dash and 6.41m edge) and +1.75m (inner lane between 0m center and 3.40m dash)
       const foSbL1Pts = [
-        ...offsetPointsLeft(margApproachSB, 0.2),
-        ...offsetPointsLeft(foSBBase, 4.5),
-        ...offsetPointsLeft(kartDepartSB, 1.5),
+        ...offsetPointsLeft(margApproachSB, 4.95),
+        ...offsetPointsLeft(foSBBase, 4.95),
+        ...offsetPointsLeft(kartDepartSB, 4.95),
       ];
       const foSbL2Pts = [
-        ...offsetPointsLeft(margApproachSB, -2.35),
-        ...offsetPointsLeft(foSBBase, 1.8),
-        ...offsetPointsLeft(kartDepartSB, -1.55),
+        ...offsetPointsLeft(margApproachSB, 1.75),
+        ...offsetPointsLeft(foSBBase, 1.75),
+        ...offsetPointsLeft(kartDepartSB, 1.75),
       ];
       const foNbL1Pts = [
-        ...offsetPointsLeft(kartApproachNB, 1.45),
-        ...offsetPointsLeft(foNBBase, 4.5),
-        ...offsetPointsLeft(margDepartNB, 0.0),
+        ...offsetPointsLeft(kartApproachNB, 4.95),
+        ...offsetPointsLeft(foNBBase, 4.95),
+        ...offsetPointsLeft(margDepartNB, 4.95),
       ];
       const foNbL2Pts = [
-        ...offsetPointsLeft(kartApproachNB, -1.45),
-        ...offsetPointsLeft(foNBBase, 1.8),
-        ...offsetPointsLeft(margDepartNB, -2.15),
+        ...offsetPointsLeft(kartApproachNB, 1.75),
+        ...offsetPointsLeft(foNBBase, 1.75),
+        ...offsetPointsLeft(margDepartNB, 1.75),
       ];
 
       routes.push({
