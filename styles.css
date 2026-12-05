@@ -1770,7 +1770,8 @@ abbr.abbr-term:focus-visible {
 /* 3D Projected TC Survey Pins, CCTV Camera Pins & Green RPPJ Direction Badges */
 .tc-pin,
 .cctv-pin,
-.dir-sign-badge {
+.dir-sign-badge,
+.hazard-pin {
   position: absolute;
   left: 0;
   top: 0;
@@ -1796,7 +1797,8 @@ abbr.abbr-term:focus-visible {
 }
 .tc-pin::before,
 .cctv-pin::before,
-.dir-sign-badge::before {
+.dir-sign-badge::before,
+.hazard-pin::before {
   content: "";
   position: absolute;
   left: 50%;
@@ -1808,7 +1810,8 @@ abbr.abbr-term:focus-visible {
 }
 .tc-pin::after,
 .cctv-pin::after,
-.dir-sign-badge::after {
+.dir-sign-badge::after,
+.hazard-pin::after {
   content: "";
   position: absolute;
   left: 50%;
@@ -1822,14 +1825,16 @@ abbr.abbr-term:focus-visible {
 }
 .tc-pin:hover,
 .cctv-pin:hover,
-.dir-sign-badge:hover {
+.dir-sign-badge:hover,
+.hazard-pin:hover {
   scale: 1.06;
   z-index: 24;
 }
 @supports not (translate: 0px) {
   .tc-pin:hover,
   .cctv-pin:hover,
-  .dir-sign-badge:hover {
+  .dir-sign-badge:hover,
+  .hazard-pin:hover {
     transform: translate(-50%, calc(-100% - 12px)) scale(1.06);
   }
 }
@@ -1845,14 +1850,196 @@ abbr.abbr-term:focus-visible {
 .dir-arrow {
   display: inline-grid;
   place-items: center;
-  inline-size: 17px;
-  block-size: 17px;
-  border-radius: 4px;
+  inline-size: 19px;
+  block-size: 19px;
+  border-radius: 5px;
   background: rgba(255, 255, 255, 0.22);
-  font-size: 0.72rem;
-  font-weight: 900;
-  line-height: 1;
+  color: #ffffff;
   flex-shrink: 0;
+}
+.dir-arrow-svg {
+  display: block;
+  rotate: 0deg;
+  will-change: rotate;
+}
+.hazard-pin {
+  border-radius: 8px;
+  padding: 3px 8px 3px 5px;
+  gap: 5px;
+  z-index: 16;
+  text-align: left;
+}
+.hazard-pin.tone-flood {
+  background: linear-gradient(135deg, #b45309, #d97706);
+  border-color: #fef3c7;
+}
+.hazard-pin.tone-river {
+  background: linear-gradient(135deg, #0369a1, #0284c7);
+  border-color: #e0f2fe;
+}
+.hazard-pin.tone-evac {
+  background: linear-gradient(135deg, #b91c1c, #dc2626);
+  border-color: #fee2e2;
+}
+.hazard-pin-tag {
+  display: inline-block;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: rgba(15, 23, 42, 0.28);
+  font-size: 0.56rem;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+}
+.nar-loc-link {
+  display: inline;
+  padding: 0 3px;
+  margin: 0;
+  border: 0;
+  border-bottom: 1.5px dashed #0284c7;
+  border-radius: 3px;
+  background: rgba(2, 132, 199, 0.08);
+  color: #0369a1;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+.nar-loc-link:hover,
+.nar-loc-link:focus-visible {
+  background: rgba(2, 132, 199, 0.20);
+  color: #0c4a6e;
+  outline: none;
+}
+:root[data-theme="dark"] .nar-loc-link {
+  color: #7dd3fc;
+  border-bottom-color: #38bdf8;
+  background: rgba(56, 189, 248, 0.14);
+}
+.hazard-card {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 8px 9px;
+  border-radius: 9px;
+  background: var(--surface-alt, #f8fafc);
+  border: 1px solid var(--border, #e2e8f0);
+  font-size: 0.68rem;
+}
+.hazard-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.hazard-status-pill {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #e0f2fe;
+  color: #0369a1;
+  font-size: 0.64rem;
+  font-weight: 800;
+}
+.hazard-status-pill.is-rain {
+  background: #fef3c7;
+  color: #92400e;
+}
+.hazard-status-pill.is-heavy {
+  background: #fee2e2;
+  color: #991b1b;
+}
+.btn-mini-link {
+  border: 1px solid var(--border, #cbd5e1);
+  background: var(--surface, #ffffff);
+  color: var(--primary, #0f766e);
+  font-family: inherit;
+  font-size: 0.63rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.btn-mini-link:hover {
+  background: rgba(15, 118, 110, 0.10);
+}
+.hazard-metrics {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.hazard-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6px;
+  line-height: 1.25;
+}
+.hazard-row span {
+  color: var(--muted, #475569);
+  font-size: 0.64rem;
+}
+.hazard-row strong {
+  color: var(--ink, #0f172a);
+  font-size: 0.64rem;
+  font-weight: 700;
+  text-align: right;
+}
+.hazard-zones-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 4px;
+  border-top: 1px dashed var(--border, #cbd5e1);
+}
+.hazard-zone-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
+  padding: 4px 6px;
+  border-radius: 6px;
+  border: 1px solid var(--border, #cbd5e1);
+  background: var(--surface, #ffffff);
+  color: var(--ink, #0f172a);
+  font-family: inherit;
+  font-size: 0.64rem;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+.hazard-zone-btn:hover {
+  border-color: #d97706;
+  background: rgba(245, 158, 11, 0.10);
+}
+.hazard-zone-btn small {
+  color: var(--muted, #64748b);
+  font-weight: 600;
+  font-size: 0.60rem;
+}
+.hazard-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding-top: 4px;
+  border-top: 1px dashed var(--border, #cbd5e1);
+}
+.hazard-links a {
+  display: inline-block;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: rgba(2, 132, 199, 0.10);
+  color: #0369a1;
+  font-size: 0.62rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+.hazard-links a:hover {
+  background: rgba(2, 132, 199, 0.22);
+}
+:root[data-theme="dark"] .hazard-links a {
+  color: #7dd3fc;
+  background: rgba(56, 189, 248, 0.15);
 }
 .dir-txt {
   display: flex;

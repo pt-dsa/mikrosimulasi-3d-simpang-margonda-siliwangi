@@ -63,6 +63,19 @@
 
         <div class="ctrl-group">
           <span class="ctrl-lbl">
+            Cuaca
+            <button type="button" class="info-btn" data-tip-title="Cuaca & Dampak Genangan 3D" data-tip="Mengatur animasi hujan realistis (Cerah, Hujan Ringan, Hujan Deras, atau Ikuti Cuaca Live BMKG/Open-Meteo). Hujan Deras memunculkan genangan di zona GEN_01/GEN_02 dan memperlambat arus pada Alt 0/1, sedangkan Alt 2-4 terkendali oleh U-Ditch 60x80 HD." aria-label="Informasi Cuaca">i</button>
+          </span>
+          <select id="weatherSelect" aria-label="Pilih Kondisi Cuaca 3D">
+            <option value="clear" selected>Cerah</option>
+            <option value="light">Hujan Ringan</option>
+            <option value="heavy">Hujan Deras</option>
+            <option value="live">Ikuti Cuaca Live</option>
+          </select>
+        </div>
+
+        <div class="ctrl-group">
+          <span class="ctrl-lbl">
             Tahun
             <button type="button" class="info-btn" data-tip-title="Tahun Proyeksi (20 Tahun: 2026-2046)" data-tip="Mengatur pertumbuhan volume lalu lintas sesuai proyeksi PKJI 2023 (+2,8%/tahun) dari tahun dasar 2026 hingga tahun rencana +20 Thn (2046) mengacu Pd T-19-2005-B." aria-label="Informasi Tahun">i</button>
           </span>
@@ -235,11 +248,39 @@
           <label class="toggle-row"><input type="checkbox" id="chkTcPins" checked /><span>Titik Survei Traffic Counting (TC-01..TC-10)</span></label>
           <label class="toggle-row"><input type="checkbox" id="chkCctvPins" checked /><span>Pin Kamera CCTV Dishub Depok</span></label>
           <label class="toggle-row"><input type="checkbox" id="chkDirectionSigns" checked /><span>Penunjuk Arah Jalan (&ldquo;Ke Arah ...&rdquo;)</span></label>
+          <label class="toggle-row"><input type="checkbox" id="chkDisasterLayer" /><span>Layer Kebencanaan &amp; Deliniasi Genangan</span></label>
           <label class="toggle-row"><input type="checkbox" id="chkLabelsMain" checked /><span>Toponimi Utama (Jalan &amp; Landmark)</span></label>
           <label class="toggle-row"><input type="checkbox" id="chkLabelsDetail" /><span>Toponimi Detail (Halte, Ruko &amp; Gang)</span></label>
           <label class="toggle-row"><input type="checkbox" id="chkBuildings" checked /><span>Massa Bangunan 3D OSM Real</span></label>
           <label class="toggle-row"><input type="checkbox" id="chkKrl" checked /><span>Kereta KRL Commuter Line (Rel Ganda)</span></label>
           <label class="toggle-row"><input type="checkbox" id="chkHeatmap" /><span>Indikator Antrean &amp; Zona Merge</span></label>
+        </div>
+
+        <div class="panel-section" id="disasterPanel">
+          <div class="sec-head">
+            <h2>Kebencanaan &amp; Cuaca Realtime</h2>
+            <button type="button" class="info-btn" data-tip-title="Layer Kebencanaan & Cuaca Realtime" data-tip="Menampilkan deliniasi zona rawan genangan & sempadan Kali Baru tervalidasi Peta 4 Laporan Akhir KAJIAN_1 (SHP 10_zona_rawan_genangan_drainase) dipadukan data cuaca/banjir realtime dari Open-Meteo, GloFAS, PetaBencana.id, BMKG (adm4 32.76.01.1008), serta rujukan BNPB InaRISK dan BPBD Kota Depok." aria-label="Informasi Kebencanaan dan Cuaca">i</button>
+          </div>
+          <div class="hazard-card" id="hazardLiveBox">
+            <div class="hazard-head-row">
+              <span class="hazard-status-pill" id="hazardWeatherBadge">Cerah / Jalan Kering</span>
+              <button type="button" id="btnRefreshHazard" class="btn-mini-link" title="Perbarui data cuaca & banjir realtime">Muat Ulang</button>
+            </div>
+            <div class="hazard-metrics" id="hazardRealtimeMetrics">
+              <div class="hazard-row"><span>Cuaca Live Depok</span><strong id="hzWeatherVal">Memuat...</strong></div>
+              <div class="hazard-row"><span>Debit Kali Baru (GloFAS)</span><strong id="hzRiverVal">Memuat...</strong></div>
+              <div class="hazard-row"><span>Laporan Banjir (PetaBencana)</span><strong id="hzFloodRepVal">Memuat...</strong></div>
+              <div class="hazard-row"><span>BMKG (Pancoran Mas)</span><strong id="hzBmkgVal">Memuat...</strong></div>
+              <div class="hazard-row"><span>Dampak Arus Skenario</span><strong id="hzTrafficImpactVal">Normal (100%)</strong></div>
+            </div>
+            <div class="hazard-zones-list" id="hazardZonesList" aria-label="Zona Deliniasi Kebencanaan Laporan"></div>
+            <div class="hazard-links">
+              <a href="https://www.bmkg.go.id/cuaca/prakiraan-cuaca/32.76.01.1008" target="_blank" rel="noopener">BMKG</a>
+              <a href="https://inarisk.bnpb.go.id/" target="_blank" rel="noopener">BNPB InaRISK</a>
+              <a href="https://bpbd.depok.go.id/" target="_blank" rel="noopener">BPBD Depok</a>
+              <a href="https://petabencana.id/map/jabodetabek" target="_blank" rel="noopener">PetaBencana</a>
+            </div>
+          </div>
         </div>
       </aside>
 
@@ -248,6 +289,7 @@
         <canvas id="simCanvas"></canvas>
         <div id="labelLayer" class="label-layer"></div>
         <div id="directionLayer" class="hotspot-layer" aria-label="Penunjuk Arah Koridor Jalan"></div>
+        <div id="hazardPinLayer" class="hotspot-layer" aria-label="Pin Informasi Sumber Data Kebencanaan"></div>
         <div id="hotspotLayer" class="hotspot-layer" aria-label="Pin Titik Intervensi Skenario"></div>
         <div id="tcPinLayer" class="hotspot-layer" aria-label="Pin Lokasi Pos Survei Traffic Counting"></div>
         <div id="cctvPinLayer" class="hotspot-layer" aria-label="Pin Lokasi Kamera CCTV Dishub Depok"></div>
@@ -713,6 +755,7 @@
   <script src="./vendor/three.min.js"></script>
   <script src="./vendor/OrbitControls.js"></script>
   <script src="./js/ssot-store.js"></script>
+  <script src="./js/hazard-weather.js"></script>
   <script src="./js/scene-world.js"></script>
   <script src="./js/sim-engine.js"></script>
   <script src="./js/ui-dashboard.js"></script>

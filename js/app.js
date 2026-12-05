@@ -23,6 +23,8 @@
     frictionPct: 25,
     lighting: "day",
     lightingManualOverride: false,
+    weatherMode: "clear",
+    showDisasterLayer: false,
     showSatellite: true,
     autoZoomScenario: true,
     showScenarioHotspots: true,
@@ -55,6 +57,7 @@
   let activeTcPins = [];
   let activeCctvPins = [];
   let activeDirectionBadges = [];
+  let activeHazardPins = [];
   let activeCctvCamId = "20228063";
   let activeHlsInstance = null;
   let hlsScriptPromise = null;
@@ -62,6 +65,7 @@
   let hovercardHideTimer = null;
   let activeHoverTrigger = null;
   const _projVec = new THREE.Vector3();
+  const _projVec2 = new THREE.Vector3();
   const _uiTextCache = {};
   const _occupiedRects = [];
 
@@ -99,7 +103,7 @@
       CFG.lighting = targetLight;
       const sel = document.getElementById("lightSelect");
       if (sel) sel.value = targetLight;
-      window.SIM3D.World.applySceneLighting(targetLight, scene, lights, worldRefs);
+      window.SIM3D.World.applySceneLighting(targetLight, scene, lights, worldRefs, CFG.weatherMode);
       if (engine?.syncVehicleInstances) engine.syncVehicleInstances(CFG);
     }
     drawLiveChart();
@@ -257,7 +261,7 @@
       CFG.lighting = targetLight;
       const sel = document.getElementById("lightSelect");
       if (sel) sel.value = targetLight;
-      window.SIM3D.World.applySceneLighting(targetLight, scene, lights, worldRefs);
+      window.SIM3D.World.applySceneLighting(targetLight, scene, lights, worldRefs, CFG.weatherMode);
       if (engine?.syncVehicleInstances) engine.syncVehicleInstances(CFG);
       renderer.shadowMap.needsUpdate = true;
     }
@@ -691,14 +695,195 @@
       btn.type = "button";
       btn.className = "dir-sign-badge";
       btn.dataset.dirId = d.id;
+      btn.dataset.arrowDeg = "0";
       btn.setAttribute("aria-label", `${d.title} (${d.sub})`);
-      btn.innerHTML = `<span class="dir-arrow">${d.arrow}</span><span class="dir-txt"><strong>${d.title}</strong><span>${d.sub}</span></span>`;
+      btn.innerHTML = `<span class="dir-arrow"><svg class="dir-arrow-svg" viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M4 12h14m0 0-5.5-5.5M18 12l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="dir-txt"><strong>${d.title}</strong><span>${d.sub}</span></span>`;
       btn.addEventListener("click", () => {
         flyCameraTo(d.camPos, d.camTgt, 760);
-        showToast(`${d.arrow} ${d.title} (${d.sub})`, 3600);
+        showToast(`${d.title} (${d.sub})`, 3600);
       });
       layer.appendChild(btn);
     });
+  }
+
+  // Camera-Adaptive 360-deg Screen-Space Arrow Rotation for All Direction Badges!
+  function updateDirectionArrows() {
+    const layer = document.getElementById("directionLayer");
+    if (!layer || !CFG.showDirectionSigns || !camera) return;
+    const w = cachedWrapW;
+    const h = cachedWrapH;
+    const els = layer.children;
+    for (let i = 0; i < activeDirectionBadges.length; i++) {
+      const d = activeDirectionBadges[i];
+      const el = els[i];
+      if (!el || !d.dirVec || el.style.display === "none") continue;
+      _projVec.copy(d.worldPos).project(camera);
+      // Sample ahead along 3D corridor direction; shrink step if near camera plane to prevent perspective flip
+      const distCam = camera.position.distanceTo(d.worldPos);
+      const step = Math.max(3.5, Math.min(22.0, distCam * 0.14));
+      _projVec2.copy(d.worldPos).addScaledVector(d.dirVec, step).project(camera);
+      if (_projVec2.z > 1.0) {
+        _projVec2.copy(d.worldPos).addScaledVector(d.dirVec, 2.5).project(camera);
+      }
+      const dxPx = (_projVec2.x - _projVec.x) * 0.5 * w;
+      const dyPx = -(_projVec2.y - _projVec.y) * 0.5 * h;
+      if (Math.hypot(dxPx, dyPx) < 0.4) continue;
+      const deg = (Math.atan2(dyPx, dxPx) * 180) / Math.PI;
+      const degStr = deg.toFixed(1);
+      if (el.dataset.arrowDeg !== degStr) {
+        el.dataset.arrowDeg = degStr;
+        const svg = el.querySelector(".dir-arrow-svg");
+        if (svg) svg.style.rotate = `${degStr}deg`;
+      }
+    }
+  }
+
+  function showHazardHovercard(hz, anchorEl) {
+    const hc = document.getElementById("hotspotHovercard");
+    if (!hc || !hz || !anchorEl) return;
+    clearTimeout(hovercardHideTimer);
+    activeHoverTrigger = anchorEl;
+    const hw = window.SIM3D.HazardWeather;
+    const rt = hw?.realtime;
+    const imp = hw ? hw.getRainTrafficImpact(CFG.weatherMode, CFG.scenario) : null;
+    const luasTxt = hz.luas_m2 > 0 ? ` · Luas ${Number(hz.luas_m2).toLocaleString("id-ID")} m2` : "";
+    const rtLine = rt?.openMeteo?.ok
+      ? `Cuaca Live: ${rt.openMeteo.desc} (${rt.openMeteo.tempC.toFixed(1).replace(".", ",")}°C, hujan ${rt.openMeteo.rainMm.toFixed(1).replace(".", ",")} mm/j)`
+      : (rt?.bmkg?.ok ? `BMKG Live: ${rt.bmkg.desc} (${rt.bmkg.tempC}°C)` : "Status Realtime: Terhubung portal resmi BMKG/BPBD/PetaBencana");
+    const srcList = (hz.sumber_data || []).join(" · ");
+
+    document.getElementById("hcTag").textContent = `KEBENCANAAN · ${hz.id}`;
+    document.getElementById("hcLoc").textContent = `${hz.kedalaman}${luasTxt}`;
+    document.getElementById("hcTitle").textContent = hz.nama;
+    document.getElementById("hcDesc").textContent = `${hz.deskripsi} Mitigasi: ${hz.mitigasi_detail}. ${rtLine}.`;
+    document.getElementById("hcImpact").textContent = `Sumber Data: ${srcList} · Dampak Skenario: ${imp?.depthText || "Tervalidasi Laporan"}`;
+
+    if (typeof hc.showPopover === "function") {
+      try { if (!hc.matches(":popover-open")) hc.showPopover(); } catch (e) { hc.style.display = "block"; }
+    } else {
+      hc.classList.add(":popover-open");
+      hc.style.display = "block";
+    }
+    const r = anchorEl.getBoundingClientRect();
+    const hwBox = hc.offsetWidth || 320;
+    const hhBox = hc.offsetHeight || 190;
+    let left = Math.max(12, Math.min(window.innerWidth - hwBox - 12, r.left + r.width * 0.5 - hwBox * 0.5));
+    let top = r.bottom + 10;
+    if (top + hhBox > window.innerHeight - 12) top = Math.max(12, r.top - hhBox - 10);
+    hc.style.left = `${Math.round(left)}px`;
+    hc.style.top = `${Math.round(top)}px`;
+  }
+
+  function buildHazardPins() {
+    const layer = document.getElementById("hazardPinLayer");
+    const anchors = worldRefs?.hazardAnchors || [];
+    activeHazardPins = anchors.map((hz) => ({ ...hz, worldPos: hz.pos }));
+    if (!layer) return;
+    layer.innerHTML = "";
+    activeHazardPins.forEach((hz) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `hazard-pin tone-${hz.tone || "flood"}`;
+      btn.dataset.hazardId = hz.id;
+      btn.setAttribute("aria-label", `Zona Kebencanaan ${hz.id}: ${hz.nama}`);
+      const shortLbl = hz.id === "GEN_01"
+        ? "Genangan Margonda-Kartini (20-40 cm)"
+        : hz.id === "GEN_02"
+          ? "Genangan Siliwangi (20-35 cm)"
+          : hz.id === "SMP_KB"
+            ? "Sempadan Kali Baru (30 m)"
+            : "Evakuasi Medis RS Harapan";
+      btn.innerHTML = `<span class="hazard-pin-tag">${hz.id}</span><span>${shortLbl}</span>`;
+      btn.addEventListener("pointerenter", () => showHazardHovercard(hz, btn));
+      btn.addEventListener("pointerleave", () => hideHotspotHovercard(false));
+      btn.addEventListener("focus", () => showHazardHovercard(hz, btn));
+      btn.addEventListener("blur", () => hideHotspotHovercard(false));
+      btn.addEventListener("click", () => {
+        flyCameraTo(hz.camPos, hz.camTgt, 760);
+        showToast(`${hz.id}: ${hz.nama} (${hz.kedalaman})`, 4200);
+      });
+      layer.appendChild(btn);
+    });
+  }
+
+  function renderHazardPanel() {
+    const hw = window.SIM3D.HazardWeather;
+    if (!hw) return;
+    const rt = hw.realtime;
+    const imp = hw.getRainTrafficImpact(CFG.weatherMode, CFG.scenario);
+    const badge = document.getElementById("hazardWeatherBadge");
+    if (badge) {
+      badge.textContent = imp.levelLabel;
+      badge.className = `hazard-status-pill${imp.mode === "heavy" ? " is-heavy" : imp.mode === "light" ? " is-rain" : ""}`;
+    }
+    const fmt1 = (n) => Number(n || 0).toFixed(1).replace(".", ",");
+    setTextCached("hzWeatherVal", rt.openMeteo?.ok
+      ? `${rt.openMeteo.desc} · ${fmt1(rt.openMeteo.tempC)}°C (${fmt1(rt.openMeteo.rainMm)} mm/j)`
+      : (rt.loading ? "Memuat..." : "Offline / Cek Portal"));
+    setTextCached("hzRiverVal", rt.glofas?.ok
+      ? `${fmt1(rt.glofas.dischargeM3s)} m3/dt (${rt.glofas.status})`
+      : (rt.loading ? "Memuat..." : "Tidak terjangkau"));
+    setTextCached("hzFloodRepVal", rt.petaBencana?.ok
+      ? rt.petaBencana.status
+      : (rt.loading ? "Memuat..." : "Pantau via PetaBencana"));
+    setTextCached("hzBmkgVal", rt.bmkg?.ok
+      ? `${rt.bmkg.desc} · ${rt.bmkg.tempC}°C (${rt.bmkg.humidityPct}%)`
+      : (rt.loading ? "Memuat..." : "Akses Portal Resmi BMKG"));
+    const spdPct = Math.round((imp.floodSpeedFactor || 1.0) * 100);
+    setTextCached("hzTrafficImpactVal", imp.mode === "clear"
+      ? "Normal (100%)"
+      : `${spdPct}% di Zona Genangan (${imp.depthText})`);
+
+    const listEl = document.getElementById("hazardZonesList");
+    if (listEl && worldRefs?.hazardAnchors?.length && listEl.childElementCount !== worldRefs.hazardAnchors.length) {
+      listEl.innerHTML = "";
+      worldRefs.hazardAnchors.forEach((hz) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "hazard-zone-btn";
+        b.dataset.hazardId = hz.id;
+        const luas = hz.luas_m2 > 0 ? `${Math.round(hz.luas_m2).toLocaleString("id-ID")} m2` : "411-420 m";
+        b.innerHTML = `<span>${hz.id}: ${hz.id === "GEN_01" ? "Genangan Margonda-Kartini" : hz.id === "GEN_02" ? "Genangan Mulut Siliwangi" : hz.id === "SMP_KB" ? "Sempadan Kali Baru" : "Evakuasi Medis"}</span><small>${hz.kedalaman} · ${luas}</small>`;
+        b.addEventListener("click", () => {
+          if (!CFG.showDisasterLayer) setDisasterLayer(true);
+          flyCameraTo(hz.camPos, hz.camTgt, 780);
+          showToast(`${hz.id}: ${hz.nama} | Sumber: Peta 4 Laporan KAJIAN_1`, 4200);
+        });
+        listEl.appendChild(b);
+      });
+    }
+  }
+
+  function setDisasterLayer(on) {
+    CFG.showDisasterLayer = Boolean(on);
+    const chk = document.getElementById("chkDisasterLayer");
+    if (chk) chk.checked = CFG.showDisasterLayer;
+    if (worldRefs?.hazardLayerGroup) worldRefs.hazardLayerGroup.visible = CFG.showDisasterLayer;
+    updateAllOverlays();
+    renderHazardPanel();
+  }
+
+  function setWeatherMode(mode, announce = true) {
+    CFG.weatherMode = mode || "clear";
+    const sel = document.getElementById("weatherSelect");
+    if (sel && sel.value !== CFG.weatherMode) sel.value = CFG.weatherMode;
+    const hw = window.SIM3D.HazardWeather;
+    const imp = hw ? hw.getRainTrafficImpact(CFG.weatherMode, CFG.scenario) : { mode: "clear", levelLabel: "Cerah" };
+    if (imp.mode !== "clear" && !CFG.showDisasterLayer) {
+      // Automatically show hazard pins & water puddles during rain so flood impact is immediately clear!
+      CFG.showDisasterLayer = true;
+      const chk = document.getElementById("chkDisasterLayer");
+      if (chk) chk.checked = true;
+      if (worldRefs?.hazardLayerGroup) worldRefs.hazardLayerGroup.visible = true;
+    }
+    window.SIM3D.World.applySceneLighting(CFG.lighting, scene, lights, worldRefs, CFG.weatherMode);
+    window.SIM3D.World.updateWeatherVisuals(worldRefs, 0.016, CFG.weatherMode, CFG.scenario, controls?.target, lights, scene, CFG.lighting);
+    if (engine?.syncVehicleInstances) engine.syncVehicleInstances(CFG);
+    updateAllOverlays();
+    renderHazardPanel();
+    if (announce) {
+      showToast(`Cuaca 3D: ${imp.levelLabel}`, 3800);
+    }
   }
 
   function updateAllOverlays() {
@@ -706,8 +891,10 @@
     const camDist = camera.position.distanceTo(controls.target);
     _occupiedRects.length = 0;
 
-    // Priority order: 1. Direction Badges -> 2. Hotspot Pins -> 3. CCTV Pins -> 4. TC Pins -> 5. Main Labels -> 6. Detail Labels
+    // Priority order: 1. Direction Badges -> 2. Hazard Info Pins -> 3. Hotspot Pins -> 4. CCTV Pins -> 5. TC Pins -> 6. Main Labels -> 7. Detail Labels
     projectOverlayGroup(activeDirectionBadges, document.getElementById("directionLayer"), CFG.showDirectionSigns, "inline-flex", _occupiedRects, false);
+    updateDirectionArrows();
+    projectOverlayGroup(activeHazardPins, document.getElementById("hazardPinLayer"), CFG.showDisasterLayer, "inline-flex", _occupiedRects, false);
     projectOverlayGroup(activeHotspots, document.getElementById("hotspotLayer"), CFG.showScenarioHotspots, "inline-flex", _occupiedRects, false);
     projectOverlayGroup(activeCctvPins, document.getElementById("cctvPinLayer"), CFG.showCctvPins, "inline-flex", _occupiedRects, false);
     projectOverlayGroup(activeTcPins, document.getElementById("tcPinLayer"), CFG.showTcPins, "inline-flex", _occupiedRects, camDist > 340);
@@ -806,7 +993,7 @@
         title: "Alt 0: Kondisi Eksisting (S=115d)",
         desc: `${ctxLine}: Simpang 3 bersinyal 3 fase murni (S=115d) tanpa Pelican, bukaan median ditutup water barrier, dan zona merge Underpass belum memiliki taper 1:15.`,
         kpis: commonKpis,
-        defaultCam: { pos: [jx + 58, 62, -jy + 84], tgt: [jx + 8, 0, -jy - 2] },
+        defaultCam: { pos: [jx + 70, 74, -jy + 98], tgt: [jx + 22, 0, -jy - 24] },
         hotspots: [
           {
             id: "a0_simpang", num: 1, label: "Kejenuhan APILL 3 Fase", area: "Simpang 3 Margonda-Siliwangi",
@@ -1031,15 +1218,17 @@
           ? "ramai namun masih mengalir"
           : "lancar dan tertata rapi";
 
+    const locBtn = (locId, label) => `<button type="button" class="nar-loc-link" data-loc-focus="${locId}" title="Klik untuk mengarahkan peta 3D ke ${label}">${label}</button>`;
+
     const kondisiTxt =
-      `Pada <strong>Tahun ${snap.year} (${snap.periodLabel})</strong>, sekitar <strong>${mTip("volume_lhr", `${snap.simpKendHr.toLocaleString("id-ID")} kend/jam`)}</strong> melintasi Simpang 3 Margonda-Siliwangi ditambah <strong>${mTip("volume_lhr", `${snap.upKendHr.toLocaleString("id-ID")} kend/jam`)}</strong> dari Underpass Dewi Sartika (<strong>total koridor ${snap.corridorKendHr.toLocaleString("id-ID")} kend/jam</strong>). Lalu lintas simpang <strong>${flowAwam}</strong>, sementara titik pertemuan keluar Underpass depan INTERAKSI SPACE terpantau <strong>${mergeAwam}</strong>.`;
+      `Pada <strong>Tahun ${snap.year} (${snap.periodLabel})</strong>, sekitar <strong>${mTip("volume_lhr", `${snap.simpKendHr.toLocaleString("id-ID")} kend/jam`)}</strong> melintasi ${locBtn("simpang", "Simpang 3 Margonda-Siliwangi")} ditambah <strong>${mTip("volume_lhr", `${snap.upKendHr.toLocaleString("id-ID")} kend/jam`)}</strong> dari ${locBtn("underpass", "Underpass Dewi Sartika")} (<strong>total koridor ${snap.corridorKendHr.toLocaleString("id-ID")} kend/jam</strong>). Lalu lintas simpang <strong>${flowAwam}</strong>, sementara titik pertemuan keluar Underpass depan ${locBtn("merge", "INTERAKSI SPACE")} terpantau <strong>${mergeAwam}</strong>.`;
 
     const solusiMap = {
-      alt0: "<strong>Tidak ada perbaikan baru (Without Project)</strong>: lampu lalu lintas berjalan <strong>siklus tetap 115 detik</strong> tanpa jeda khusus pejalan kaki, pembatas jalan masih memakai <strong>water barrier sementara</strong>, dan pertemuan lajur keluar Underpass belum dilengkapi lajur penyatuan bertahap.",
-      alt1: "<strong>Penataan ringan tanpa konstruksi berat (Rp1,61 M)</strong>: pemendekan siklus lampu lalu lintas menjadi <strong>100 detik (3 fase)</strong> serta pemasangan <strong>rambu larangan parkir 25 meter</strong> di mulut simpang untuk menekan gangguan tepi jalan.",
-      alt2: "<strong>Paket Rekomendasi tanpa pembebasan lahan warga (0 m2, Rp6,75 M)</strong>: penerapan <strong>ATCS Overlap 95 detik + jeda aman pejalan kaki Pelican 5 detik</strong>, penataan <strong>Pulau Tugu Jam &amp; jalur belok kiri langsung</strong>, penyatuan lajur bergantian <strong>Zipper Merge 60 meter</strong>, 2 teluk halte Biskita, median beton permanen, serta perbaikan saluran menuju Kali Baru.",
-      alt3: "Seluruh perbaikan Alt 2 ditambah <strong>pelebaran Jl. Siliwangi menjadi 4 lajur bermedian</strong>. Namun kebutuhan <strong>pembebasan 2.200 m2 lahan pertokoan</strong> membuat biaya melonjak ke <strong>Rp52,12 M (tidak layak ekonomi untuk APBD)</strong>.",
-      alt4: "Pembangunan <strong>jalan layang (Flyover) Utara-Selatan 550 m</strong> agar arus lurus Margonda-Kartini melintas bebas lampu merah. <strong>Sangat efektif meredam kemacetan jangka panjang</strong>, namun biaya <strong>Rp252,54 M</strong> direkomendasikan sebagai <strong>peta jalan pasca-2036 (APBN/KPBU)</strong>.",
+      alt0: `<strong>Tidak ada perbaikan baru (Without Project)</strong>: lampu lalu lintas di ${locBtn("simpang", "Simpang 3")} berjalan <strong>siklus tetap 115 detik</strong> tanpa jeda khusus pejalan kaki, pembatas jalan ${locBtn("siliwangi", "Jl. Siliwangi")} masih memakai <strong>water barrier sementara</strong>, dan pertemuan lajur keluar ${locBtn("merge", "Underpass")} belum dilengkapi lajur penyatuan bertahap.`,
+      alt1: `<strong>Penataan ringan tanpa konstruksi berat (Rp1,61 M)</strong>: pemendekan siklus lampu lalu lintas ${locBtn("simpang", "Simpang 3")} menjadi <strong>100 detik (3 fase)</strong> serta pemasangan <strong>rambu larangan parkir 25 meter</strong> di mulut ${locBtn("siliwangi", "Jl. Siliwangi")} untuk menekan gangguan tepi jalan.`,
+      alt2: `<strong>Paket Rekomendasi tanpa pembebasan lahan warga (0 m2, Rp6,75 M)</strong>: penerapan <strong>ATCS Overlap 95 detik + jeda aman pejalan kaki Pelican 5 detik</strong>, penataan ${locBtn("tugu_jam", "Pulau Tugu Jam &amp; jalur belok kiri langsung")}, penyatuan lajur bergantian ${locBtn("merge", "Zipper Merge 60 meter")}, 2 teluk halte Biskita, median beton permanen ${locBtn("siliwangi", "Jl. Siliwangi")}, serta perbaikan saluran menuju ${locBtn("kalibaru", "Kali Baru")}.`,
+      alt3: `Seluruh perbaikan Alt 2 ditambah <strong>pelebaran ${locBtn("siliwangi", "Jl. Siliwangi")} menjadi 4 lajur bermedian</strong>. Namun kebutuhan <strong>pembebasan 2.200 m2 lahan pertokoan</strong> membuat biaya melonjak ke <strong>Rp52,12 M (tidak layak ekonomi untuk APBD)</strong>.`,
+      alt4: `Pembangunan ${locBtn("flyover", "jalan layang (Flyover) Utara-Selatan 550 m")} agar arus lurus Margonda-Kartini melintas bebas lampu merah. <strong>Sangat efektif meredam kemacetan jangka panjang</strong>, namun biaya <strong>Rp252,54 M</strong> direkomendasikan sebagai <strong>peta jalan pasca-2036 (APBN/KPBU)</strong>.`,
     };
     const solusiTxt = solusiMap[sc] || solusiMap.alt2;
 
@@ -1116,9 +1305,28 @@
       <div class="nar-block">
         <span class="nar-lbl">3. Perbandingan Kinerja terhadap Kondisi Eksisting (Alt 0)</span>
         ${cmpHtml}
-        <div class="nar-hover-hint">Arahkan kursor ke angka bergaris bawah untuk melihat rumus &amp; rujukan resmi.</div>
+        <div class="nar-hover-hint">Klik nama ruas berwarna biru untuk fokus peta, atau arahkan kursor ke angka bergaris bawah untuk melihat rumus &amp; rujukan resmi.</div>
       </div>
     `;
+    const [jx, jy] = worldRefs?.juncXY || [5.0, -5.5];
+    const [mx, my] = worldRefs?.mergeXY || [109.83, 178.96];
+    const locCamMap = {
+      simpang: { pos: [jx + 56, 56, -jy + 80], tgt: [jx + 8, 0, -jy - 4], label: "Simpang 3 Margonda - Siliwangi" },
+      underpass: { pos: [-92, 54, 72], tgt: [-18, 0, -16], label: "Underpass Dewi Sartika (1-Arah)" },
+      merge: { pos: [mx + 34, 58, -my + 102], tgt: [mx - 14, 0, -my + 26], label: "Zona Merge Underpass (INTERAKSI SPACE)" },
+      tugu_jam: { pos: [42, 38, 56], tgt: [10, 2, 16], label: "Pulau Segitiga Tugu Jam & Slip Lane" },
+      siliwangi: { pos: [56, 68, 56], tgt: [172, 0, 30], label: "Koridor Jl. Siliwangi" },
+      kalibaru: { pos: [-115, 76, -32], tgt: [-46, 0, -120], label: "Kali Baru & Sempadan Drainase" },
+      flyover: { pos: [88, 128, 175], tgt: [18, 4, -22], label: "Flyover Utara-Selatan 550 m" },
+    };
+    box.querySelectorAll(".nar-loc-link").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const target = locCamMap[btn.dataset.locFocus];
+        if (!target) return;
+        flyCameraTo(target.pos, target.tgt, 780);
+        showToast(`Fokus lokasi: ${target.label}`, 3400);
+      });
+    });
   }
 
   function setScenarioCardTab(tabName) {
@@ -1577,6 +1785,8 @@
     const prevWasFlyover = CFG.scenario === "alt4";
     const nextIsFlyover = sc === "alt4";
     CFG.scenario = sc;
+    const scSel = document.getElementById("scenarioSelect");
+    if (scSel && scSel.value !== sc) scSel.value = sc;
     const sig = window.SIM3D.SSOT.getScenarioSignalDesign(sc);
     CFG.cycleLen = sig.cycle_s;
     CFG.greenNorth = sig.gNorth;
@@ -1627,6 +1837,7 @@
     }
 
     window.SIM3D.World.updateRoadMarkingStyle(worldRefs, sc);
+    window.SIM3D.World.updateWeatherVisuals(worldRefs, 0.016, CFG.weatherMode, sc, controls?.target, lights, scene, CFG.lighting);
     // TASK 3: Instant Steady-State Density on EVERY scenario switch (not just Alt 4)!
     if (engine && (opts.reseed !== false)) {
       const curHr = CFG.period === "cycle24"
@@ -1653,6 +1864,7 @@
     renderSSOTBox();
 
     const guide = renderScenarioSpotlight(sc);
+    renderHazardPanel();
     if (opts.autoFly && CFG.autoZoomScenario && guide?.defaultCam) {
       flyCameraTo(guide.defaultCam.pos, guide.defaultCam.tgt, 860);
       showToast(`Skenario aktif: ${guide.title} - arahkan kursor pada angka atau pin untuk detail.`, 4200);
@@ -1801,10 +2013,22 @@
     document.getElementById("lightSelect").addEventListener("change", (e) => {
       CFG.lighting = e.target.value;
       CFG.lightingManualOverride = true;
-      window.SIM3D.World.applySceneLighting(CFG.lighting, scene, lights, worldRefs);
+      window.SIM3D.World.applySceneLighting(CFG.lighting, scene, lights, worldRefs, CFG.weatherMode);
       if (engine?.syncVehicleInstances) engine.syncVehicleInstances(CFG);
       renderer.shadowMap.needsUpdate = true;
       showToast(`Pencahayaan 3D dikunci manual: ${e.target.options[e.target.selectedIndex]?.text || CFG.lighting}.`);
+    });
+    document.getElementById("weatherSelect")?.addEventListener("change", (e) => {
+      setWeatherMode(e.target.value, true);
+    });
+    document.getElementById("chkDisasterLayer")?.addEventListener("change", (e) => {
+      setDisasterLayer(e.target.checked);
+    });
+    document.getElementById("btnRefreshHazard")?.addEventListener("click", async () => {
+      showToast("Memuat ulang data cuaca & kebencanaan realtime...", 2400);
+      await window.SIM3D.HazardWeather?.refreshRealtime?.();
+      if (CFG.weatherMode === "live") setWeatherMode("live", false);
+      renderHazardPanel();
     });
     document.getElementById("yearSelect").addEventListener("change", (e) => {
       CFG.year = e.target.value;
@@ -2042,7 +2266,10 @@
      ------------------------------------------------------------------------ */
   async function init() {
     try {
-      await window.SIM3D.SSOT.loadInitial();
+      await Promise.all([
+        window.SIM3D.SSOT.loadInitial(),
+        window.SIM3D.HazardWeather ? window.SIM3D.HazardWeather.loadDisasterData() : Promise.resolve(null),
+      ]);
     } catch (err) {
       console.error("SSOT initial load error:", err);
       showToast("Peringatan: Gagal memuat ssot_sim_data.json.");
@@ -2115,6 +2342,21 @@
     buildCctvPins();
     refreshDataStatusUI();
 
+    // Build verified report flood delineation polygons synchronously & start non-blocking realtime feeds
+    if (window.SIM3D.HazardWeather) {
+      window.SIM3D.HazardWeather.subscribe(() => {
+        renderHazardPanel();
+        if (CFG.weatherMode === "live") setWeatherMode("live", false);
+      });
+      if (window.SIM3D.HazardWeather.data) {
+        window.SIM3D.World.buildHazardLayer(worldRefs, window.SIM3D.HazardWeather.data);
+        worldRefs.hazardLayerGroup.visible = CFG.showDisasterLayer;
+        buildHazardPins();
+        renderHazardPanel();
+      }
+      setTimeout(() => window.SIM3D.HazardWeather.refreshRealtime(), 400);
+    }
+
     window.addEventListener("resize", () => {
       const w = wrap.clientWidth, h = wrap.clientHeight;
       if (w > 10 && h > 10) {
@@ -2142,10 +2384,13 @@
       focusHotspot,
       focusTcStation,
       openCctvModal,
+      setWeatherMode,
+      setDisasterLayer,
       hideScenarioOverlays,
       getActiveHotspots: () => activeHotspots,
       getActiveTcPins: () => activeTcPins,
       getActiveCctvPins: () => activeCctvPins,
+      getActiveHazardPins: () => activeHazardPins,
       getDirectionBadges: () => activeDirectionBadges,
       setCustomCamera: (pos, tgt) => {
         cancelCamAnim();
@@ -2163,6 +2408,7 @@
           updateTelemetryUI(stats);
         }
         if (engine?.syncVehicleInstances) engine.syncVehicleInstances(CFG);
+        window.SIM3D.World.updateWeatherVisuals(worldRefs, 0.016, CFG.weatherMode, CFG.scenario, controls.target, lights, scene, CFG.lighting);
         controls.update();
         updateCompassNeedle();
         renderer.render(scene, camera);
@@ -2204,6 +2450,7 @@
         stepCameraAnim(now);
         cameraDirty = true;
       }
+      window.SIM3D.World.updateWeatherVisuals(worldRefs, rawDt, CFG.weatherMode, CFG.scenario, controls.target, lights, scene, CFG.lighting);
       controls.update();
       renderer.render(scene, camera);
 

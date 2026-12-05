@@ -314,40 +314,93 @@
   // 2x2 Atlas Texture for 4 Green 3D RPPJ Overhead Gantries (1 Single Draw Call!)
   function makeRppjAtlasTexture(entries) {
     const cvs = document.createElement("canvas");
-    cvs.width = 1024;
-    cvs.height = 512;
+    cvs.width = 2048;
+    cvs.height = 1024;
     const ctx = cvs.getContext("2d");
     entries.slice(0, 4).forEach((ent, i) => {
-      const ox = (i % 2) * 512;
-      const oy = Math.floor(i / 2) * 256;
+      const ox = (i % 2) * 1024;
+      const oy = Math.floor(i / 2) * 512;
       ctx.save();
       ctx.translate(ox, oy);
-      ctx.fillStyle = "#065f46";
-      ctx.fillRect(0, 0, 512, 256);
-      ctx.strokeStyle = "#f8fafc";
-      ctx.lineWidth = 8;
-      ctx.strokeRect(10, 10, 492, 236);
-      ctx.fillStyle = "#f8fafc";
-      ctx.textAlign = "left";
-      ctx.textBaseline = "middle";
-      ctx.font = "900 28px Calibri, Segoe UI, sans-serif";
-      ctx.fillText(ent.line1, 28, 72);
-      ctx.font = "700 20px Calibri, Segoe UI, sans-serif";
-      ctx.fillStyle = "#d1fae5";
-      ctx.fillText(ent.sub1, 28, 106);
-      ctx.strokeStyle = "rgba(255,255,255,0.45)";
-      ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.moveTo(26, 134); ctx.lineTo(486, 134); ctx.stroke();
-      ctx.fillStyle = "#f8fafc";
-      ctx.font = "900 28px Calibri, Segoe UI, sans-serif";
-      ctx.fillText(ent.line2, 28, 168);
-      ctx.font = "700 20px Calibri, Segoe UI, sans-serif";
-      ctx.fillStyle = "#fde68a";
-      ctx.fillText(ent.sub2, 28, 202);
+      // High-contrast Indonesian RPPJ green (PM 13/2014)
+      ctx.fillStyle = "#046c4e";
+      ctx.fillRect(0, 0, 1024, 512);
+      // Outer dark rim + crisp double white border
+      ctx.strokeStyle = "#022c22";
+      ctx.lineWidth = 10;
+      ctx.strokeRect(5, 5, 1014, 502);
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 14;
+      ctx.strokeRect(24, 24, 976, 464);
+
+      function drawRow(lineText, subText, yMain, ySub, subColor) {
+        const parts = String(lineText || "").trim().split(/\s+/);
+        const arrowSym = parts[0] || "↑";
+        const roadTxt = parts.slice(1).join(" ");
+        // High-contrast arrow pill
+        ctx.fillStyle = "rgba(255, 255, 255, 0.16)";
+        ctx.fillRect(54, yMain - 46, 92, 92);
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.55)";
+        ctx.lineWidth = 4;
+        ctx.strokeRect(54, yMain - 46, 92, 92);
+        ctx.fillStyle = "#ffffff";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.font = "900 62px Segoe UI, Calibri, Arial, sans-serif";
+        ctx.fillText(arrowSym, 100, yMain + 2);
+
+        ctx.textAlign = "left";
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "900 56px Segoe UI, Calibri, Arial, sans-serif";
+        ctx.fillText(roadTxt, 168, yMain - 6);
+
+        ctx.fillStyle = subColor;
+        ctx.font = "700 36px Segoe UI, Calibri, Arial, sans-serif";
+        ctx.fillText(subText || "", 168, ySub);
+      }
+
+      drawRow(ent.line1, ent.sub1, 132, 198, "#d1fae5");
+
+      // Crisp horizontal divider
+      ctx.strokeStyle = "rgba(255,255,255,0.65)";
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(52, 256);
+      ctx.lineTo(972, 256);
+      ctx.stroke();
+
+      drawRow(ent.line2, ent.sub2, 344, 412, "#fde68a");
       ctx.restore();
     });
     const tex = new THREE.CanvasTexture(cvs);
-    tex.anisotropy = 4;
+    tex.anisotropy = 16;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  function makeWaterRippleTexture() {
+    const cvs = document.createElement("canvas");
+    cvs.width = 256;
+    cvs.height = 256;
+    const ctx = cvs.getContext("2d");
+    ctx.fillStyle = "#0369a1";
+    ctx.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 48; i++) {
+      const x = (i * 53) % 256;
+      const y = (i * 97) % 256;
+      const r = 10 + (i % 4) * 8;
+      ctx.strokeStyle = i % 2 === 0 ? "rgba(186,230,253,0.45)" : "rgba(56,189,248,0.38)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    const tex = new THREE.CanvasTexture(cvs);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(6, 6);
     return tex;
   }
 
@@ -943,6 +996,14 @@
       krlTrainGroup: new THREE.Group(),
       pjuGlowGroup: new THREE.Group(),
       nightBuildingsGroup: new THREE.Group(),
+      hazardLayerGroup: new THREE.Group(),
+      hazardFloodGroup: new THREE.Group(),
+      hazardFloodMats: [],
+      hazardWaterTex: null,
+      hazardAnchors: [],
+      rainGroup: new THREE.Group(),
+      rainState: null,
+      asphaltMat: null,
       osmNightWindowsMesh: null,
       nightWinMat: null,
       pjuLampMat: null,
@@ -1059,8 +1120,10 @@
     const texSeamlessAsphalt = makeAsphaltSeamlessTexture();
     const unifiedAsphaltMat = new THREE.MeshLambertMaterial({
       map: texSeamlessAsphalt,
+      color: 0xffffff,
       side: THREE.DoubleSide,
     });
+    refs.asphaltMat = unifiedAsphaltMat;
     (geomData?.unified_road_polygons || []).forEach((pDict) => {
       const m = createUnifiedPolygonMesh(pDict, 0.062, unifiedAsphaltMat, 0.075);
       if (m) scene.add(m);
@@ -2057,7 +2120,7 @@
     const rppjPos = [], rppjNorm = [], rppjUv = [], rppjIdx = [];
     let rppjV = 0;
     const rppjTmpMat = new THREE.Matrix4();
-    const rppjBoxGeo = new THREE.PlaneGeometry(5.6, 2.2);
+    const rppjBoxGeo = new THREE.PlaneGeometry(6.6, 2.6);
     rppjSpecs.forEach((rp, ti) => {
       const smp = rp.helper.sampleAtS(Math.max(8, Math.min(rp.helper.totalLen - 8, rp.s)));
       const dX = rp.flipHeading ? -smp.dir.x : smp.dir.x;
@@ -2067,15 +2130,17 @@
       const postPos = new THREE.Vector3(smp.pos.x + leftX * rp.latPost, 0, smp.pos.z + leftZ * rp.latPost);
       const rotY = rotYFromTangent(dX, dZ);
       const rpMat4 = makeGroupMatrix(postPos, rotY);
-      const armZ = rp.armDir * 2.6;
+      const armZ = rp.armDir * 2.8;
+      // Pole & cantilever arm placed strictly BEHIND sign panel (x = +0.28) so ZERO bar crosses the text face!
       staticLandmarkParts.push(
-        { geo: UNIT_BOX_GEO, sx: 0.28, sy: 6.8, sz: 0.28, y: 3.4, color: 0x334155, parentMatrix: rpMat4 },
-        { geo: UNIT_BOX_GEO, sx: 0.22, sy: 0.22, sz: 5.4, y: 6.65, z: armZ, color: 0x334155, parentMatrix: rpMat4 },
-        { geo: UNIT_BOX_GEO, sx: 0.16, sy: 2.32, sz: 5.75, y: 6.1, z: armZ * 1.15, color: 0x064e3b, parentMatrix: rpMat4 }
+        { geo: UNIT_BOX_GEO, sx: 0.30, sy: 7.4, sz: 0.30, x: 0.28, y: 3.7, color: 0x334155, parentMatrix: rpMat4 },
+        { geo: UNIT_BOX_GEO, sx: 0.22, sy: 0.22, sz: 6.0, x: 0.28, y: 7.15, z: armZ, color: 0x334155, parentMatrix: rpMat4 },
+        { geo: UNIT_BOX_GEO, sx: 0.18, sy: 0.18, sz: 5.8, x: 0.26, y: 5.65, z: armZ, color: 0x475569, parentMatrix: rpMat4 },
+        { geo: UNIT_BOX_GEO, sx: 0.14, sy: 2.74, sz: 6.76, x: 0.04, y: 6.4, z: armZ * 1.12, color: 0x064e3b, parentMatrix: rpMat4 }
       );
-      // Sign face oriented toward oncoming drivers (-X in local rotY frame -> rotation.y = -PI/2)
+      // Sign face strictly in front of backing (-X in local rotY frame -> rotation.y = -PI/2)
       const faceLocal = new THREE.Object3D();
-      faceLocal.position.set(-0.11, 6.1, armZ * 1.15);
+      faceLocal.position.set(-0.05, 6.4, armZ * 1.12);
       faceLocal.rotation.y = -Math.PI / 2;
       faceLocal.updateMatrix();
       rppjTmpMat.multiplyMatrices(rpMat4, faceLocal.matrix);
@@ -2086,8 +2151,8 @@
       const uAttr = fGeo.attributes.uv;
       const col = ti % 2;
       const row = Math.floor(ti / 2);
-      const u0 = col * 0.5 + 0.004, u1 = (col + 1) * 0.5 - 0.004;
-      const v1 = 1 - row * 0.5 - 0.006, v0 = 1 - (row + 1) * 0.5 + 0.006;
+      const u0 = col * 0.5 + 0.002, u1 = (col + 1) * 0.5 - 0.002;
+      const v1 = 1 - row * 0.5 - 0.003, v0 = 1 - (row + 1) * 0.5 + 0.003;
       for (let k = 0; k < pAttr.count; k++) {
         rppjPos.push(pAttr.getX(k), pAttr.getY(k), pAttr.getZ(k));
         rppjNorm.push(nAttr.getX(k), nAttr.getY(k), nAttr.getZ(k));
@@ -2449,20 +2514,36 @@
       refs.heatmapGroup,
       refs.vehicleGroup,
       refs.pedestrianGroup,
-      refs.krlTrainGroup
+      refs.krlTrainGroup,
+      refs.hazardLayerGroup,
+      refs.hazardFloodGroup,
+      refs.rainGroup
     );
+    refs.hazardLayerGroup.visible = false;
+    refs.hazardFloodGroup.visible = false;
+    refs.rainGroup.visible = false;
 
-    // 16. VERIFIED TOPONYMY LABELS (Calibrated Low-Elevation Anchors Directly Over Real Objects!)
+    // 15B. REALISTIC GPU-LIGHT RAIN STREAKS + GROUND SPLASH RIPPLES (2 Draw Calls Total!)
+    buildRainSystem(refs);
+
+    // 16. VERIFIED TOPONYMY LABELS (Exact Road/Rail Centerline Sampled Coordinates - Zero Offset Drift!)
+    const kartLabelSmp = helpers.kartMedian.sampleAtS(Math.min(helpers.kartMedian.totalLen - 40, 128));
+    const margLabelSmp = helpers.margMedian.sampleAtS(Math.min(helpers.margMedian.totalLen - 80, 215));
+    const silLabelSmp = helpers.siliwangiEast.sampleAtS(Math.min(helpers.siliwangiEast.totalLen - 40, 115));
+    const krlS = helpers.krlNB.closestS(-185, -135);
+    const krlLabelNb = helpers.krlNB.sampleAtS(krlS);
+    const krlLabelPos = new THREE.Vector3(krlLabelNb.pos.x - 2.6, 2.8, krlLabelNb.pos.z);
+
     refs.labelAnchors = [
-      // Main tier (ground-hugging proportional elevations 1.8m - 7.6m!)
+      // Main tier (ground-hugging proportional elevations 1.8m - 7.6m, strictly on real corridor objects!)
       { text: "Simpang 3 Jl. Margonda - Jl. Siliwangi", pos: pt(juncXY[0], juncXY[1], 3.0), kind: "road", tier: "main" },
       { text: "Tugu Jam Margonda (Pulau Segitiga)", pos: pt(tuguPos.dx, tuguPos.dy, 7.6), kind: "landmark", tier: "main" },
       { text: "Underpass Dewi Sartika (1-Arah)", pos: pt(-32, -4, 1.8), kind: "road", tier: "main" },
       { text: "Titik Merge Underpass (INTERAKSI SPACE)", pos: pt(mergeXY[0], mergeXY[1], 3.0), kind: "road", tier: "main" },
-      { text: "Jl. Margonda Raya (Utara)", pos: pt(152, 240, 2.4), kind: "road", tier: "main" },
-      { text: "Jl. Raya Kartini (Selatan 4/2-T)", pos: pt(-50, -155, 2.4), kind: "road", tier: "main" },
-      { text: "Jl. Siliwangi (4 -> 2/2-TT)", pos: pt(168, -31, 2.4), kind: "road", tier: "main" },
-      { text: "Rel Ganda KRL Jakarta Kota - Bogor", pos: pt(-158, -110, 3.0), kind: "road", tier: "main" },
+      { text: "Jl. Margonda Raya (Utara)", pos: new THREE.Vector3(margLabelSmp.pos.x, 2.4, margLabelSmp.pos.z), kind: "road", tier: "main" },
+      { text: "Jl. Raya Kartini (Selatan 4/2-T)", pos: new THREE.Vector3(kartLabelSmp.pos.x, 2.4, kartLabelSmp.pos.z), kind: "road", tier: "main" },
+      { text: "Jl. Siliwangi (4 -> 2/2-TT)", pos: new THREE.Vector3(silLabelSmp.pos.x, 2.4, silLabelSmp.pos.z), kind: "road", tier: "main" },
+      { text: "Rel Ganda KRL Jakarta Kota - Bogor", pos: krlLabelPos, kind: "road", tier: "main" },
       // Detail tier
       { text: "Pos Polisi & Tiang ATCS", pos: pt(posPos.dx, posPos.dy, 3.4), kind: "landmark", tier: "detail" },
       { text: "Taman Ra. Tribhuana", pos: pt(-14, 22, 2.2), kind: "landmark", tier: "detail" },
@@ -2472,59 +2553,350 @@
       { text: "KPP Pratama Depok Sawangan", pos: pt(kppPos.dx, kppPos.dy, 5.2), kind: "landmark", tier: "detail" },
       { text: "SPBU Shell Siliwangi", pos: pt(shellPos.dx, shellPos.dy, 4.2), kind: "landmark", tier: "detail" },
       { text: "Kompleks Mardi Yuana (Utara Jl. Cempaka)", pos: pt(392, 42, 4.5), kind: "landmark", tier: "detail" },
-      { text: "U-Turn Aktif Kartini (Jl. Puri Permata)", pos: pt(-74, -252, 2.2), kind: "landmark", tier: "detail" },
+      { text: "U-Turn Aktif Kartini (Jl. Puri Permata)", pos: new THREE.Vector3(helpers.kartMedian.sampleAtS(Math.min(helpers.kartMedian.totalLen - 30, 235)).pos.x, 2.2, helpers.kartMedian.sampleAtS(Math.min(helpers.kartMedian.totalLen - 30, 235)).pos.z), kind: "landmark", tier: "detail" },
     ];
 
-    // 17. GOOGLE-MAPS-VERIFIED CORRIDOR DIRECTION BADGES ("Ke Arah Jalan ...")
+    // 17. GOOGLE-MAPS-VERIFIED CORRIDOR DIRECTION BADGES (Exact Road Sampled + 3D World Direction Vectors for 360-deg Camera-Adaptive Arrows!)
+    const dirNSmp = helpers.margMedian.sampleAtS(Math.min(helpers.margMedian.totalLen - 110, 285));
+    const dirSSmp = helpers.kartMedian.sampleAtS(Math.min(helpers.kartMedian.totalLen - 95, 210));
+    const dirESmp = helpers.siliwangiEast.sampleAtS(Math.min(helpers.siliwangiEast.totalLen - 65, 235));
+    const dirWSmp = helpers.upSurfaceW.sampleAtS(Math.min(helpers.upSurfaceW.totalLen - 20, 92));
+    const dirUpSmp = helpers.upRamp.sampleAtS(Math.min(helpers.upRamp.totalLen - 14, 48));
+
     refs.directionAnchors = [
       {
         id: "dir_north",
         arrow: "↑",
         title: "Ke Arah Jl. Margonda Raya",
         sub: "Balai Kota · UI · Jakarta",
-        pos: pt(215, 345, 2.4),
-        camPos: [235, 78, -265],
-        camTgt: [195, 0, -335],
+        pos: new THREE.Vector3(dirNSmp.pos.x, 2.4, dirNSmp.pos.z),
+        dirVec: dirNSmp.dir.clone().setY(0).normalize(),
+        camPos: [dirNSmp.pos.x + 28, 76, dirNSmp.pos.z + 82],
+        camTgt: [dirNSmp.pos.x, 0, dirNSmp.pos.z - 25],
       },
       {
         id: "dir_south",
         arrow: "↓",
         title: "Ke Arah Jl. Raya Kartini",
         sub: "St. Depok Lama · GDC · Citayam",
-        pos: pt(-64, -360, 2.4),
-        camPos: [-12, 82, 425],
-        camTgt: [-60, 0, 340],
+        pos: new THREE.Vector3(dirSSmp.pos.x, 2.4, dirSSmp.pos.z),
+        dirVec: dirSSmp.dir.clone().setY(0).normalize(),
+        camPos: [dirSSmp.pos.x + 42, 74, dirSSmp.pos.z - 75],
+        camTgt: [dirSSmp.pos.x - 10, 0, dirSSmp.pos.z + 25],
       },
       {
         id: "dir_east",
         arrow: "→",
         title: "Ke Arah Jl. Siliwangi",
         sub: "RS Hermina · Jemb. Panus · Sukmajaya",
-        pos: pt(330, -61, 2.4),
-        camPos: [255, 76, 130],
-        camTgt: [320, 0, 58],
+        pos: new THREE.Vector3(dirESmp.pos.x, 2.4, dirESmp.pos.z),
+        dirVec: dirESmp.dir.clone().setY(0).normalize(),
+        camPos: [dirESmp.pos.x - 80, 74, dirESmp.pos.z + 62],
+        camTgt: [dirESmp.pos.x + 20, 0, dirESmp.pos.z],
       },
       {
         id: "dir_west_in",
         arrow: "→",
         title: "Dari Jl. Dewi Sartika / Sawangan",
         sub: "Masuk Underpass (1-Arah)",
-        pos: pt(-340, -60, 2.4),
-        camPos: [-395, 72, 135],
-        camTgt: [-310, 0, 60],
+        pos: new THREE.Vector3(dirWSmp.pos.x, 2.4, dirWSmp.pos.z),
+        dirVec: dirWSmp.dir.clone().setY(0).normalize(),
+        camPos: [dirWSmp.pos.x - 65, 68, dirWSmp.pos.z + 75],
+        camTgt: [dirWSmp.pos.x + 25, 0, dirWSmp.pos.z],
       },
       {
         id: "dir_up_out",
         arrow: "↗",
         title: "Keluar Underpass Dewi Sartika",
         sub: "1-Arah ke Jl. Margonda Raya",
-        pos: pt(-24, 14, 2.2),
-        camPos: [-85, 52, 65],
-        camTgt: [12, 0, -40],
+        pos: new THREE.Vector3(dirUpSmp.pos.x, 2.2, dirUpSmp.pos.z),
+        dirVec: dirUpSmp.dir.clone().setY(0).normalize(),
+        camPos: [dirUpSmp.pos.x - 58, 52, dirUpSmp.pos.z + 68],
+        camTgt: [dirUpSmp.pos.x + 28, 0, dirUpSmp.pos.z - 38],
       },
     ];
 
     return refs;
+  }
+
+  /* ------------------------------------------------------------------------
+     18. LAYER KEBENCANAAN 3D (POLIGON TERVALIDASI LAPORAN + GENANGAN AIR)
+     ------------------------------------------------------------------------ */
+  function buildHazardLayer(refs, hazardData) {
+    if (!refs || !hazardData || !Array.isArray(hazardData.zones)) return;
+    while (refs.hazardLayerGroup.children.length > 0) refs.hazardLayerGroup.remove(refs.hazardLayerGroup.children[0]);
+    while (refs.hazardFloodGroup.children.length > 0) refs.hazardFloodGroup.remove(refs.hazardFloodGroup.children[0]);
+    refs.hazardFloodMats = [];
+    refs.hazardAnchors = [];
+
+    if (!refs.hazardWaterTex) refs.hazardWaterTex = makeWaterRippleTexture();
+
+    function makeFlatPolyGeo(ring) {
+      if (!ring || ring.length < 3) return null;
+      const shape = new THREE.Shape();
+      shape.moveTo(ring[0][0], -ring[0][1]);
+      for (let i = 1; i < ring.length; i++) shape.lineTo(ring[i][0], -ring[i][1]);
+      shape.closePath();
+      const geo = new THREE.ShapeGeometry(shape);
+      geo.rotateX(Math.PI / 2);
+      // World-scale UV mapping for ripple texture
+      const p = geo.attributes.position;
+      const uv = new Float32Array(p.count * 2);
+      for (let i = 0; i < p.count; i++) {
+        uv[i * 2] = p.getX(i) * 0.045;
+        uv[i * 2 + 1] = p.getZ(i) * 0.045;
+      }
+      geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+      return geo;
+    }
+
+    function makeRingOutline(ring, y, colorHex) {
+      const pts3 = ring.map(([x, yMap]) => new THREE.Vector3(x, y, -yMap));
+      const geo = new THREE.BufferGeometry().setFromPoints(pts3);
+      return new THREE.LineLoop(geo, new THREE.LineBasicMaterial({ color: colorHex, transparent: true, opacity: 0.92 }));
+    }
+
+    for (const z of hazardData.zones) {
+      const isFlood = z.id === "GEN_01" || z.id === "GEN_02";
+      const baseColor = isFlood ? 0xf59e0b : 0x38bdf8;
+      const edgeColor = isFlood ? 0xd97706 : 0x0284c7;
+      const baseY = isFlood ? 0.088 : 0.046;
+
+      for (const ring of z.rings || []) {
+        const geo = makeFlatPolyGeo(ring);
+        if (!geo) continue;
+        // Static report delineation overlay (visible when Disaster Layer is toggled ON)
+        const delMat = new THREE.MeshBasicMaterial({
+          color: baseColor,
+          transparent: true,
+          opacity: isFlood ? 0.34 : 0.24,
+          depthWrite: false,
+          polygonOffset: true,
+          polygonOffsetFactor: -3,
+          side: THREE.DoubleSide,
+        });
+        const delMesh = new THREE.Mesh(geo, delMat);
+        delMesh.position.y = baseY;
+        refs.hazardLayerGroup.add(delMesh);
+        refs.hazardLayerGroup.add(makeRingOutline(ring, baseY + 0.014, edgeColor));
+
+        // Dynamic animated water puddle overlay for GEN_01 & GEN_02 during rain!
+        if (isFlood) {
+          const wMat = new THREE.MeshBasicMaterial({
+            map: refs.hazardWaterTex,
+            color: 0x38bdf8,
+            transparent: true,
+            opacity: 0.0,
+            depthWrite: false,
+            polygonOffset: true,
+            polygonOffsetFactor: -4,
+            side: THREE.DoubleSide,
+          });
+          const wMesh = new THREE.Mesh(geo, wMat);
+          wMesh.position.y = 0.095;
+          refs.hazardFloodGroup.add(wMesh);
+          refs.hazardFloodMats.push({ mat: wMat, mesh: wMesh, zoneId: z.id });
+        }
+      }
+
+      if (Array.isArray(z.anchor_xy) && z.anchor_xy.length >= 2) {
+        refs.hazardAnchors.push({
+          id: z.id,
+          nama: z.nama,
+          kategori: z.kategori,
+          kedalaman: z.kedalaman,
+          luas_m2: z.luas_m2,
+          solusi_alt: z.solusi_alt,
+          mitigasi_detail: z.mitigasi_detail,
+          deskripsi: z.deskripsi,
+          sumber_data: z.sumber_data || [],
+          tone: isFlood ? "flood" : "river",
+          pos: pt(z.anchor_xy[0], z.anchor_xy[1], 2.6),
+          camPos: [z.anchor_xy[0] + 62, 68, -z.anchor_xy[1] + 74],
+          camTgt: [z.anchor_xy[0], 0, -z.anchor_xy[1]],
+        });
+      }
+    }
+
+    const ev = hazardData.evacuation_anchor;
+    if (ev && Array.isArray(ev.anchor_xy)) {
+      refs.hazardAnchors.push({
+        id: ev.id,
+        nama: ev.nama,
+        kategori: ev.kategori,
+        kedalaman: ev.kedalaman,
+        luas_m2: 0,
+        solusi_alt: "Jalur Evakuasi Medis Koridor Selatan",
+        mitigasi_detail: "Prioritas kelancaran koridor Kartini - Jl. Pemuda menuju RS Harapan Depok (411 m) & Puskesmas Pancoranmas (420 m).",
+        deskripsi: ev.deskripsi,
+        sumber_data: ev.sumber_data || [],
+        tone: "evac",
+        pos: pt(ev.anchor_xy[0], ev.anchor_xy[1], 2.6),
+        camPos: [ev.anchor_xy[0] + 65, 72, -ev.anchor_xy[1] + 80],
+        camTgt: [ev.anchor_xy[0], 0, -ev.anchor_xy[1]],
+      });
+    }
+  }
+
+  /* ------------------------------------------------------------------------
+     19. ANIMASI HUJAN REALISTIS 3D (2 DRAW CALLS: STREAKS + RIPPLE SPLASHES)
+     ------------------------------------------------------------------------ */
+  function buildRainSystem(refs) {
+    const MAX_DROPS = 2600;
+    const BOX_W = 190;
+    const BOX_H = 82;
+    const positions = new Float32Array(MAX_DROPS * 2 * 3);
+    const speeds = new Float32Array(MAX_DROPS);
+    const lengths = new Float32Array(MAX_DROPS);
+    const basePos = new Float32Array(MAX_DROPS * 3);
+
+    for (let i = 0; i < MAX_DROPS; i++) {
+      const rx = (Math.random() - 0.5) * BOX_W;
+      const ry = Math.random() * BOX_H;
+      const rz = (Math.random() - 0.5) * BOX_W;
+      basePos[i * 3] = rx;
+      basePos[i * 3 + 1] = ry;
+      basePos[i * 3 + 2] = rz;
+      speeds[i] = 0.82 + Math.random() * 0.36;
+      lengths[i] = 1.65 + Math.random() * 1.15;
+    }
+
+    const lineGeo = new THREE.BufferGeometry();
+    lineGeo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+    const lineMat = new THREE.LineBasicMaterial({
+      color: 0xdbeafe,
+      transparent: true,
+      opacity: 0.55,
+      depthWrite: false,
+    });
+    const rainLines = new THREE.LineSegments(lineGeo, lineMat);
+    rainLines.frustumCulled = false;
+    refs.rainGroup.add(rainLines);
+
+    // Instanced ground splash ripples (1 draw call!)
+    const MAX_SPLASH = 110;
+    const splashGeo = new THREE.RingGeometry(0.18, 0.30, 12);
+    splashGeo.rotateX(-Math.PI / 2);
+    const splashMat = new THREE.MeshBasicMaterial({
+      color: 0xe0f2fe,
+      transparent: true,
+      opacity: 0.52,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const splashInst = new THREE.InstancedMesh(splashGeo, splashMat, MAX_SPLASH);
+    splashInst.frustumCulled = false;
+    splashInst.count = 0;
+    refs.rainGroup.add(splashInst);
+
+    const splashes = [];
+    for (let i = 0; i < MAX_SPLASH; i++) {
+      splashes.push({
+        ox: (Math.random() - 0.5) * 140,
+        oz: (Math.random() - 0.5) * 140,
+        phase: Math.random(),
+        rate: 1.4 + Math.random() * 1.2,
+      });
+    }
+
+    refs.rainState = {
+      MAX_DROPS,
+      BOX_W,
+      BOX_H,
+      positions,
+      speeds,
+      lengths,
+      basePos,
+      lineGeo,
+      lineMat,
+      rainLines,
+      splashInst,
+      splashMat,
+      splashes,
+      dummy: new THREE.Object3D(),
+      rippleOffset: 0,
+    };
+  }
+
+  function updateWeatherVisuals(refs, dt, weatherMode, scenario, cameraTarget, lights, scene, lightMode) {
+    if (!refs || !refs.rainState) return;
+    const hw = window.SIM3D.HazardWeather;
+    const impact = hw ? hw.getRainTrafficImpact(weatherMode, scenario) : { mode: "clear", floodDepthRatio: 0 };
+    const effective = impact.mode;
+    const isRain = effective === "light" || effective === "heavy";
+    refs.rainGroup.visible = isRain;
+
+    // Update animated flood puddle intensity on GEN_01 & GEN_02!
+    const fRatio = impact.floodDepthRatio || 0;
+    refs.hazardFloodGroup.visible = fRatio > 0.02;
+    if (fRatio > 0.02 && refs.hazardWaterTex) {
+      refs.rainState.rippleOffset = (refs.rainState.rippleOffset + dt * (effective === "heavy" ? 0.42 : 0.22)) % 1.0;
+      refs.hazardWaterTex.offset.set(refs.rainState.rippleOffset, refs.rainState.rippleOffset * 0.65);
+      for (let i = 0; i < refs.hazardFloodMats.length; i++) {
+        const entry = refs.hazardFloodMats[i];
+        entry.mat.opacity = Math.min(0.72, 0.14 + fRatio * 0.56);
+        entry.mesh.position.y = 0.084 + fRatio * 0.032;
+      }
+    }
+
+    // Wet asphalt darkening + overcast atmosphere modulation
+    if (refs.asphaltMat) {
+      const wetHex = effective === "heavy" ? 0x9aa8b8 : effective === "light" ? 0xc2cdd8 : 0xffffff;
+      refs.asphaltMat.color.setHex(wetHex);
+    }
+
+    if (isRain) {
+      const rs = refs.rainState;
+      const dropCount = effective === "heavy" ? rs.MAX_DROPS : 1150;
+      const fallSpeed = effective === "heavy" ? 42.0 : 26.0;
+      const windX = effective === "heavy" ? 0.20 : 0.10;
+      const windZ = effective === "heavy" ? 0.08 : 0.04;
+      const cx = cameraTarget ? cameraTarget.x : 0;
+      const cz = cameraTarget ? cameraTarget.z : 0;
+
+      rs.lineMat.opacity = effective === "heavy" ? 0.66 : 0.42;
+      rs.lineMat.color.setHex(lightMode === "night" ? 0x93c5fd : 0xe2e8f0);
+      rs.lineGeo.setDrawRange(0, dropCount * 2);
+
+      const posArr = rs.positions;
+      const bp = rs.basePos;
+      for (let i = 0; i < dropCount; i++) {
+        let y = bp[i * 3 + 1] - fallSpeed * rs.speeds[i] * dt;
+        if (y < 0.1) y += rs.BOX_H;
+        bp[i * 3 + 1] = y;
+        const x = cx + bp[i * 3];
+        const z = cz + bp[i * 3 + 2];
+        const len = rs.lengths[i] * (effective === "heavy" ? 1.25 : 0.9);
+        const idx = i * 6;
+        posArr[idx] = x;
+        posArr[idx + 1] = y;
+        posArr[idx + 2] = z;
+        posArr[idx + 3] = x + windX * len;
+        posArr[idx + 4] = y + len;
+        posArr[idx + 5] = z + windZ * len;
+      }
+      rs.lineGeo.attributes.position.needsUpdate = true;
+
+      const spCount = effective === "heavy" ? rs.splashes.length : 48;
+      rs.splashInst.count = spCount;
+      rs.splashMat.opacity = effective === "heavy" ? 0.56 : 0.34;
+      for (let i = 0; i < spCount; i++) {
+        const sp = rs.splashes[i];
+        sp.phase += dt * sp.rate * (effective === "heavy" ? 1.35 : 0.9);
+        if (sp.phase >= 1.0) {
+          sp.phase -= 1.0;
+          sp.ox = (Math.random() - 0.5) * 145;
+          sp.oz = (Math.random() - 0.5) * 145;
+        }
+        const sScale = 0.45 + sp.phase * (effective === "heavy" ? 2.4 : 1.5);
+        rs.dummy.position.set(cx + sp.ox, 0.11, cz + sp.oz);
+        rs.dummy.scale.set(sScale, 1, sScale);
+        rs.dummy.rotation.set(0, 0, 0);
+        rs.dummy.updateMatrix();
+        rs.splashInst.setMatrixAt(i, rs.dummy.matrix);
+      }
+      rs.splashInst.instanceMatrix.needsUpdate = true;
+    }
   }
 
   function updateRoadMarkingStyle(refs, scenario) {
@@ -2543,13 +2915,17 @@
     if (refs.localRoadGroup) refs.localRoadGroup.visible = !on;
   }
 
-  function applySceneLighting(mode, scene, lights, refs) {
+  function applySceneLighting(mode, scene, lights, refs, weatherMode = "clear") {
+    const hw = window.SIM3D.HazardWeather;
+    const effWeather = hw ? hw.getRainTrafficImpact(weatherMode, "alt2").mode : weatherMode;
+    const isHeavy = effWeather === "heavy";
+    const isLight = effWeather === "light";
     if (mode === "night") {
-      scene.background = new THREE.Color(0x070d1a);
-      scene.fog = new THREE.FogExp2(0x070d1a, 0.00058);
-      lights.ambientLight.color.setHex(0x475569); lights.ambientLight.intensity = 0.28;
-      lights.hemiLight.color.setHex(0x1e293b); lights.hemiLight.groundColor.setHex(0x090f1d); lights.hemiLight.intensity = 0.32;
-      lights.sunLight.color.setHex(0x93c5fd); lights.sunLight.intensity = 0.22;
+      scene.background = new THREE.Color(isHeavy ? 0x050914 : 0x070d1a);
+      scene.fog = new THREE.FogExp2(isHeavy ? 0x050914 : 0x070d1a, isHeavy ? 0.00095 : isLight ? 0.00072 : 0.00058);
+      lights.ambientLight.color.setHex(0x475569); lights.ambientLight.intensity = isHeavy ? 0.24 : 0.28;
+      lights.hemiLight.color.setHex(0x1e293b); lights.hemiLight.groundColor.setHex(0x090f1d); lights.hemiLight.intensity = 0.30;
+      lights.sunLight.color.setHex(0x93c5fd); lights.sunLight.intensity = isHeavy ? 0.16 : 0.22;
       if (refs.groundMat) refs.groundMat.color.setHex(0x131c2e);
       if (refs.pjuLampMat) refs.pjuLampMat.color.setHex(0xfffbeb);
       if (refs.pjuGlowGroup) refs.pjuGlowGroup.visible = true;
@@ -2559,35 +2935,43 @@
       if (refs.pjuConeMat) refs.pjuConeMat.opacity = 0.22;
       if (refs.pjuBulbGlowMat) refs.pjuBulbGlowMat.opacity = 0.94;
     } else if (mode === "sunset") {
-      scene.background = new THREE.Color(0xf1c29b);
-      scene.fog = new THREE.FogExp2(0xf1c29b, 0.00045);
-      lights.ambientLight.color.setHex(0xffe4c4); lights.ambientLight.intensity = 0.36;
-      lights.hemiLight.color.setHex(0xffd7a8); lights.hemiLight.groundColor.setHex(0x4b5563); lights.hemiLight.intensity = 0.58;
-      lights.sunLight.color.setHex(0xfb923c); lights.sunLight.intensity = 0.95;
-      if (refs.groundMat) refs.groundMat.color.setHex(0x8fa382);
+      scene.background = new THREE.Color(isHeavy ? 0x6b7280 : isLight ? 0xb8a395 : 0xf1c29b);
+      scene.fog = new THREE.FogExp2(isHeavy ? 0x6b7280 : isLight ? 0xb8a395 : 0xf1c29b, isHeavy ? 0.00090 : isLight ? 0.00062 : 0.00045);
+      lights.ambientLight.color.setHex(isHeavy ? 0xcbd5e1 : 0xffe4c4); lights.ambientLight.intensity = isHeavy ? 0.30 : 0.36;
+      lights.hemiLight.color.setHex(isHeavy ? 0x94a3b8 : 0xffd7a8); lights.hemiLight.groundColor.setHex(0x4b5563); lights.hemiLight.intensity = isHeavy ? 0.45 : 0.58;
+      lights.sunLight.color.setHex(isHeavy ? 0x94a3b8 : 0xfb923c); lights.sunLight.intensity = isHeavy ? 0.42 : isLight ? 0.68 : 0.95;
+      if (refs.groundMat) refs.groundMat.color.setHex(isHeavy ? 0x5c6e60 : 0x8fa382);
       if (refs.pjuLampMat) refs.pjuLampMat.color.setHex(0xfef08a);
       if (refs.pjuGlowGroup) refs.pjuGlowGroup.visible = true;
       if (refs.nightBuildingsGroup) refs.nightBuildingsGroup.visible = true;
-      if (refs.nightWinMat) refs.nightWinMat.opacity = 0.42;
-      if (refs.pjuPoolMat) refs.pjuPoolMat.opacity = 0.24;
-      if (refs.pjuConeMat) refs.pjuConeMat.opacity = 0.09;
-      if (refs.pjuBulbGlowMat) refs.pjuBulbGlowMat.opacity = 0.52;
+      if (refs.nightWinMat) refs.nightWinMat.opacity = isHeavy ? 0.62 : 0.42;
+      if (refs.pjuPoolMat) refs.pjuPoolMat.opacity = isHeavy ? 0.38 : 0.24;
+      if (refs.pjuConeMat) refs.pjuConeMat.opacity = isHeavy ? 0.14 : 0.09;
+      if (refs.pjuBulbGlowMat) refs.pjuBulbGlowMat.opacity = isHeavy ? 0.68 : 0.52;
     } else {
-      scene.background = new THREE.Color(0xcce2f5);
-      scene.fog = new THREE.FogExp2(0xcce2f5, 0.00032);
-      lights.ambientLight.color.setHex(0xffffff); lights.ambientLight.intensity = 0.32;
-      lights.hemiLight.color.setHex(0xf0f7ff); lights.hemiLight.groundColor.setHex(0x6c806a); lights.hemiLight.intensity = 0.64;
-      lights.sunLight.color.setHex(0xfffaf0); lights.sunLight.intensity = 0.92;
-      if (refs.groundMat) refs.groundMat.color.setHex(0xa2b69c);
-      if (refs.pjuLampMat) refs.pjuLampMat.color.setHex(0xe2e8f0);
-      if (refs.pjuGlowGroup) refs.pjuGlowGroup.visible = false;
-      if (refs.nightBuildingsGroup) refs.nightBuildingsGroup.visible = false;
+      scene.background = new THREE.Color(isHeavy ? 0x64748b : isLight ? 0x94a3b8 : 0xcce2f5);
+      scene.fog = new THREE.FogExp2(isHeavy ? 0x64748b : isLight ? 0x94a3b8 : 0xcce2f5, isHeavy ? 0.00088 : isLight ? 0.00056 : 0.00032);
+      lights.ambientLight.color.setHex(isHeavy ? 0xcbd5e1 : 0xffffff); lights.ambientLight.intensity = isHeavy ? 0.30 : 0.32;
+      lights.hemiLight.color.setHex(isHeavy ? 0x94a3b8 : 0xf0f7ff); lights.hemiLight.groundColor.setHex(0x526152); lights.hemiLight.intensity = isHeavy ? 0.46 : 0.64;
+      lights.sunLight.color.setHex(isHeavy ? 0xcbd5e1 : 0xfffaf0); lights.sunLight.intensity = isHeavy ? 0.38 : isLight ? 0.64 : 0.92;
+      if (refs.groundMat) refs.groundMat.color.setHex(isHeavy ? 0x66786a : isLight ? 0x839684 : 0xa2b69c);
+      if (refs.pjuLampMat) refs.pjuLampMat.color.setHex(isHeavy ? 0xfef3c7 : 0xe2e8f0);
+      if (refs.pjuGlowGroup) refs.pjuGlowGroup.visible = isHeavy;
+      if (refs.nightBuildingsGroup) refs.nightBuildingsGroup.visible = isHeavy;
+      if (isHeavy) {
+        if (refs.nightWinMat) refs.nightWinMat.opacity = 0.36;
+        if (refs.pjuPoolMat) refs.pjuPoolMat.opacity = 0.26;
+        if (refs.pjuConeMat) refs.pjuConeMat.opacity = 0.11;
+        if (refs.pjuBulbGlowMat) refs.pjuBulbGlowMat.opacity = 0.54;
+      }
     }
   }
 
   window.SIM3D.World = {
     pt,
     buildWorld,
+    buildHazardLayer,
+    updateWeatherVisuals,
     updateRoadMarkingStyle,
     setSatelliteVisible,
     applySceneLighting,

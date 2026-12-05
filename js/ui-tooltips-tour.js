@@ -527,7 +527,7 @@
   const TOUR_STEPS = [
     {
       target: "#tourTargetHeader",
-      title: "Selamat Datang di Mikrosimulasi Lalu Lintas 3D v5.1",
+      title: "Selamat Datang di Mikrosimulasi Lalu Lintas 3D",
       body: "Visualisasi interaktif Bidang Bina Marga DPUPR Kota Depok untuk Simpang 3 Jl. Margonda Raya - Jl. Siliwangi beserta interaksi Underpass Dewi Sartika, titik merge INTERAKSI SPACE, Kali Baru, rel ganda KRL, 10 pos survei TC, dan CCTV Dishub Depok.",
     },
     {

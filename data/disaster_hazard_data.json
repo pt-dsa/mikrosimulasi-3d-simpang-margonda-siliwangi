@@ -1,0 +1,654 @@
+{
+  "meta": {
+    "judul": "Layer Kebencanaan, Deliniasi Genangan, & Cuaca Realtime Koridor Margonda - Siliwangi",
+    "origin_utm48s": [
+      701274.54,
+      9292323.09
+    ],
+    "center_wgs84": [
+      -6.399085,
+      106.819767
+    ],
+    "adm4_bmkg": "32.76.01.1008",
+    "wilayah": "Kec. Pancoran Mas, Kota Depok, Jawa Barat",
+    "sumber_validasi": "Peta 4 Kebencanaan & Drainase Laporan Akhir KAJIAN_1 (10_zona_rawan_genangan_drainase.shp, EPSG:32748)",
+    "catatan_ssot": "Berkas terpisah dari ssot_sim_data.json (Hash 81019d01148b tetap utuh)."
+  },
+  "zones": [
+    {
+      "id": "GEN_01",
+      "nama": "Koridor Indikasi Genangan Margonda - Kartini (20-40 cm)",
+      "kategori": "Genangan Jalan",
+      "kedalaman": "20-40 cm",
+      "tingkat": "tinggi",
+      "luas_m2": 20325.5,
+      "solusi_alt": "U-Ditch 60x80 HD + Inlet Grill",
+      "mitigasi_detail": "U-Ditch 60x80 HD + Inlet Grill (Alt 2-4 menurunkan genangan signifikan)",
+      "deskripsi": "Koridor rawan genangan akibat penyempitan dan sumbatan gorong-gorong sepanjang ruas Jl. Margonda Raya hingga Jl. Raya Kartini.",
+      "anchor_xy": [
+        28.0,
+        48.0
+      ],
+      "rings": [
+        [
+          [
+            68.76,
+            81.83
+          ],
+          [
+            12.91,
+            -9.45
+          ],
+          [
+            -84.71,
+            -121.8
+          ],
+          [
+            -104.38,
+            -283.47
+          ],
+          [
+            -106.9,
+            -289.19
+          ],
+          [
+            -112.78,
+            -294.28
+          ],
+          [
+            -120.36,
+            -296.0
+          ],
+          [
+            -127.86,
+            -293.94
+          ],
+          [
+            -134.28,
+            -287.22
+          ],
+          [
+            -135.88,
+            -278.07
+          ],
+          [
+            -115.88,
+            -113.07
+          ],
+          [
+            -113.91,
+            -107.09
+          ],
+          [
+            -12.95,
+            9.49
+          ],
+          [
+            41.29,
+            98.26
+          ],
+          [
+            137.11,
+            259.48
+          ],
+          [
+            141.72,
+            263.69
+          ],
+          [
+            146.05,
+            265.5
+          ],
+          [
+            152.28,
+            265.84
+          ],
+          [
+            156.78,
+            264.49
+          ],
+          [
+            161.81,
+            260.79
+          ],
+          [
+            165.04,
+            255.45
+          ],
+          [
+            165.98,
+            249.28
+          ],
+          [
+            164.49,
+            243.22
+          ],
+          [
+            68.76,
+            81.83
+          ]
+        ]
+      ],
+      "sumber_data": [
+        "Peta 4 Laporan Akhir KAJIAN_1 (SHP 10_zona_rawan_genangan_drainase, EPSG:32748)",
+        "Inventarisasi Titik Genangan DPUPR & BPBD Kota Depok",
+        "Validasi Hidrologi Kali Baru & Bendung 1 Kalibaru (OSM + Audit Lapangan)"
+      ]
+    },
+    {
+      "id": "GEN_02",
+      "nama": "Koridor Indikasi Genangan Mulut Jl. Siliwangi (20-35 cm)",
+      "kategori": "Genangan Jalan",
+      "kedalaman": "20-35 cm",
+      "tingkat": "sedang-tinggi",
+      "luas_m2": 6353.4,
+      "solusi_alt": "U-Ditch 60x80 HD + Outlet Kali Baru",
+      "mitigasi_detail": "U-Ditch 60x80 HD + Outlet Kali Baru (Alt 2-4 mengalirkan limpasan langsung ke Kali Baru)",
+      "deskripsi": "Zona indikasi genangan mulut Jl. Siliwangi akibat aliran permukaan tinggi dan kapasitas saluran eksisting yang terbatas.",
+      "anchor_xy": [
+        118.0,
+        -24.5
+      ],
+      "rings": [
+        [
+          [
+            222.44,
+            -29.23
+          ],
+          [
+            227.14,
+            -31.14
+          ],
+          [
+            230.75,
+            -34.69
+          ],
+          [
+            232.73,
+            -39.37
+          ],
+          [
+            232.77,
+            -44.44
+          ],
+          [
+            230.86,
+            -49.14
+          ],
+          [
+            227.31,
+            -52.75
+          ],
+          [
+            218.83,
+            -54.95
+          ],
+          [
+            -2.44,
+            -12.77
+          ],
+          [
+            -7.14,
+            -10.86
+          ],
+          [
+            -10.75,
+            -7.31
+          ],
+          [
+            -12.95,
+            1.17
+          ],
+          [
+            -11.51,
+            6.04
+          ],
+          [
+            -8.32,
+            9.99
+          ],
+          [
+            -3.87,
+            12.41
+          ],
+          [
+            1.17,
+            12.95
+          ],
+          [
+            222.44,
+            -29.23
+          ]
+        ]
+      ],
+      "sumber_data": [
+        "Peta 4 Laporan Akhir KAJIAN_1 (SHP 10_zona_rawan_genangan_drainase, EPSG:32748)",
+        "Inventarisasi Titik Genangan DPUPR & BPBD Kota Depok",
+        "Validasi Hidrologi Kali Baru & Bendung 1 Kalibaru (OSM + Audit Lapangan)"
+      ]
+    },
+    {
+      "id": "SMP_KB",
+      "nama": "Zona Sempadan Hidrologi Kali Baru (Buffer 30 m)",
+      "kategori": "Sempadan Sungai",
+      "kedalaman": "Sempadan 30 m",
+      "tingkat": "hidrologi",
+      "luas_m2": 74712.4,
+      "solusi_alt": "Normalisasi Outlet Bendung 1 Kalibaru",
+      "mitigasi_detail": "Normalisasi Outlet Bendung 1 Kalibaru dan perlindungan sempadan sungai",
+      "deskripsi": "Koridor sempadan hidrologi Kali Baru (buffer 30 m) sebagai badan air penerima utama drainase koridor simpang.",
+      "anchor_xy": [
+        -58.0,
+        125.0
+      ],
+      "rings": [
+        [
+          [
+            -236.1,
+            -363.76
+          ],
+          [
+            -240.34,
+            -327.61
+          ],
+          [
+            -241.61,
+            -303.3
+          ],
+          [
+            -228.76,
+            -249.89
+          ],
+          [
+            -213.07,
+            -202.08
+          ],
+          [
+            -182.6,
+            -134.56
+          ],
+          [
+            -155.69,
+            -82.5
+          ],
+          [
+            -138.46,
+            -62.71
+          ],
+          [
+            -70.03,
+            2.7
+          ],
+          [
+            -46.91,
+            29.19
+          ],
+          [
+            -30.97,
+            51.55
+          ],
+          [
+            25.49,
+            142.58
+          ],
+          [
+            33.49,
+            157.71
+          ],
+          [
+            64.05,
+            202.33
+          ],
+          [
+            89.35,
+            251.91
+          ],
+          [
+            97.02,
+            271.48
+          ],
+          [
+            108.14,
+            293.3
+          ],
+          [
+            120.82,
+            314.5
+          ],
+          [
+            141.82,
+            359.42
+          ],
+          [
+            151.89,
+            388.24
+          ],
+          [
+            157.24,
+            415.08
+          ],
+          [
+            173.85,
+            468.2
+          ],
+          [
+            191.34,
+            461.94
+          ],
+          [
+            229.1,
+            444.09
+          ],
+          [
+            215.02,
+            398.82
+          ],
+          [
+            209.25,
+            370.53
+          ],
+          [
+            196.82,
+            335.39
+          ],
+          [
+            174.47,
+            287.59
+          ],
+          [
+            151.43,
+            246.11
+          ],
+          [
+            143.38,
+            225.79
+          ],
+          [
+            116.62,
+            173.34
+          ],
+          [
+            84.45,
+            125.94
+          ],
+          [
+            77.13,
+            112.0
+          ],
+          [
+            19.45,
+            19.01
+          ],
+          [
+            1.09,
+            -6.84
+          ],
+          [
+            -27.55,
+            -39.69
+          ],
+          [
+            -96.23,
+            -105.35
+          ],
+          [
+            -105.36,
+            -115.58
+          ],
+          [
+            -128.23,
+            -159.95
+          ],
+          [
+            -157.7,
+            -225.27
+          ],
+          [
+            -170.83,
+            -265.56
+          ],
+          [
+            -181.43,
+            -307.54
+          ],
+          [
+            -176.01,
+            -362.04
+          ],
+          [
+            -180.83,
+            -454.73
+          ],
+          [
+            -183.33,
+            -464.8
+          ],
+          [
+            -240.55,
+            -438.05
+          ],
+          [
+            -236.1,
+            -363.76
+          ]
+        ],
+        [
+          [
+            -454.13,
+            -157.55
+          ],
+          [
+            -460.01,
+            -155.88
+          ],
+          [
+            -467.9,
+            -151.25
+          ],
+          [
+            -474.03,
+            -144.45
+          ],
+          [
+            -479.43,
+            -134.38
+          ],
+          [
+            -481.42,
+            -133.34
+          ],
+          [
+            -490.39,
+            -97.54
+          ],
+          [
+            -494.37,
+            -70.69
+          ],
+          [
+            -485.25,
+            -70.64
+          ],
+          [
+            -458.77,
+            -77.33
+          ],
+          [
+            -438.16,
+            -89.57
+          ],
+          [
+            -430.16,
+            -99.09
+          ],
+          [
+            -422.52,
+            -102.72
+          ],
+          [
+            -415.99,
+            -108.62
+          ],
+          [
+            -396.84,
+            -132.27
+          ],
+          [
+            -381.72,
+            -157.5
+          ],
+          [
+            -379.79,
+            -165.38
+          ],
+          [
+            -379.2,
+            -199.24
+          ],
+          [
+            -373.89,
+            -230.06
+          ],
+          [
+            -374.14,
+            -239.48
+          ],
+          [
+            -378.68,
+            -262.79
+          ],
+          [
+            -386.67,
+            -282.04
+          ],
+          [
+            -391.71,
+            -290.06
+          ],
+          [
+            -401.18,
+            -297.4
+          ],
+          [
+            -415.73,
+            -277.78
+          ],
+          [
+            -436.02,
+            -243.94
+          ],
+          [
+            -434.0,
+            -233.14
+          ],
+          [
+            -438.95,
+            -206.16
+          ],
+          [
+            -439.51,
+            -177.27
+          ],
+          [
+            -446.73,
+            -165.65
+          ],
+          [
+            -454.13,
+            -157.55
+          ]
+        ]
+      ],
+      "sumber_data": [
+        "Peta 4 Laporan Akhir KAJIAN_1 (SHP 10_zona_rawan_genangan_drainase, EPSG:32748)",
+        "Inventarisasi Titik Genangan DPUPR & BPBD Kota Depok",
+        "Validasi Hidrologi Kali Baru & Bendung 1 Kalibaru (OSM + Audit Lapangan)"
+      ]
+    }
+  ],
+  "evacuation_anchor": {
+    "id": "EVAC_MED",
+    "nama": "Akses Evakuasi Medis (RS Harapan Depok & Puskesmas Panmas)",
+    "kategori": "Jalur Evakuasi",
+    "kedalaman": "Akses 411-420 m",
+    "luas_m2": 0,
+    "anchor_xy": [
+      -76.0,
+      -295.0
+    ],
+    "deskripsi": "Koridor selatan Jl. Raya Kartini menuju Jl. Pemuda sebagai jalur evakuasi medis darurat ke RS Harapan Depok (411 m) dan Puskesmas Pancoranmas (420 m).",
+    "sumber_data": [
+      "Peta 4 Laporan Akhir KAJIAN_1 (Koridor Rel KRL & Akses Evakuasi Medis)",
+      "POI Fasilitas Kesehatan OSM Radius 500 m (SHP 04_poi_fasilitas_sosial_halte)",
+      "BPBD Kota Depok & BNPB InaRISK Kec. Pancoran Mas"
+    ],
+    "poi_terdekat": [
+      {
+        "nama": "POI_011",
+        "xy": [
+          -76.56,
+          -419.26
+        ],
+        "info": "POI_011 12644276444 Puskesmas Panmas platform node 701197.98 9291903.83"
+      },
+      {
+        "nama": "POI_012",
+        "xy": [
+          -81.03,
+          -418.67
+        ],
+        "info": "POI_012 6216114596 Puskesmas Panmas platform node 701193.51 9291904.42"
+      },
+      {
+        "nama": "POI_013",
+        "xy": [
+          -55.32,
+          -414.54
+        ],
+        "info": "POI_013 1062634669 Puskesmas Pancoranmas clinic way_centroid 701219.22 9291908.55"
+      },
+      {
+        "nama": "POI_014",
+        "xy": [
+          26.39,
+          -407.1
+        ],
+        "info": "POI_014 917792977 Harapan Depok Hospital hospital way_centroid 701300.93 9291915.99"
+      }
+    ]
+  },
+  "realtime_sources": [
+    {
+      "id": "bmkg",
+      "nama": "BMKG Prakiraan Cuaca Resmi (adm4 32.76.01.1008)",
+      "peran": "Prakiraan cuaca resmi per 3 jam Kec. Pancoran Mas / Kota Depok",
+      "url_portal": "https://www.bmkg.go.id/cuaca/prakiraan-cuaca/32.76.01.1008",
+      "endpoint": "https://api.bmkg.go.id/publik/prakiraan-cuaca?adm4=32.76.01.1008",
+      "mode": "proxy_lokal_dan_portal"
+    },
+    {
+      "id": "open_meteo",
+      "nama": "Open-Meteo Live Weather & GloFAS River Discharge",
+      "peran": "Curah hujan aktual (mm/jam), suhu, angin, dan debit sungai harian GloFAS (CORS terbuka)",
+      "url_portal": "https://open-meteo.com/",
+      "endpoint": "https://api.open-meteo.com/v1/forecast",
+      "mode": "langsung_cors"
+    },
+    {
+      "id": "petabencana",
+      "nama": "PetaBencana.id (Laporan Banjir Realtime Jabodetabek)",
+      "peran": "Laporan banjir dan genangan terkini berbasis warga & BPBD (CORS terbuka)",
+      "url_portal": "https://petabencana.id/map/jabodetabek",
+      "endpoint": "https://data.petabencana.id/reports?timeperiod=604800",
+      "mode": "langsung_cors"
+    },
+    {
+      "id": "bnpb_inarisk",
+      "nama": "BNPB InaRISK & BPBD Kota Depok",
+      "peran": "Indeks bahaya banjir & risiko kebencanaan wilayah Pancoran Mas, Kota Depok",
+      "url_portal": "https://inarisk.bnpb.go.id/",
+      "url_bpbd": "https://bpbd.depok.go.id/",
+      "mode": "rujukan_portal_dan_proxy"
+    }
+  ]
+}
