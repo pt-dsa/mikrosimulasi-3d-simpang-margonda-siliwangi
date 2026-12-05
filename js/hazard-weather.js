@@ -202,106 +202,106 @@
     const flUrl = `https://flood-api.open-meteo.com/v1/flood?latitude=${DEPOK_LAT}&longitude=${DEPOK_LON}&daily=river_discharge,river_discharge_mean,river_discharge_max&forecast_days=3`;
     const pbUrl = "https://data.petabencana.id/reports?timeperiod=604800";
 
-    const [omRes, flRes, pbRes, bmkgRes] = await Promise.all([
-      fetchJsonSafe(omUrl, 5500),
-      fetchJsonSafe(flUrl, 5500),
-      fetchJsonSafe(pbUrl, 5500),
-      hasBackend ? fetchJsonSafe("/api/bmkg-weather", 5500) : Promise.resolve(null),
-    ]);
-
-    if (omRes && omRes.current) {
-      const cur = omRes.current;
-      const wInfo = decodeWmoCode(cur.weather_code);
-      const rainMm = Number(cur.rain ?? cur.precipitation ?? 0);
-      let mode = wInfo.mode;
-      if (rainMm >= 5.0) mode = "heavy";
-      else if (rainMm >= 0.4) mode = "light";
-      state.realtime.openMeteo = {
-        ok: true,
-        tempC: Number(cur.temperature_2m ?? 0),
-        humidityPct: Number(cur.relative_humidity_2m ?? 0),
-        rainMm,
-        windKmh: Number(cur.wind_speed_10m ?? 0),
-        desc: wInfo.desc,
-        mode,
-        time: cur.time || "",
-      };
-    } else {
-      state.realtime.openMeteo = { ok: false, note: "Tidak dapat dijangkau (mode offline/dibatasi jaringan)." };
+    function updateLiveWeatherMode() {
+      if (state.realtime.bmkg?.ok) state.realtime.weatherModeLive = state.realtime.bmkg.mode;
+      else if (state.realtime.openMeteo?.ok) state.realtime.weatherModeLive = state.realtime.openMeteo.mode;
+      else state.realtime.weatherModeLive = "clear";
     }
 
-    if (flRes && flRes.daily && Array.isArray(flRes.daily.river_discharge)) {
-      const qNow = Number(flRes.daily.river_discharge[0] ?? 0);
-      const qMean = Number(flRes.daily.river_discharge_mean?.[0] ?? qNow);
-      const qMax = Number(flRes.daily.river_discharge_max?.[0] ?? qNow);
-      const ratio = qMean > 0 ? qNow / qMean : 1.0;
-      const status = ratio >= 1.6 ? "Waspada Debit Tinggi" : ratio >= 1.2 ? "Meningkat" : "Normal";
-      state.realtime.glofas = {
-        ok: true,
-        dischargeM3s: qNow,
-        meanM3s: qMean,
-        maxM3s: qMax,
-        ratio,
-        status,
-      };
-    } else {
-      state.realtime.glofas = { ok: false, note: "Layanan GloFAS tidak terjangkau." };
-    }
-
-    if (pbRes && pbRes.result && pbRes.result.objects && pbRes.result.objects.output) {
-      const geoms = pbRes.result.objects.output.geometries || [];
-      let nearDepok = 0;
-      let totalFlood = 0;
-      for (const g of geoms) {
-        const dtype = String(g.properties?.disaster_type || "flood").toLowerCase();
-        if (dtype !== "flood") continue;
-        totalFlood++;
-        const coords = g.coordinates;
-        if (Array.isArray(coords) && coords.length >= 2) {
-          const dKm = haversineKm(DEPOK_LAT, DEPOK_LON, Number(coords[1]), Number(coords[0]));
-          if (dKm <= 12.0) nearDepok++;
-        }
+    const pOm = fetchJsonSafe(omUrl, 5000).then((omRes) => {
+      if (omRes && omRes.current) {
+        const cur = omRes.current;
+        const wInfo = decodeWmoCode(cur.weather_code);
+        const rainMm = Number(cur.rain ?? cur.precipitation ?? 0);
+        let mode = wInfo.mode;
+        if (rainMm >= 5.0) mode = "heavy";
+        else if (rainMm >= 0.4) mode = "light";
+        state.realtime.openMeteo = {
+          ok: true,
+          tempC: Number(cur.temperature_2m ?? 0),
+          humidityPct: Number(cur.relative_humidity_2m ?? 0),
+          rainMm,
+          windKmh: Number(cur.wind_speed_10m ?? 0),
+          desc: wInfo.desc,
+          mode,
+          time: cur.time || "",
+        };
+      } else {
+        state.realtime.openMeteo = { ok: false, note: "Tidak dapat dijangkau (mode offline/dibatasi jaringan)." };
       }
-      state.realtime.petaBencana = {
-        ok: true,
-        totalIndonesia7d: totalFlood,
-        nearDepok12km: nearDepok,
-        status: nearDepok > 0 ? `${nearDepok} laporan banjir (radius 12 km)` : "Nihil laporan banjir radius 12 km (7 hari)",
-      };
-    } else {
-      state.realtime.petaBencana = { ok: false, status: "Portal PetaBencana.id dapat dipantau melalui tautan resmi." };
-    }
+      updateLiveWeatherMode();
+      notify();
+    });
 
-    if (bmkgRes && bmkgRes.ok && bmkgRes.current) {
-      state.realtime.bmkg = {
-        ok: true,
-        adm4: BMKG_ADM4,
-        lokasi: bmkgRes.lokasi || "Kec. Pancoran Mas, Kota Depok",
-        desc: bmkgRes.current.weather_desc || "Cerah Berawan",
-        tempC: bmkgRes.current.t,
-        humidityPct: bmkgRes.current.hu,
-        windKmh: bmkgRes.current.ws,
-        localTime: bmkgRes.current.local_datetime || "",
-        mode: mapBmkgDescToMode(bmkgRes.current.weather_desc),
-      };
-    } else {
-      state.realtime.bmkg = {
-        ok: false,
-        adm4: BMKG_ADM4,
-        note: hasBackend
-          ? "Endpoint BMKG sedang tidak merespons (akses langsung melalui portal resmi BMKG)."
-          : "Mode statis GitHub Pages (CORS BMKG); cuaca live diambil dari Open-Meteo & tautan resmi BMKG.",
-      };
-    }
+    const pFl = fetchJsonSafe(flUrl, 5000).then((flRes) => {
+      if (flRes && flRes.daily && Array.isArray(flRes.daily.river_discharge)) {
+        const qNow = Number(flRes.daily.river_discharge[0] ?? 0);
+        const qMean = Number(flRes.daily.river_discharge_mean?.[0] ?? qNow);
+        const qMax = Number(flRes.daily.river_discharge_max?.[0] ?? qNow);
+        const ratio = qMean > 0 ? qNow / qMean : 1.0;
+        const status = ratio >= 1.6 ? "Waspada Debit Tinggi" : ratio >= 1.2 ? "Meningkat" : "Normal";
+        state.realtime.glofas = { ok: true, dischargeM3s: qNow, meanM3s: qMean, maxM3s: qMax, ratio, status };
+      } else {
+        state.realtime.glofas = { ok: false, note: "Layanan GloFAS tidak terjangkau." };
+      }
+      notify();
+    });
 
-    if (state.realtime.bmkg?.ok) {
-      state.realtime.weatherModeLive = state.realtime.bmkg.mode;
-    } else if (state.realtime.openMeteo?.ok) {
-      state.realtime.weatherModeLive = state.realtime.openMeteo.mode;
-    } else {
-      state.realtime.weatherModeLive = "clear";
-    }
+    const pPb = fetchJsonSafe(pbUrl, 5000).then((pbRes) => {
+      if (pbRes && pbRes.result && pbRes.result.objects && pbRes.result.objects.output) {
+        const geoms = pbRes.result.objects.output.geometries || [];
+        let nearDepok = 0;
+        let totalFlood = 0;
+        for (const g of geoms) {
+          const dtype = String(g.properties?.disaster_type || "flood").toLowerCase();
+          if (dtype !== "flood") continue;
+          totalFlood++;
+          const coords = g.coordinates;
+          if (Array.isArray(coords) && coords.length >= 2) {
+            const dKm = haversineKm(DEPOK_LAT, DEPOK_LON, Number(coords[1]), Number(coords[0]));
+            if (dKm <= 12.0) nearDepok++;
+          }
+        }
+        state.realtime.petaBencana = {
+          ok: true,
+          totalIndonesia7d: totalFlood,
+          nearDepok12km: nearDepok,
+          status: nearDepok > 0 ? `${nearDepok} laporan banjir (radius 12 km)` : "Nihil laporan banjir radius 12 km (7 hari)",
+        };
+      } else {
+        state.realtime.petaBencana = { ok: false, status: "Portal PetaBencana.id dapat dipantau melalui tautan resmi." };
+      }
+      notify();
+    });
 
+    const pBmkg = (hasBackend ? fetchJsonSafe("/api/bmkg-weather", 5000) : Promise.resolve(null)).then((bmkgRes) => {
+      if (bmkgRes && bmkgRes.ok && bmkgRes.current) {
+        state.realtime.bmkg = {
+          ok: true,
+          adm4: BMKG_ADM4,
+          lokasi: bmkgRes.lokasi || "Kec. Pancoran Mas, Kota Depok",
+          desc: bmkgRes.current.weather_desc || "Cerah Berawan",
+          tempC: bmkgRes.current.t,
+          humidityPct: bmkgRes.current.hu,
+          windKmh: bmkgRes.current.ws,
+          localTime: bmkgRes.current.local_datetime || "",
+          mode: mapBmkgDescToMode(bmkgRes.current.weather_desc),
+        };
+      } else {
+        state.realtime.bmkg = {
+          ok: false,
+          adm4: BMKG_ADM4,
+          note: hasBackend
+            ? "Endpoint BMKG sedang tidak merespons (akses langsung melalui portal resmi BMKG)."
+            : "Mode statis GitHub Pages (CORS BMKG); cuaca live diambil dari Open-Meteo & tautan resmi BMKG.",
+        };
+      }
+      updateLiveWeatherMode();
+      notify();
+    });
+
+    await Promise.allSettled([pOm, pFl, pPb, pBmkg]);
+    updateLiveWeatherMode();
     state.realtime.loadedAt = new Date();
     state.realtime.loading = false;
     notify();
