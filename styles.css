@@ -253,6 +253,11 @@ html, body {
   font-size: 0.95rem;
 }
 .btn-icon-neu:hover { color: var(--accent); }
+.btn-icon-neu .audio-ic-off { display: none; }
+.btn-icon-neu.is-muted { color: var(--text-muted); opacity: 0.84; }
+.btn-icon-neu.is-muted .audio-ic-on { display: none; }
+.btn-icon-neu.is-muted .audio-ic-off { display: inline; }
+.btn-icon-neu:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 
 .theme-ic-moon { display: inline; }
 .theme-ic-sun { display: none; }

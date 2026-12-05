@@ -66,6 +66,7 @@
   let activeHoverTrigger = null;
   const _projVec = new THREE.Vector3();
   const _projVec2 = new THREE.Vector3();
+  const _tmpCamDir = new THREE.Vector3();
   const _uiTextCache = {};
   const _occupiedRects = [];
 
@@ -293,7 +294,7 @@
       );
       const gTag = snap.growthPct > 0.1 ? ` (+${snap.growthPct.toFixed(1).replace(".", ",")}%)` : " (Dasar)";
       const autoNote = CFG.period === "cycle24"
-        ? (CFG.lightingManualOverride ? " · Pencahayaan dikunci manual" : " · Transisi PJU 24J otomatis")
+        ? (CFG.lightingManualOverride ? " · Pencahayaan dikunci manual" : " · Transisi pencahayaan 24 jam otomatis")
         : "";
       showToast(
         `Tahun ${snap.year}${gTag} · ${snap.periodLabel}: Beban ${snap.simpKendHr.toLocaleString("id-ID")} kend/j | DJ SSOT ${m.djEff.toFixed(3).replace(".", ",")} (LOS ${m.losEff})${autoNote}.`,
@@ -756,7 +757,7 @@
     document.getElementById("hcLoc").textContent = `${hz.kedalaman}${luasTxt}`;
     document.getElementById("hcTitle").textContent = hz.nama;
     document.getElementById("hcDesc").textContent = `${hz.deskripsi} Mitigasi: ${hz.mitigasi_detail}. ${rtLine}.`;
-    document.getElementById("hcImpact").textContent = `Sumber Data: ${srcList} · Dampak Skenario: ${imp?.depthText || "Tervalidasi Laporan"}`;
+    document.getElementById("hcImpact").textContent = `Sumber Data: ${srcList} · Dampak Skenario: ${imp?.depthText || "Kondisi Normal"}`;
 
     if (typeof hc.showPopover === "function") {
       try { if (!hc.matches(":popover-open")) hc.showPopover(); } catch (e) { hc.style.display = "block"; }
@@ -847,7 +848,7 @@
         b.addEventListener("click", () => {
           if (!CFG.showDisasterLayer) setDisasterLayer(true);
           flyCameraTo(hz.camPos, hz.camTgt, 780);
-          showToast(`${hz.id}: ${hz.nama} | Sumber: Peta 4 Laporan KAJIAN_1`, 4200);
+          showToast(`${hz.id}: ${hz.nama} | Inventarisasi DPUPR & BPBD Kota Depok`, 4200);
         });
         listEl.appendChild(b);
       });
@@ -1965,11 +1966,37 @@
     document.getElementById("btnZoomIn").addEventListener("click", () => zoomCamera(0.78));
     document.getElementById("btnZoomOut").addEventListener("click", () => zoomCamera(1.28));
 
+    function syncAudioButtonUI() {
+      const btn = document.getElementById("btnAudioToggle");
+      if (!btn) return;
+      const enabled = Boolean(window.SIM3D.KrlAudio?.state?.enabled ?? true);
+      btn.classList.toggle("is-muted", !enabled);
+      btn.setAttribute("aria-pressed", enabled ? "true" : "false");
+      btn.setAttribute("aria-label", enabled ? "Suara Kereta KRL: Aktif" : "Suara Kereta KRL: Dibisukan");
+      btn.title = enabled ? "Bisukan suara kereta KRL" : "Aktifkan suara kereta KRL";
+    }
+    syncAudioButtonUI();
+
+    const unlockAudioOnce = () => {
+      window.SIM3D.KrlAudio?.unlock?.();
+    };
+    document.addEventListener("pointerdown", unlockAudioOnce, { once: true, passive: true });
+    document.addEventListener("keydown", unlockAudioOnce, { once: true, passive: true });
+
+    document.getElementById("btnAudioToggle")?.addEventListener("click", () => {
+      const ka = window.SIM3D.KrlAudio;
+      if (!ka) return;
+      const next = !ka.state.enabled;
+      ka.setEnabled(next);
+      syncAudioButtonUI();
+      showToast(next ? "Suara kereta KRL aktif." : "Suara kereta KRL dibisukan.", 2800);
+    });
+
     document.getElementById("btnThemeToggle").addEventListener("click", () => {
       const next = getActiveTheme() === "dark" ? "light" : "dark";
       CFG.lightingManualOverride = true;
       applyTheme(next, true);
-      showToast(next === "dark" ? "Mode Gelap (Dark Neumorphism + PJU Malam) aktif." : "Mode Terang (Light Neumorphism + Siang Cerah) aktif.");
+      showToast(next === "dark" ? "Mode Gelap aktif." : "Mode Terang aktif.");
     });
 
     const ws = document.getElementById("mainWorkspace");
@@ -2392,6 +2419,18 @@
       getActiveCctvPins: () => activeCctvPins,
       getActiveHazardPins: () => activeHazardPins,
       getDirectionBadges: () => activeDirectionBadges,
+      getAudioState: () => {
+        const st = window.SIM3D.KrlAudio?.state;
+        return st ? {
+          enabled: st.enabled,
+          unlocked: st.unlocked,
+          nearestDistM: Number((st.nearestDistM || 9999).toFixed(2)),
+          dopplerRatio: Number((st.dopplerRatio || 1.0).toFixed(4)),
+          activeGain: Number((st.activeGain || 0).toFixed(4)),
+          hornCount: st.hornCount || 0,
+          clackCount: st.clackCount || 0,
+        } : null;
+      },
       setCustomCamera: (pos, tgt) => {
         cancelCamAnim();
         camera.position.set(pos[0], pos[1], pos[2]);
@@ -2451,6 +2490,18 @@
         cameraDirty = true;
       }
       window.SIM3D.World.updateWeatherVisuals(worldRefs, rawDt, CFG.weatherMode, CFG.scenario, controls.target, lights, scene, CFG.lighting);
+      if (window.SIM3D.KrlAudio && engine?.state?.krlTrains) {
+        camera.getWorldDirection(_tmpCamDir);
+        window.SIM3D.KrlAudio.update({
+          trains: engine.state.krlTrains,
+          camPos: camera.position,
+          camDir: _tmpCamDir,
+          playing: CFG.playing,
+          showKrl: CFG.showKrl,
+          speedMul: CFG.speedMul,
+          dt: rawDt,
+        });
+      }
       controls.update();
       renderer.render(scene, camera);
 

@@ -533,7 +533,7 @@
     {
       target: "#tourTargetToolbar",
       title: "Skenario Alt 0-4, Tahun 2026-2046 & Mode Malam Realistis",
-      body: "Bandingkan 5 skenario (Alt 0 Eksisting, Alt 1 MRLL, Alt 2 Rekomendasi 2026-2036, Alt 3 Pelebaran Siliwangi, hingga Alt 4 Flyover 550m Roadmap >2036) lengkap proyeksi +20 Tahun (2026-2046), kepadatan instan (steady-state), serta pencahayaan malam (lampu kendaraan, KRL, gedung, & bias PJU).",
+      body: "Bandingkan 5 skenario (Alt 0 Eksisting, Alt 1 MRLL, Alt 2 Rekomendasi 2026-2036, Alt 3 Pelebaran Siliwangi, hingga Alt 4 Flyover 550m Roadmap >2036) lengkap proyeksi +20 Tahun (2026-2046), kepadatan instan (steady-state), serta pencahayaan malam (lampu jalan, sorot kendaraan, gedung, dan kereta).",
     },
     {
       target: "#scenarioSpotlightCard",

@@ -1014,6 +1014,7 @@
       signalBulbs: { north: [], southStraight: [], southRight: [], east: [], midblock: [] },
       pedSignalMats: [],
       pedSignalByZebra: {},
+      poleAuditCoords: [],
       zebraMeta: [],
       rhkStopMeta: {},
       labelAnchors: [],
@@ -1575,6 +1576,7 @@
       }
       // Compact Pelican pedestrian signal pole beside waiting pad (post/head merged, 1 dual-face lens mesh per pole!)
       const polePos = waitPos.clone().addScaledVector(perpRoad, 1.45);
+      refs.poleAuditCoords.push({ kind: "pelican_ped", id: zebraId, x: polePos.x, y: -polePos.z });
       const pMat4 = makeGroupMatrix(new THREE.Vector3(polePos.x, 0, polePos.z), yaw);
       staticLandmarkParts.push(
         { geo: UNIT_BOX_GEO, sx: 0.14, sy: 2.9, sz: 0.14, y: 1.45, color: 0x334155, parentMatrix: pMat4 },
@@ -1748,7 +1750,8 @@
     bulbDualGeo.rotateZ(Math.PI / 2);
     const gantryPedLensGeo = new THREE.SphereGeometry(0.1, 7, 6);
 
-    function addTrafficGantry(pos3, rotY, bulbBucket) {
+    function addTrafficGantry(pos3, rotY, bulbBucket, poleId = "apill") {
+      refs.poleAuditCoords.push({ kind: "apill_gantry", id: poleId, x: pos3.x, y: -pos3.z });
       const gMat4 = makeGroupMatrix(pos3, rotY);
       staticLandmarkParts.push(
         { geo: UNIT_BOX_GEO, sx: 0.32, sy: 6.2, sz: 0.32, y: 3.1, color: 0x334155, parentMatrix: gMat4 },
@@ -1779,18 +1782,18 @@
     }
 
     // North Margonda SB gantry (East sidewalk cleanly clear of RHK North & Pos Polisi)
-    addTrafficGantry(pt(29.2, 16.2, 0), rotYFromTangent(northRhkSmp.dir.x, northRhkSmp.dir.z), refs.signalBulbs.north);
+    addTrafficGantry(pt(33.2, 13.85, 0), rotYFromTangent(northRhkSmp.dir.x, northRhkSmp.dir.z), refs.signalBulbs.north, "North_SB");
     // South Kartini NB gantries (West parapet & Pulau Tugu Jam NW corner, arms reaching cleanly over Kartini NB)
     const southSmp = helpers.kartiniNB.sampleAtS(helpers.kartiniNB.totalLen - 25.0);
-    addTrafficGantry(pt(-13.8, -9.8, 0), rotYFromTangent(southSmp.dir.x, southSmp.dir.z), refs.signalBulbs.southStraight);
-    addTrafficGantry(pt(3.4, -18.0, 0), rotYFromTangent(southSmp.dir.x, southSmp.dir.z) + Math.PI, refs.signalBulbs.southRight);
-    // East Siliwangi WB gantry (South sidewalk cleanly behind RHK East - ZERO overlap over RHK box!)
+    addTrafficGantry(pt(-13.8, -9.8, 0), rotYFromTangent(southSmp.dir.x, southSmp.dir.z), refs.signalBulbs.southStraight, "South_NB_W");
+    addTrafficGantry(pt(3.4, -18.0, 0), rotYFromTangent(southSmp.dir.x, southSmp.dir.z) + Math.PI, refs.signalBulbs.southRight, "South_NB_E");
+    // East Siliwangi WB gantry (South sidewalk cleanly behind RHK East - ZERO overlap over RHK box or asphalt!)
     const eastSmp = helpers.siliwangiMouthWB.sampleAtS(16.0);
-    addTrafficGantry(pt(32.5, -24.4, 0), rotYFromTangent(eastSmp.dir.x, eastSmp.dir.z), refs.signalBulbs.east);
-    // Midblock Pelican Gantries at Zebra INTERAKSI SPACE (stops NB/SB & Underpass traffic safely when pedestrians cross!)
+    addTrafficGantry(pt(34.0, -26.5, 0), rotYFromTangent(eastSmp.dir.x, eastSmp.dir.z), refs.signalBulbs.east, "East_WB");
+    // Midblock Pelican Gantries at Zebra INTERAKSI SPACE (strictly on sidewalks outside asphalt!)
     const midSmpNB = helpers.margondaNB.sampleAtS(helpers.margondaNB.closestS(78, 127));
-    addTrafficGantry(pt(65.5, 132.0, 0), rotYFromTangent(midSmpNB.dir.x, midSmpNB.dir.z), refs.signalBulbs.midblock);
-    addTrafficGantry(pt(97.5, 121.0, 0), rotYFromTangent(midSmpNB.dir.x, midSmpNB.dir.z) + Math.PI, refs.signalBulbs.midblock);
+    addTrafficGantry(pt(64.5, 134.5, 0), rotYFromTangent(midSmpNB.dir.x, midSmpNB.dir.z), refs.signalBulbs.midblock, "Mid_W");
+    addTrafficGantry(pt(99.0, 118.5, 0), rotYFromTangent(midSmpNB.dir.x, midSmpNB.dir.z) + Math.PI, refs.signalBulbs.midblock, "Mid_E");
 
     // 11. SCENARIO-DEPENDENT GROUPS: ALT 2 ZIPPER MERGE 60m, BUS LAY-BYS, ALT 3 WIDENING, ALT 4 FLYOVER!
     // 11A. Alt 2/3/4 Zipper Merge Taper 60m + Green Delineator Cones (InstancedMesh!)
@@ -1828,7 +1831,9 @@
     msBoard.position.set(0, 4.6, 0);
     mergeSign.add(msPost, msBoard);
     mergeSign.position.copy(pt(mergeXY[0] - 8.5, mergeXY[1] + 4.0, 0));
+    mergeSign.position.copy(pt(mergeXY[0] - 11.5, mergeXY[1] + 5.5, 0));
     mergeSign.rotation.y = 0.55;
+    refs.poleAuditCoords.push({ kind: "merge_sign", id: "merge_sign", x: mergeXY[0] - 11.5, y: mergeXY[1] + 5.5 });
     refs.mergeTaperGroup.add(mergeSign);
 
     // 11B. Alt 2/3/4 Biskita Trans Depok Bus Lay-Bys (Structural boxes merged into 1 draw call!)
@@ -2107,12 +2112,12 @@
         line2: "→  JL. SILIWANGI", sub2: "RS Hermina · Jemb. Panus · Sukmajaya",
       },
       {
-        helper: helpers.siliwangiEast, s: 58, latPost: -5.2, armDir: -1, flipHeading: true,
+        helper: helpers.siliwangiEast, s: 58, latPost: -6.6, armDir: -1, flipHeading: true,
         line1: "→  JL. MARGONDA RAYA", sub1: "Balai Kota · Depok Baru · Jakarta",
         line2: "←  JL. RAYA KARTINI", sub2: "Belok Kiri Langsung · GDC · Citayam",
       },
       {
-        helper: helpers.margondaNB, s: sMergeOnMargondaNB - 12, latPost: 6.4, armDir: -1,
+        helper: helpers.margondaNB, s: sMergeOnMargondaNB - 12, latPost: 13.0, armDir: -1,
         line1: "↑  JL. MARGONDA RAYA", sub1: "Balai Kota · UI · Jakarta",
         line2: "↗  PENYATUAN UNDERPASS", sub2: "Dari Jl. Dewi Sartika · Zipper Merge",
       },
@@ -2128,6 +2133,7 @@
       const leftX = dZ;
       const leftZ = -dX;
       const postPos = new THREE.Vector3(smp.pos.x + leftX * rp.latPost, 0, smp.pos.z + leftZ * rp.latPost);
+      refs.poleAuditCoords.push({ kind: "rppj", id: `rppj_${ti}`, x: postPos.x + dZ * 0.0, y: -postPos.z });
       const rotY = rotYFromTangent(dX, dZ);
       const rpMat4 = makeGroupMatrix(postPos, rotY);
       const armZ = rp.armDir * 2.8;
@@ -2201,14 +2207,19 @@
       const leftV = new THREE.Vector3(smp.dir.z, 0, -smp.dir.x);
       queuePjuPole(smp.pos.clone().addScaledVector(leftV, -6.2), rotYFromTangent(smp.dir.x, smp.dir.z) + Math.PI, false);
     }
-    // Tepi Barat Underpass Dewi Sartika & Sudut Simpang 3 / Pulau Tugu Jam
+    // Tepi Barat Underpass Dewi Sartika & Sudut Simpang 3 / Pulau Tugu Jam (0 tiang di badan aspal!)
     for (let s = 24; s < helpers.upRamp.totalLen - 20; s += 52) {
       const smp = helpers.upRamp.sampleAtS(s);
       const leftV = new THREE.Vector3(smp.dir.z, 0, -smp.dir.x);
-      queuePjuPole(smp.pos.clone().addScaledVector(leftV, 5.4), rotYFromTangent(smp.dir.x, smp.dir.z), false);
+      const latOut = s > 200 ? 7.5 : 5.4;
+      const pPos = smp.pos.clone().addScaledVector(leftV, latOut);
+      refs.poleAuditCoords.push({ kind: "pju_side", id: `up_${s}`, x: pPos.x, y: -pPos.z });
+      queuePjuPole(pPos, rotYFromTangent(smp.dir.x, smp.dir.z), false);
     }
+    refs.poleAuditCoords.push({ kind: "pju_side", id: "pulau_pju", x: 14.5, y: -18.5 });
     queuePjuPole(pt(14.5, -18.5, 0.24), 0.52, false);
-    queuePjuPole(pt(24.0, 12.0, 0), 2.1, false);
+    refs.poleAuditCoords.push({ kind: "pju_side", id: "north_corner_pju", x: 33.8, y: 8.5 });
+    queuePjuPole(pt(33.8, 8.5, 0), 2.1, false);
 
     refs.pjuPositions = pjuSpecs;
     if (pjuSpecs.length > 0) {

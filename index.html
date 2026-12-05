@@ -52,12 +52,12 @@
         <div class="ctrl-group">
           <span class="ctrl-lbl">
             Pencahayaan 3D
-            <button type="button" class="info-btn" data-tip-title="Pencahayaan Visual 3D" data-tip="Mengatur atmosfer pencahayaan dunia 3D antara Siang Cerah, Senja Sore, atau Malam (dengan PJU LED, sorot kendaraan, dan lampu KRL aktif)." aria-label="Informasi Pencahayaan 3D">i</button>
+            <button type="button" class="info-btn" data-tip-title="Pencahayaan Visual 3D" data-tip="Mengatur suasana pencahayaan 3D antara Siang Cerah, Senja Sore, atau Malam dengan lampu jalan, sorot kendaraan, gedung, dan kereta menyala otomatis." aria-label="Informasi Pencahayaan 3D">i</button>
           </span>
           <select id="lightSelect" aria-label="Pencahayaan Scene 3D">
             <option value="day" selected>Siang Cerah</option>
             <option value="sunset">Senja Sore</option>
-            <option value="night">Malam (PJU)</option>
+            <option value="night">Malam</option>
           </select>
         </div>
 
@@ -127,6 +127,18 @@
           </button>
           <button id="btnStartTour" type="button" class="btn btn-neu" title="Buka Panduan Tur Interaktif">
             <span>Tur</span>
+          </button>
+          <button id="btnAudioToggle" type="button" class="btn btn-icon-neu" aria-pressed="true" aria-label="Suara Kereta KRL: Aktif" title="Aktifkan atau bisukan suara kereta KRL">
+            <svg class="audio-ic-on" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+              <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+              <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+            </svg>
+            <svg class="audio-ic-off" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+              <line x1="23" y1="9" x2="17" y2="15"></line>
+              <line x1="17" y1="9" x2="23" y2="15"></line>
+            </svg>
           </button>
           <button id="btnThemeToggle" type="button" class="btn btn-icon-neu" aria-label="Ganti Tema Terang atau Gelap" title="Ganti Light / Dark Mode">
             <span class="theme-ic-sun" aria-hidden="true">&#9728;</span>
@@ -242,24 +254,24 @@
               <div class="leg-bar"><span id="legBarBus" class="leg-fill bus" style="width:0.2%"></span></div>
             </div>
           </div>
-          <label class="toggle-row"><input type="checkbox" id="chkSatellite" checked /><span>Citra Satelit 1:1 (Gmaps / Esri)</span></label>
+          <label class="toggle-row"><input type="checkbox" id="chkSatellite" checked /><span>Citra Satelit</span></label>
           <label class="toggle-row"><input type="checkbox" id="chkAutoZoomScenario" checked /><span>Auto-Zoom Lokasi saat Ganti Skenario</span></label>
           <label class="toggle-row"><input type="checkbox" id="chkScenarioHotspots" checked /><span>Pin Hotspot Perubahan Skenario 3D</span></label>
-          <label class="toggle-row"><input type="checkbox" id="chkTcPins" checked /><span>Titik Survei Traffic Counting (TC-01..TC-10)</span></label>
+          <label class="toggle-row"><input type="checkbox" id="chkTcPins" checked /><span>Titik Survei Lalu Lintas (TC-01..TC-10)</span></label>
           <label class="toggle-row"><input type="checkbox" id="chkCctvPins" checked /><span>Pin Kamera CCTV Dishub Depok</span></label>
-          <label class="toggle-row"><input type="checkbox" id="chkDirectionSigns" checked /><span>Penunjuk Arah Jalan (&ldquo;Ke Arah ...&rdquo;)</span></label>
-          <label class="toggle-row"><input type="checkbox" id="chkDisasterLayer" /><span>Layer Kebencanaan &amp; Deliniasi Genangan</span></label>
-          <label class="toggle-row"><input type="checkbox" id="chkLabelsMain" checked /><span>Toponimi Utama (Jalan &amp; Landmark)</span></label>
-          <label class="toggle-row"><input type="checkbox" id="chkLabelsDetail" /><span>Toponimi Detail (Halte, Ruko &amp; Gang)</span></label>
-          <label class="toggle-row"><input type="checkbox" id="chkBuildings" checked /><span>Massa Bangunan 3D OSM Real</span></label>
-          <label class="toggle-row"><input type="checkbox" id="chkKrl" checked /><span>Kereta KRL Commuter Line (Rel Ganda)</span></label>
+          <label class="toggle-row"><input type="checkbox" id="chkDirectionSigns" checked /><span>Penunjuk Arah Jalan</span></label>
+          <label class="toggle-row"><input type="checkbox" id="chkDisasterLayer" /><span>Zona Kebencanaan &amp; Genangan</span></label>
+          <label class="toggle-row"><input type="checkbox" id="chkLabelsMain" checked /><span>Label Jalan &amp; Landmark</span></label>
+          <label class="toggle-row"><input type="checkbox" id="chkLabelsDetail" /><span>Label Detail (Halte &amp; Sekitar)</span></label>
+          <label class="toggle-row"><input type="checkbox" id="chkBuildings" checked /><span>Bangunan 3D</span></label>
+          <label class="toggle-row"><input type="checkbox" id="chkKrl" checked /><span>Kereta KRL Commuter Line</span></label>
           <label class="toggle-row"><input type="checkbox" id="chkHeatmap" /><span>Indikator Antrean &amp; Zona Merge</span></label>
         </div>
 
         <div class="panel-section" id="disasterPanel">
           <div class="sec-head">
             <h2>Kebencanaan &amp; Cuaca Realtime</h2>
-            <button type="button" class="info-btn" data-tip-title="Layer Kebencanaan & Cuaca Realtime" data-tip="Menampilkan deliniasi zona rawan genangan & sempadan Kali Baru tervalidasi Peta 4 Laporan Akhir KAJIAN_1 (SHP 10_zona_rawan_genangan_drainase) dipadukan data cuaca/banjir realtime dari Open-Meteo, GloFAS, PetaBencana.id, BMKG (adm4 32.76.01.1008), serta rujukan BNPB InaRISK dan BPBD Kota Depok." aria-label="Informasi Kebencanaan dan Cuaca">i</button>
+            <button type="button" class="info-btn" data-tip-title="Layer Kebencanaan & Cuaca Realtime" data-tip="Menampilkan zona rawan genangan dan sempadan Kali Baru berdasarkan Inventarisasi Titik Genangan DPUPR & BPBD Kota Depok, dipadukan data cuaca serta debit sungai realtime dari Open-Meteo, GloFAS, PetaBencana.id, BMKG, BNPB InaRISK, dan BPBD Kota Depok." aria-label="Informasi Kebencanaan dan Cuaca">i</button>
           </div>
           <div class="hazard-card" id="hazardLiveBox">
             <div class="hazard-head-row">
@@ -273,7 +285,7 @@
               <div class="hazard-row"><span>BMKG (Pancoran Mas)</span><strong id="hzBmkgVal">Memuat...</strong></div>
               <div class="hazard-row"><span>Dampak Arus Skenario</span><strong id="hzTrafficImpactVal">Normal (100%)</strong></div>
             </div>
-            <div class="hazard-zones-list" id="hazardZonesList" aria-label="Zona Deliniasi Kebencanaan Laporan"></div>
+            <div class="hazard-zones-list" id="hazardZonesList" aria-label="Zona Kebencanaan dan Genangan"></div>
             <div class="hazard-links">
               <a href="https://www.bmkg.go.id/cuaca/prakiraan-cuaca/32.76.01.1008" target="_blank" rel="noopener">BMKG</a>
               <a href="https://inarisk.bnpb.go.id/" target="_blank" rel="noopener">BNPB InaRISK</a>
@@ -761,6 +773,7 @@
   <script src="./js/ui-dashboard.js"></script>
   <script src="./js/ui-tooltips-tour.js"></script>
   <script src="./js/vissim-exporter.js"></script>
+  <script src="./js/krl-audio.js"></script>
   <script src="./js/app.js"></script>
 </body>
 </html>

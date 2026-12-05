@@ -11,7 +11,7 @@
     ],
     "adm4_bmkg": "32.76.01.1008",
     "wilayah": "Kec. Pancoran Mas, Kota Depok, Jawa Barat",
-    "sumber_validasi": "Peta 4 Kebencanaan & Drainase Laporan Akhir KAJIAN_1 (10_zona_rawan_genangan_drainase.shp, EPSG:32748)",
+    "sumber_validasi": "Inventarisasi Titik Genangan & Sempadan Hidrologi DPUPR dan BPBD Kota Depok",
     "catatan_ssot": "Berkas terpisah dari ssot_sim_data.json (Hash 81019d01148b tetap utuh)."
   },
   "zones": [
@@ -130,9 +130,8 @@
         ]
       ],
       "sumber_data": [
-        "Peta 4 Laporan Akhir KAJIAN_1 (SHP 10_zona_rawan_genangan_drainase, EPSG:32748)",
         "Inventarisasi Titik Genangan DPUPR & BPBD Kota Depok",
-        "Validasi Hidrologi Kali Baru & Bendung 1 Kalibaru (OSM + Audit Lapangan)"
+        "Validasi Hidrologi Kali Baru & Bendung 1 Kalibaru"
       ]
     },
     {
@@ -222,9 +221,8 @@
         ]
       ],
       "sumber_data": [
-        "Peta 4 Laporan Akhir KAJIAN_1 (SHP 10_zona_rawan_genangan_drainase, EPSG:32748)",
         "Inventarisasi Titik Genangan DPUPR & BPBD Kota Depok",
-        "Validasi Hidrologi Kali Baru & Bendung 1 Kalibaru (OSM + Audit Lapangan)"
+        "Validasi Hidrologi Kali Baru & Bendung 1 Kalibaru"
       ]
     },
     {
@@ -238,8 +236,8 @@
       "mitigasi_detail": "Normalisasi Outlet Bendung 1 Kalibaru dan perlindungan sempadan sungai",
       "deskripsi": "Koridor sempadan hidrologi Kali Baru (buffer 30 m) sebagai badan air penerima utama drainase koridor simpang.",
       "anchor_xy": [
-        -58.0,
-        125.0
+        35.0,
+        102.0
       ],
       "rings": [
         [
@@ -560,9 +558,8 @@
         ]
       ],
       "sumber_data": [
-        "Peta 4 Laporan Akhir KAJIAN_1 (SHP 10_zona_rawan_genangan_drainase, EPSG:32748)",
-        "Inventarisasi Titik Genangan DPUPR & BPBD Kota Depok",
-        "Validasi Hidrologi Kali Baru & Bendung 1 Kalibaru (OSM + Audit Lapangan)"
+        "Inventarisasi Sempadan Hidrologi Kali Baru DPUPR & BPBD Kota Depok",
+        "Validasi Hidrologi Kali Baru & Bendung 1 Kalibaru"
       ]
     }
   ],
@@ -578,8 +575,7 @@
     ],
     "deskripsi": "Koridor selatan Jl. Raya Kartini menuju Jl. Pemuda sebagai jalur evakuasi medis darurat ke RS Harapan Depok (411 m) dan Puskesmas Pancoranmas (420 m).",
     "sumber_data": [
-      "Peta 4 Laporan Akhir KAJIAN_1 (Koridor Rel KRL & Akses Evakuasi Medis)",
-      "POI Fasilitas Kesehatan OSM Radius 500 m (SHP 04_poi_fasilitas_sosial_halte)",
+      "Inventarisasi Fasilitas Kesehatan & Jalur Evakuasi Medis",
       "BPBD Kota Depok & BNPB InaRISK Kec. Pancoran Mas"
     ],
     "poi_terdekat": [

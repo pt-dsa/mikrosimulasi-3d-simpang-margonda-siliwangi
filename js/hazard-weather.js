@@ -1,6 +1,6 @@
 /* ============================================================================
-   KAJIAN 1 - LAYER KEBENCANAAN, DELINIASI GENANGAN & CUACA REALTIME (v5.4)
-   - Deliniasi tervalidasi dari Peta 4 Laporan Akhir (10_zona_rawan_genangan_drainase.shp)
+   KAJIAN 1 - LAYER KEBENCANAAN, DELINIASI GENANGAN & CUACA REALTIME (v5.5)
+   - Sumber data: Inventarisasi Titik Genangan & Sempadan Hidrologi DPUPR dan BPBD Kota Depok
    - Integrasi Hybrid Realtime: Open-Meteo Live Weather & GloFAS Flood, PetaBencana.id,
      serta BMKG (adm4 32.76.01.1008) & BNPB InaRISK / BPBD Kota Depok.
    ============================================================================ */
@@ -149,7 +149,7 @@
       floodSpeedFactor: 1.0,
       capacityFactor: 1.0,
       floodDepthRatio: 0.0,
-      depthText: "Kering (Zona Indikasi Deliniasi Laporan)",
+      depthText: "Kering (Kondisi Normal)",
       levelLabel: "Cerah / Jalan Kering",
     };
   }

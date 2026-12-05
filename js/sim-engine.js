@@ -1298,6 +1298,7 @@
     // Reusable scratch objects (ZERO per-frame allocation!)
     const _dummy = new THREE.Object3D();
     const _pedPos = new THREE.Vector3();
+    const _pedNextPos = new THREE.Vector3();
     const _spawnPos = new THREE.Vector3();
     const _spawnDir = new THREE.Vector3();
     const _upVec = new THREE.Vector3(0, 1, 0);
@@ -1603,14 +1604,35 @@
     function isZebraClearOfVehicles(zm) {
       for (let i = 0; i < state.vehicles.length; i++) {
         const v = state.vehicles[i];
-        if (!v.visible || v._pos.y > 1.5 || v.v <= 0.8) continue;
+        if (!v.visible || v._pos.y > 1.5) continue;
         const dx = v._pos.x - zm.center.x;
         const dz = v._pos.z - zm.center.z;
         const alongD = Math.abs(dx * zm.along.x + dz * zm.along.z);
         const perpD = Math.abs(dx * zm.dir.x + dz * zm.dir.z);
-        if (alongD < zm.halfWidth + 5.5 && perpD < 15.5) return false;
+        const onStripes = perpD < (v.len * 0.5 + 1.2);
+        if (alongD < zm.halfWidth + 4.5 && (onStripes || (v.v > 0.8 && perpD < 15.5))) return false;
       }
       return true;
+    }
+
+    function wouldPedStepHitVehicle(ped, nextU) {
+      _pedNextPos.lerpVectors(ped.zm.pA, ped.zm.pB, nextU);
+      _pedNextPos.addScaledVector(ped.zm.dir, ped.laneShift);
+      const curX = ped.mesh.position.x, curZ = ped.mesh.position.z;
+      for (let i = 0; i < state.vehicles.length; i++) {
+        const v = state.vehicles[i];
+        if (!v.visible || v._pos.y > 1.5 || v.v <= 0.4) continue;
+        const safeR = Math.max(3.6, v.len * 0.5 + 1.5);
+        const ndx = _pedNextPos.x - v._pos.x;
+        const ndz = _pedNextPos.z - v._pos.z;
+        const nDistSq = ndx * ndx + ndz * ndz;
+        if (nDistSq < safeR * safeR) {
+          const cdx = curX - v._pos.x;
+          const cdz = curZ - v._pos.z;
+          if (nDistSq <= cdx * cdx + cdz * cdz + 0.05) return true;
+        }
+      }
+      return false;
     }
 
     function updatePedestrians(dt, cfg) {
@@ -1642,8 +1664,11 @@
         if (ped.crossing) {
           const briskMul = zg.green ? 1.0 : 1.45;
           const du = (ped.speedMs * briskMul * dt) / totalSpan;
-          ped.u += ped.dirSign * du;
-          ped.walkPhase += dt * 9.5 * briskMul;
+          const nextU = ped.u + ped.dirSign * du;
+          if (!wouldPedStepHitVehicle(ped, Math.max(0, Math.min(1, nextU)))) {
+            ped.u = nextU;
+            ped.walkPhase += dt * 9.5 * briskMul;
+          }
           if (ped.dirSign === 1 && ped.u >= 1.0) {
             ped.u = 1.0; ped.dirSign = -1; ped.crossing = false; ped.waitTimer = -1.5;
           } else if (ped.dirSign === -1 && ped.u <= 0.0) {
@@ -2303,7 +2328,7 @@
                 const pdx = ped.mesh.position.x - v._pos.x;
                 const pdz = ped.mesh.position.z - v._pos.z;
                 const pfwd = pdx * fwdX + pdz * fwdZ;
-                if (pfwd > -0.4 && pfwd < 24.0) {
+                if (pfwd > -1.2 && pfwd < 24.0) {
                   const plat = Math.abs(pdx * leftX + pdz * leftZ);
                   if (plat < 4.2) {
                     const pGap = Math.max(0.05, pfwd - v.len * 0.5 - 3.3);
