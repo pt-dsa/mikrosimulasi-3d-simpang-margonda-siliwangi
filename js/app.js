@@ -773,6 +773,21 @@
     document.getElementById("hcDesc").textContent = `${hz.deskripsi} Mitigasi: ${hz.mitigasi_detail}. ${rtLine}.`;
     document.getElementById("hcImpact").textContent = `Sumber Data: ${srcList} · Dampak Skenario: ${imp?.depthText || "Kondisi Normal"}`;
 
+    const hazardRefMap = {
+      GEN_01: ["bpbd_depok", "inarisk_bnpb", "bmkg_depok", "pdgj2021", "perda9_2022"],
+      GEN_02: ["bpbd_depok", "inarisk_bnpb", "bmkg_depok", "pdgj2021"],
+      SMP_KB: ["pupr28_2015", "bpbd_depok", "inarisk_bnpb", "perda9_2022"],
+      EVAC_MED: ["bpbd_depok", "petabencana", "pedomanFs2026", "pm96"],
+    };
+    const hcRefsWrap = document.getElementById("hcRefsWrap");
+    const hcRefsEl = document.getElementById("hcRefs");
+    if (hcRefsWrap && hcRefsEl && window.SIM3D.Glossary?.renderRefLinksHtml) {
+      const refHtml = window.SIM3D.Glossary.renderRefLinksHtml(hazardRefMap[hz.id] || ["bpbd_depok", "bmkg_depok", "inarisk_bnpb"]);
+      hcRefsEl.innerHTML = refHtml;
+      hcRefsWrap.hidden = !refHtml;
+    }
+    window.SIM3D.Glossary?.decorate?.(hc);
+
     if (typeof hc.showPopover === "function") {
       try { if (!hc.matches(":popover-open")) hc.showPopover(); } catch (e) { hc.style.display = "block"; }
     } else {
@@ -891,6 +906,12 @@
       const chk = document.getElementById("chkDisasterLayer");
       if (chk) chk.checked = true;
       if (worldRefs?.hazardLayerGroup) worldRefs.hazardLayerGroup.visible = true;
+    } else if (imp.mode === "clear" && CFG.showDisasterLayer) {
+      // Automatically uncheck & hide disaster layer when user switches Weather back to Cerah
+      CFG.showDisasterLayer = false;
+      const chk = document.getElementById("chkDisasterLayer");
+      if (chk) chk.checked = false;
+      if (worldRefs?.hazardLayerGroup) worldRefs.hazardLayerGroup.visible = false;
     }
     window.SIM3D.World.applySceneLighting(CFG.lighting, scene, lights, worldRefs, CFG.weatherMode);
     window.SIM3D.World.updateWeatherVisuals(worldRefs, 0.016, CFG.weatherMode, CFG.scenario, controls?.target, lights, scene, CFG.lighting);
@@ -1016,18 +1037,21 @@
             worldPos: pt(jx + 4, jy + 2, 2.8), camPos: [jx + 48, 50, -jy + 74], camTgt: [jx + 6, 0, -jy - 2],
             desc: "Siklus panjang 115 detik tanpa fase overlap memicu antrean panjang di Jl. Margonda SB & Jl. Siliwangi WB serta gesekan penyeberang.",
             impact: `SSOT ${yrLbl} (${snap.periodLabel}): DJ = ${fmt(met.djEff, 3)} | Tundaan ${fmt(met.tEff, 2)} det (LOS ${met.losEff}).`,
+            refs: ["pkji2023", "pm96", "pm49"],
           },
           {
             id: "a0_merge", num: 2, label: "Konflik Merge Underpass", area: "INTERAKSI SPACE (170,9 m N)",
             worldPos: pt(mx - 4, my - 8, 2.8), camPos: [mx + 34, 58, -my + 102], camTgt: [mx - 14, 0, -my + 26],
             desc: "Penyatuan mendadak 2 lajur keluar Underpass + 2 lajur Margonda NB menjadi 3 lajur tanpa taper panjang memicu antrean balik.",
             impact: `V/C Merge ${yrLbl} = ${fmt(met.vcEff, 3)} (LOS ${met.mergeLosEff}, Taper eksisting ${mg.taper_m || 20} m).`,
+            refs: ["pkji2023", "pdgj2021", "damayanto"],
           },
           {
             id: "a0_sil", num: 3, label: "Water Barrier & Bottleneck", area: "Mulut Jl. Siliwangi",
             worldPos: pt(98, -24, 2.4), camPos: [56, 68, 56], camTgt: [165, 0, 30],
             desc: "Pembagi sementara water barrier di depan KPP Pratama serta angkot ngetem di mulut penyempitan 4 -> 2/2-TT menurunkan kapasitas efektif.",
             impact: "Skor Hambatan Samping Eksisting = 724,0 (Kelas Tinggi).",
+            refs: ["pkji2023", "rahmat", "panjaitan"],
           },
         ],
       };
@@ -1047,12 +1071,14 @@
             worldPos: pt(jx + 4, jy + 2, 2.8), camPos: [jx + 46, 48, -jy + 72], camTgt: [jx + 6, 0, -jy - 2],
             desc: "Pemangkasan siklus dari 115d menjadi 100d (F1 Utara 35d, F2 Selatan 27d, F3 Timur 23d) memperbaiki tundaan tetapi belum memakai fase overlap.",
             impact: `SSOT ${yrLbl} (${snap.periodLabel}): DJ = ${fmt(met.djEff, 3)} | Tundaan ${fmt(met.tEff, 2)} det (LOS ${met.losEff}) | Investasi ${invTxt}.`,
+            refs: ["pkji2023", "pm49", "pm96"],
           },
           {
             id: "a1_mrll", num: 2, label: "Penertiban Parkir & Marka", area: "Mulut Jl. Siliwangi & Merge",
             worldPos: pt(85, -22, 2.4), camPos: [56, 68, 56], camTgt: [165, 0, 30],
             desc: "Penerapan rambu larangan parkir 25 m dan marka chevron awal (35 m) menekan hambatan samping, namun kapasitas simpang tetap jenuh.",
             impact: `BCR ${fmt(ek?.bcr, 2)} | IRR ${fmt(ek?.irr_pct, 1)}% | MCA ${fmt(mcaVal, 2)} (Peringkat #2).`,
+            refs: ["pm96", "pm13_2014", "pm34", "pdt19"],
           },
         ],
       };
@@ -1072,12 +1098,14 @@
             worldPos: pt(155, -29, 2.4), camPos: [56, 68, 56], camTgt: [178, 0, 32],
             desc: `Penambahan 2 lajur + median ganda pada koridor Jl. Siliwangi membutuhkan akuisisi lahan ruko padat (${alt3LandM2} m2) sehingga biaya melonjak tajam.`,
             impact: `Investasi ${invTxt} | NPV ${npvTxt} | BCR ${fmt(ek?.bcr, 2)} | IRR ${irrTxt} (20 Thn, Tidak Layak APBD).`,
+            refs: ["pdt19", "pedomanFs2026", "perda9_2022", "pupr8"],
           },
           {
             id: "a3_simpang", num: 2, label: "Paket APILL Overlap S=90d", area: "Simpang 3 Margonda-Siliwangi",
             worldPos: pt(jx + 4, jy + 2, 2.8), camPos: [jx + 50, 52, -jy + 76], camTgt: [jx + 6, 0, -jy - 2],
             desc: "Manfaat tambahan penurunan DJ dibanding Alt 2 hanya 0,028 (0,659 -> 0,631), tidak sebanding dengan lonjakan biaya pembebasan lahan.",
             impact: `SSOT ${yrLbl} (${snap.periodLabel}): DJ = ${fmt(met.djEff, 3)} | Tundaan ${fmt(met.tEff, 2)} det (LOS ${met.losEff}) | MCA ${fmt(mcaVal, 2)}.`,
+            refs: ["pkji2023", "pm49", "pedomanFs2026"],
           },
         ],
       };
@@ -1097,12 +1125,14 @@
             worldPos: pt(jx + 2, jy + 6, 8.2), camPos: [76, 78, 118], camTgt: [8, 5, -8],
             desc: "Arus lurus Margonda <-> Kartini melintas bebas hambatan di atas 12 pier T beton prategang, sementara Simpang 3 bawah hanya melayani belok Siliwangi.",
             impact: `SSOT ${yrLbl} (${snap.periodLabel}): DJ = ${fmt(met.djEff, 3)} (LOS ${met.losEff}) | Tundaan ${fmt(met.tEff, 2)} det (2046 puncak: ${fmt(dj46Val, 3)}).`,
+            refs: ["pdgj2021", "pkji2023", "se07"],
           },
           {
             id: "a4_ramp", num: 2, label: "Kelayakan APBN / KPBU >2036", area: "Ramp Utara & Selatan (550 m)",
             worldPos: pt(76, 108, 7.2), camPos: [115, 92, -35], camTgt: [48, 4, -95],
             desc: `Investasi ${invTxt} melampaui kapasitas APBD Depok dengan BCR ${fmt(ek?.bcr, 2)} pada horizon 20 tahun -> direkomendasikan sebagai Roadmap Jangka Panjang pasca-2036.`,
             impact: `Investasi ${invTxt} | NPV ${npvTxt} | BCR ${fmt(ek?.bcr, 2)} | MCA ${fmt(mcaVal, 2)} (Roadmap >2036).`,
+            refs: ["pdt19", "pedomanFs2026", "pupr8", "lkpp3"],
           },
         ],
       };
@@ -1122,24 +1152,28 @@
           worldPos: pt(jx + 6, jy + 6, 2.8), camPos: [jx + 52, 54, -jy + 78], camTgt: [jx + 6, 0, -jy - 4],
           desc: "Fase 1 Overlap menjalankan Utara & Selatan Lurus simultan (35d) + jendela All-Red Pelican 5d (PV2 > 1,7x10^9) dan RHK Motor presisi.",
           impact: `SSOT ${yrLbl} (${snap.periodLabel}): DJ = ${fmt(met.djEff, 3)} | Tundaan ${fmt(met.tEff, 2)} det (LOS ${met.losEff}; puncak 2046: ${fmt(dj46Val, 3)}).`,
+          refs: ["pm49", "pkji2023", "pm34"],
         },
         {
           id: "a2_tugu", num: 2, label: "Pulau Tugu Jam & Slip Lane", area: "Sudut Tenggara Simpang 3",
           worldPos: pt(7.2, -20.5, 7.8), camPos: [42, 38, 56], camTgt: [12, 2, 16],
           desc: "Penataan radius kanalisasi Pulau Segitiga Tugu Jam memisahkan arus Free Left Siliwangi -> Kartini secara aman dari antrean RHK Siliwangi WB.",
           impact: "0 m2 Pembebasan Lahan | Mengurangi konflik silang sudut Tenggara.",
+          refs: ["pdgj2021", "pm34", "pm13_2014"],
         },
         {
           id: "a2_merge", num: 3, label: "Zipper Merge 60 m + Teluk Halte", area: "INTERAKSI SPACE (170,9 m N)",
           worldPos: pt(mx - 4, my - 6, 2.8), camPos: [mx + 34, 58, -my + 102], camTgt: [mx - 14, 0, -my + 26],
           desc: "Deliniator & marka Zipper Merge 1:15 (60 m) plus Teluk Halte Biskita mengurai penyatuan 2 lajur Underpass + 2 lajur Margonda NB -> 3 lajur.",
           impact: `V/C Merge ${yrLbl} = ${fmt(met.vcEff, 3)} (LOS ${met.mergeLosEff}; 2026 puncak: ${fmt(mg.vc_2026, 3)}).`,
+          refs: ["pkji2023", "pdgj2021", "damayanto"],
         },
         {
           id: "a2_med", num: 4, label: "Median Permanen & Drainase", area: "Jl. Siliwangi & Jl. Kartini",
           worldPos: pt(94, -24, 2.4), camPos: [56, 68, 56], camTgt: [165, 0, 30],
           desc: "Penggantian water barrier menjadi median beton permanen, marka garis kuning ganda Siliwangi, teluk halte Biskita, serta normalisasi drainase Kali Baru.",
           impact: `Investasi ${invTxt} | NPV ${npvTxt} | BCR ${fmt(ek?.bcr, 2)} | IRR ${irrTxt} | MCA ${fmt(mcaVal, 2)} (#1, 20 Thn).`,
+          refs: ["pdgj2021", "pdt19", "pedomanFs2026", "pupr8"],
         },
       ],
     };
@@ -1172,6 +1206,13 @@
     document.getElementById("hcTitle").textContent = hotspot.label || "";
     document.getElementById("hcDesc").textContent = hotspot.desc || "";
     document.getElementById("hcImpact").textContent = hotspot.impact || "";
+    const hcRefsWrap = document.getElementById("hcRefsWrap");
+    const hcRefsEl = document.getElementById("hcRefs");
+    if (hcRefsWrap && hcRefsEl && window.SIM3D.Glossary?.renderRefLinksHtml) {
+      const refHtml = window.SIM3D.Glossary.renderRefLinksHtml(hotspot.refs || ["pkji2023", "pdgj2021"]);
+      hcRefsEl.innerHTML = refHtml;
+      hcRefsWrap.hidden = !refHtml;
+    }
     window.SIM3D.Glossary?.decorate?.(hc);
 
     if (typeof hc.showPopover === "function") {
@@ -1996,6 +2037,7 @@
     };
     document.addEventListener("pointerdown", unlockAudioOnce, { once: true, passive: true });
     document.addEventListener("keydown", unlockAudioOnce, { once: true, passive: true });
+    document.addEventListener("wheel", unlockAudioOnce, { once: true, passive: true });
 
     document.getElementById("btnAudioToggle")?.addEventListener("click", () => {
       const ka = window.SIM3D.KrlAudio;
@@ -2363,15 +2405,17 @@
     cachedWrapW = wrap.clientWidth || 800;
     cachedWrapH = wrap.clientHeight || 600;
     renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance", preserveDrawingBuffer: false });
-    let currentDpr = Math.min(window.devicePixelRatio || 1, 1.15);
-    renderer.setPixelRatio(currentDpr);
+    // Fixed crisp GPU-light DPR locked once at init -> eliminates WebGL backbuffer reallocation blitz/jitter!
+    const lockedDpr = Math.min(window.devicePixelRatio || 1, 1.2);
+    renderer.setPixelRatio(lockedDpr);
     renderer.setSize(cachedWrapW, cachedWrapH);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.shadowMap.autoUpdate = false;
 
     scene = new THREE.Scene();
-    camera = new THREE.PerspectiveCamera(44, cachedWrapW / cachedWrapH, 1, 2000);
+    // near=2.5 (minDistance=24) improves 24-bit depth-buffer precision 2.5x to prevent ground/road z-fighting!
+    camera = new THREE.PerspectiveCamera(44, cachedWrapW / cachedWrapH, 2.5, 1850);
 
     controls = new THREE.OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
@@ -2388,6 +2432,8 @@
     sunLight.position.set(170, 250, 130);
     sunLight.castShadow = true;
     sunLight.shadow.mapSize.set(1024, 1024);
+    sunLight.shadow.bias = -0.0005;
+    sunLight.shadow.normalBias = 0.04;
     sunLight.shadow.camera.left = -460;
     sunLight.shadow.camera.right = 460;
     sunLight.shadow.camera.top = 460;
@@ -2488,6 +2534,9 @@
         return st ? {
           enabled: st.enabled,
           unlocked: st.unlocked,
+          samplePassLoaded: st.samplePassLoaded,
+          sampleHornLoaded: st.sampleHornLoaded,
+          sampleLoaded: st.sampleLoaded,
           nearestDistM: Number((st.nearestDistM || 9999).toFixed(2)),
           dopplerRatio: Number((st.dopplerRatio || 1.0).toFixed(4)),
           activeGain: Number((st.activeGain || 0).toFixed(4)),
@@ -2580,14 +2629,6 @@
         const fps = Math.round((fpsFrames * 1000) / (now - fpsTimer));
         lastMeasuredFps = fps;
         setTextCached("lblFps", `${fps} FPS`);
-        // Fast Adaptive DPR scaling to keep motion silky smooth on iGPUs!
-        if (fps > 0 && fps < 42 && currentDpr > 0.80) {
-          currentDpr = currentDpr > 1.0 ? 0.95 : 0.80;
-          renderer.setPixelRatio(currentDpr);
-        } else if (fps >= 55 && currentDpr < Math.min(window.devicePixelRatio || 1, 1.15)) {
-          currentDpr = Math.min(window.devicePixelRatio || 1, currentDpr < 0.92 ? 0.95 : 1.15);
-          renderer.setPixelRatio(currentDpr);
-        }
         fpsFrames = 0;
         fpsTimer = now;
       }

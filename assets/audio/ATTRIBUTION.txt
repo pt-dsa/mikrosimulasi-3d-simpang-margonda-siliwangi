@@ -1,0 +1,34 @@
+ATRIBUSI SUMBER AUDIO ASLI KERETA API LISTRIK / KRL
+WebApp Mikrosimulasi 3D — Studi Kelayakan Simpang Jalan Margonda Raya - Jalan Siliwangi (KAJIAN_1)
+==================================================================================================
+
+1. krl_train_pass.mp3
+   - Deskripsi      : Rekaman eksterior asli kereta api listrik melintas di atas rel baja
+                      (suara roda baja, bogie/sambungan rel, dan dengung motor traksi listrik),
+                      diproses menjadi loop mulus (seamless equal-power crossfade 0,45 detik,
+                      durasi 8,00 detik, stereo 44,1 kHz, 160 kbps MP3, peak -3,16 dBFS).
+   - Berkas Sumber  : File:Het aankomen van een elektrische trein - SoundCloud - Beeld en Geluid.ogg
+   - Halaman Sumber : https://commons.wikimedia.org/wiki/File:Het_aankomen_van_een_elektrische_trein_-_SoundCloud_-_Beeld_en_Geluid.ogg
+   - URL Unduhan    : https://upload.wikimedia.org/wikipedia/commons/5/54/Het_aankomen_van_een_elektrische_trein_-_SoundCloud_-_Beeld_en_Geluid.ogg
+   - Penulis/Sumber : Nederlands Instituut voor Beeld en Geluid (Netherlands Institute for Sound & Vision)
+   - Lisensi        : Creative Commons Attribution-ShareAlike 3.0 Unported (CC BY-SA 3.0)
+                      https://creativecommons.org/licenses/by-sa/3.0/
+   - Modifikasi     : Pemotongan segmen lintasan eksterior stabil (t=11,20–19,65 s),
+                      high-pass 35 Hz, penyeimbangan hangat rendah (+3,5 dB <320 Hz),
+                      crossfade equal-power 0,45 s untuk loop kontinu, normalisasi -3 dBFS,
+                      dan kompresi MP3 44,1 kHz untuk pemutaran web.
+
+2. krl_train_horn.mp3
+   - Deskripsi      : Rekaman asli klakson/suling kereta komuter listrik KRL seri Tokyo Metro 6000
+                      (armada seri identik yang beroperasi pada lintas KRL Commuter Line
+                      Bogor–Depok–Jakarta Kota), diproses menjadi 1 tiupan jelas (durasi 2,40 detik,
+                      mono 44,1 kHz, 128 kbps MP3, peak -2,27 dBFS).
+   - Berkas Sumber  : File:TM6000 horn.wav
+   - Halaman Sumber : https://commons.wikimedia.org/wiki/File:TM6000_horn.wav
+   - URL Unduhan    : https://upload.wikimedia.org/wikipedia/commons/b/bf/TM6000_horn.wav
+   - Penulis/Sumber : JIRCTRAINZ (Wikimedia Commons)
+   - Lisensi        : Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)
+                      https://creativecommons.org/licenses/by-sa/4.0/
+   - Modifikasi     : Pemotongan segmen tiupan tunggal (t=0,38–2,78 s), high-pass 40 Hz,
+                      fade-in halus 35 ms, fade-out natural 220 ms, normalisasi -2 dBFS,
+                      dan kompresi MP3 44,1 kHz untuk pemutaran web.

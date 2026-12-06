@@ -149,10 +149,14 @@
     pm96: "https://peraturan.bpk.go.id/Details/103494/permenhub-no-96-tahun-2015",
     pm49: "https://peraturan.bpk.go.id/Details/103764/permenhub-no-49-tahun-2014",
     pm34: "https://peraturan.bpk.go.id/Details/103731/permenhub-no-34-tahun-2014",
+    pm13_2014: "https://peraturan.bpk.go.id/Details/103706/permenhub-no-13-tahun-2014",
+    pm47_2023: "https://peraturan.bpk.go.id/Details/268153/permenhub-no-47-tahun-2023",
     pupr8: "https://peraturan.bpk.go.id/Details/262345/permen-pupr-no-8-tahun-2023",
     se47: "https://binakonstruksi.pu.go.id/produk/produk-hukum/surat-edaran-direktur-jenderal-bina-konstruksi-nomor-47-se-dk-2026/",
     se07: "https://binamarga.pu.go.id/index.php/nspk/detail/spesifikasi-umum-2025-untuk-pekerjaan-konstruksi-jalan-dan-jembatan",
     lkpp3: "https://jdih.lkpp.go.id/regulation/peraturan-lkpp/peraturan-lkpp-nomor-3-tahun-2026",
+    pupr28_2015: "https://peraturan.bpk.go.id/Details/159710/permen-pupr-no-28prtm2015-tahun-2015",
+    perda9_2022: "https://peraturan.bpk.go.id/Details/234823/perda-kota-depok-no-9-tahun-2022",
     bpsDepok: "https://depokkota.bps.go.id/id/publication/2025/02/28/3afc7179869757450705db62/kota-depok-dalam-angka-2025.html",
     umkDepok: "https://jdih.jabarprov.go.id/page/info/produk/53541?tentang=keputusan-gubernur-jawa-barat-nomor-561-7-kep-862-kesra-2025-tentang-upah-minimum-kabupaten-kota-tahun-2026",
     asbDepok: "https://peraturan.bpk.go.id/Details/333783/perwali-kota-depok-no-25-tahun-2025",
@@ -163,7 +167,90 @@
     panjaitan: "https://ojs.sttpu.ac.id/index.php/greenconstruction/article/view/75/76",
     tagM31: "https://www.gov.uk/government/publications/tag-unit-m3-1-highway-assignment-modelling",
     ptvVissim: "https://www.ptvgroup.com/en/products/ptv-vissim",
+    bmkg_depok: "https://www.bmkg.go.id/cuaca/prakiraan-cuaca/32.76.01.1008",
+    inarisk_bnpb: "https://inarisk.bnpb.go.id/",
+    bpbd_depok: "https://bpbd.depok.go.id/",
+    petabencana: "https://petabencana.id/map/jabodetabek",
+    dishub_depok: "https://dishub.depok.go.id/cctv",
   };
+
+  const REF_CATALOG = {
+    pkji2023: { label: "PKJI 2023 - Pedoman No. 09/P/BM/2023 (Ditjen Bina Marga)", url: REF_URLS.pkji2023 },
+    pdgj2021: { label: "PDGJ 2021 - Pedoman Desain Geometrik Jalan No. 13/P/BM/2021", url: REF_URLS.pdgj2021 },
+    pedomanFs2026: { label: "Pedoman Studi Kelayakan Proyek Jalan No. 02/P/BM/2026 (Kementerian PU)", url: REF_URLS.pedomanFs2026 },
+    pdt19: { label: "Pd T-19-2005-B: Studi Kelayakan Proyek Jalan & Jembatan (SDR 10%, NPV/BCR/EIRR)", url: REF_URLS.pdt19 },
+    pdt15: { label: "Pd T-15-2005-B: Pedoman Perhitungan Biaya Operasi Kendaraan (BOK)", url: REF_URLS.pdt15 },
+    pm96: { label: "Permenhub PM No. 96 Tahun 2015: Pedoman Pelaksanaan MRLL & Kriteria LOS", url: REF_URLS.pm96 },
+    pm49: { label: "Permenhub PM No. 49 Tahun 2014: Alat Pemberi Isyarat Lalu Lintas (APILL & Pelican)", url: REF_URLS.pm49 },
+    pm34: { label: "Permenhub PM No. 34 Tahun 2014 jo. PM 67/2018: Standar Marka Jalan & Zebra Cross", url: REF_URLS.pm34 },
+    pm13_2014: { label: "Permenhub PM No. 13 Tahun 2014: Rambu Lalu Lintas & RPPJ", url: REF_URLS.pm13_2014 },
+    pm47_2023: { label: "Permenhub PM No. 47 Tahun 2023: Alat Penerangan Jalan (PJU LED)", url: REF_URLS.pm47_2023 },
+    pupr8: { label: "Permen PUPR No. 8 Tahun 2023: Pedoman Perkiraan Biaya Konstruksi (AHSP)", url: REF_URLS.pupr8 },
+    se47: { label: "SE Dirjen Bina Konstruksi No. 47/SE/Dk/2026 (AHSP Bidang PU)", url: REF_URLS.se47 },
+    se07: { label: "SE Dirjen Bina Marga No. 07/SE/Db/2025 (Spesifikasi Umum Jalan & Jembatan)", url: REF_URLS.se07 },
+    lkpp3: { label: "Peraturan LKPP No. 3 Tahun 2026: Pengadaan Barang/Jasa Pemerintah", url: REF_URLS.lkpp3 },
+    pupr28_2015: { label: "Permen PUPR No. 28/PRT/M/2015: Penetapan Garis Sempadan Sungai & Danau", url: REF_URLS.pupr28_2015 },
+    perda9_2022: { label: "Perda Kota Depok No. 9 Tahun 2022: RTRW Kota Depok 2022-2042", url: REF_URLS.perda9_2022 },
+    bpsDepok: { label: "BPS Kota Depok (2025): Kota Depok Dalam Angka", url: REF_URLS.bpsDepok },
+    umkDepok: { label: "SK Gubernur Jawa Barat tentang UMK Kota Depok Tahun 2026", url: REF_URLS.umkDepok },
+    asbDepok: { label: "Perwali Kota Depok No. 25 Tahun 2025: Analisis Standar Belanja (ASB) TA 2026", url: REF_URLS.asbDepok },
+    damayanto: { label: "Damayanto, A. dkk. (2025): Jurnal Teknik UNJANI Vol. 23 No. 2 (Underpass Dewi Sartika)", url: REF_URLS.damayanto },
+    rahmat: { label: "Rahmat & Yuliyanti (2025): Jurnal SOSTECH Vol. 5 No. 9 (Kinerja Jl. Siliwangi)", url: REF_URLS.rahmat },
+    karlina: { label: "Karlina (2024): Studi Kinerja Lalu Lintas Jl. Raya Kartini Depok", url: REF_URLS.karlina },
+    suardika: { label: "Suardika dkk. (2025): Jurnal PKTJ Vol. 12 No. 1 (Kinerja Jl. Margonda Raya)", url: REF_URLS.suardika },
+    panjaitan: { label: "Panjaitan (2025): Jurnal Green Construction Vol. 3 No. 2 (Hambatan Samping)", url: REF_URLS.panjaitan },
+    tagM31: { label: "UK DfT TAG Unit M3.1 (DMRB): Highway Assignment Modelling (GEH < 5)", url: REF_URLS.tagM31 },
+    ptvVissim: { label: "PTV Group - PTV VISSIM Reference (Model Car-Following Wiedemann-74)", url: REF_URLS.ptvVissim },
+    bmkg_depok: { label: "BMKG - Prakiraan Cuaca Resmi Kec. Pancoran Mas, Kota Depok", url: REF_URLS.bmkg_depok },
+    inarisk_bnpb: { label: "BNPB InaRISK - Portal Kajian Risiko Bencana & Indeks Bahaya Banjir", url: REF_URLS.inarisk_bnpb },
+    bpbd_depok: { label: "BPBD Kota Depok - Inventarisasi Titik Genangan & Penanggulangan Bencana", url: REF_URLS.bpbd_depok },
+    petabencana: { label: "PetaBencana.id - Pemantauan Laporan Banjir Realtime Jabodetabek", url: REF_URLS.petabencana },
+    dishub_depok: { label: "Dishub Kota Depok - Portal Kamera CCTV ATCS Koridor Depok", url: REF_URLS.dishub_depok },
+  };
+
+  function resolveAbbrRefKey(token) {
+    const t = String(token || "").toUpperCase();
+    if (["PELICAN", "APILL", "ATCS", "ALL-RED", "OVERLAP"].includes(t)) return "pm49";
+    if (["LOS", "MRLL", "WITHOUT PROJECT", "WITH PROJECT"].includes(t)) return "pm96";
+    if (["RPPJ"].includes(t)) return "pm13_2014";
+    if (["PJU"].includes(t)) return "pm47_2023";
+    if (["RHK", "YBJ", "CHEVRON GORE", "WATER BARRIER"].includes(t)) return "pm34";
+    if (["PDGJ", "SLIP LANE", "FREE LEFT", "ZIPPER MERGE", "TAPER 1:15", "RUMIJA", "U-DITCH", "PARAPET", "DELINEATOR", "FLYOVER", "UNDERPASS", "UP", "FO"].includes(t)) return "pdgj2021";
+    if (["NPV", "BCR", "IRR", "EIRR", "PV", "SDR", "VOT", "PD T-19-2005-B"].includes(t)) return "pdt19";
+    if (["BOK", "PD T-15-2005-B"].includes(t)) return "pdt15";
+    if (["RAB", "AHSP", "O&M", "AC-WC", "AC-BC"].includes(t)) return "pupr8";
+    if (["ASB", "SHSB"].includes(t)) return "asbDepok";
+    if (["MCA", "DED", "LHR", "SSOT", "KAK"].includes(t)) return "pedomanFs2026";
+    if (["GEH"].includes(t)) return "tagM31";
+    if (["WIEDEMANN-74", "PTV VISSIM", "VISSIM", "INPX"].includes(t)) return "ptvVissim";
+    if (["RTRW", "CBD", "TOD"].includes(t)) return "perda9_2022";
+    if (["BMKG"].includes(t)) return "bmkg_depok";
+    if (["BNPB", "INARISK"].includes(t)) return "inarisk_bnpb";
+    if (["BPBD", "GLOFAS"].includes(t)) return "bpbd_depok";
+    if (["CCTV", "HLS", "NVR"].includes(t)) return "dishub_depok";
+    return "pkji2023";
+  }
+
+  function renderRefLinksHtml(refKeys) {
+    const keys = Array.isArray(refKeys)
+      ? refKeys
+      : String(refKeys || "").split(",").map((s) => s.trim()).filter(Boolean);
+    const seen = new Set();
+    const items = [];
+    for (const k of keys) {
+      if (seen.has(k)) continue;
+      seen.add(k);
+      const ref = typeof k === "object" ? k : REF_CATALOG[k];
+      if (!ref) continue;
+      const lbl = escapeHtml(ref.label || "");
+      if (ref.url) {
+        items.push(`<li><a href="${escapeHtml(ref.url)}" target="_blank" rel="noopener noreferrer">${lbl} &#8599;</a></li>`);
+      } else {
+        items.push(`<li>${lbl}</li>`);
+      }
+    }
+    return items.join("");
+  }
 
   const METRIC_CATALOG = {
     dj: {
@@ -453,13 +540,33 @@
         tipBody.innerHTML = buildMetricHtml(meta, triggerEl.dataset.metricCtx || "");
       } else if (triggerEl.dataset.abbr && ABBR_GLOSSARY[triggerEl.dataset.abbr]) {
         const entry = ABBR_GLOSSARY[triggerEl.dataset.abbr];
+        const refKey = entry.refKey || resolveAbbrRefKey(triggerEl.dataset.abbr);
+        const refObj = REF_CATALOG[refKey];
         tipEl.classList.remove("is-metric-rich");
         tipTitle.textContent = `${triggerEl.dataset.abbr} - ${entry.full}`;
-        tipBody.textContent = entry.desc;
+        const refFoot = refObj
+          ? `<div class="mt-block mt-abbr-ref"><span class="mt-lbl">Rujukan Resmi</span><ul class="mt-refs"><li><a href="${escapeHtml(refObj.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(refObj.label)} &#8599;</a></li></ul></div>`
+          : "";
+        tipBody.innerHTML = `<p class="tip-justify">${escapeHtml(entry.desc)}</p>${refFoot}`;
       } else {
-        tipEl.classList.remove("is-metric-rich");
+        const refKeys = triggerEl.dataset.tipRefs || "";
+        const refHtml = refKeys ? renderRefLinksHtml(refKeys) : "";
+        tipEl.classList.toggle("is-metric-rich", Boolean(refHtml));
         tipTitle.textContent = triggerEl.dataset.tipTitle || "Informasi";
-        tipBody.textContent = triggerEl.dataset.tip || "";
+        if (refHtml) {
+          tipBody.innerHTML = `
+            <div class="mt-block">
+              <span class="mt-lbl">Penjelasan</span>
+              <p class="tip-justify">${escapeHtml(triggerEl.dataset.tip || "")}</p>
+            </div>
+            <div class="mt-block">
+              <span class="mt-lbl">Rujukan Resmi (Daftar Pustaka)</span>
+              <ul class="mt-refs">${refHtml}</ul>
+            </div>
+          `;
+        } else {
+          tipBody.innerHTML = `<p class="tip-justify">${escapeHtml(triggerEl.dataset.tip || "")}</p>`;
+        }
       }
 
       if (hasNativePopover) {
@@ -553,6 +660,8 @@
     window.SIM3D.Glossary = {
       terms: ABBR_GLOSSARY,
       metrics: METRIC_CATALOG,
+      refs: REF_CATALOG,
+      renderRefLinksHtml,
       decorate: decorateAbbreviations,
       showMetricFor: showFor,
       hideTooltip: hideImmediate,

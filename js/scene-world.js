@@ -1026,7 +1026,7 @@
     // 1. Base Ground + 1:1 Orthorectified Esri/Google-Matched Satellite Basemap WITH Exact Underpass Trench Cutout!
     refs.groundMat = new THREE.MeshLambertMaterial({ color: 0xa2b69c });
     const ground = createPlaneWithCutout(1320, 1280, upCutoutPoly, refs.groundMat);
-    ground.position.y = 0.0;
+    ground.position.y = -0.24;
     scene.add(ground);
 
     // Dark recessed concrete subfloor beneath the Underpass cutout (prevents any sky/void peek at -1.85m!)
@@ -1043,13 +1043,16 @@
     satTex.anisotropy = 4;
     const satMat = new THREE.MeshLambertMaterial({
       map: satTex,
+      polygonOffset: true,
+      polygonOffsetFactor: 2,
+      polygonOffsetUnits: 2,
     });
     refs.satelliteMesh = createPlaneWithCutout(satExtent * 2, satExtent * 2, upCutoutPoly, satMat, satExtent);
-    refs.satelliteMesh.position.y = 0.012;
+    refs.satelliteMesh.position.y = 0.0;
     scene.add(refs.satelliteMesh);
 
     refs.gridHelper = new THREE.GridHelper(1120, 56, 0x8ea6be, 0xb2c5d8);
-    refs.gridHelper.position.y = 0.016;
+    refs.gridHelper.position.y = 0.018;
     refs.gridHelper.material.transparent = true;
     refs.gridHelper.material.opacity = 0.14;
     refs.gridHelper.visible = false; // Hidden when 1:1 Satellite is ON for crisp Google Maps realism!
@@ -1057,23 +1060,26 @@
 
     const ring = new THREE.Mesh(
       new THREE.RingGeometry(498.0, 500.5, 128),
-      new THREE.MeshBasicMaterial({ color: 0x0284c7, side: THREE.DoubleSide, transparent: true, opacity: 0.42 })
+      new THREE.MeshBasicMaterial({ color: 0x0284c7, side: THREE.DoubleSide, transparent: true, opacity: 0.42, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })
     );
     ring.rotation.x = -Math.PI / 2;
-    ring.position.y = 0.028;
+    ring.position.y = 0.036;
     scene.add(ring);
 
     // 2. Kali Baru Waterway (Seamless Shapely unary_union polygons - ZERO carpet-fold spikes!) + Bendung 1 Kalibaru
-    const riverMat = new THREE.MeshStandardMaterial({ color: 0x16607d, roughness: 0.28, metalness: 0.22, side: THREE.DoubleSide });
+    const riverMat = new THREE.MeshStandardMaterial({
+      color: 0x16607d, roughness: 0.28, metalness: 0.22, side: THREE.DoubleSide,
+      polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
+    });
     if (Array.isArray(geomData?.river_kalibaru_polygons) && geomData.river_kalibaru_polygons.length > 0) {
       geomData.river_kalibaru_polygons.forEach((pDict) => {
-        const rm = createUnifiedPolygonMesh(pDict, 0.026, riverMat, 0.04);
+        const rm = createUnifiedPolygonMesh(pDict, 0.04, riverMat, 0.04);
         if (rm) scene.add(rm);
       });
     } else {
       (geomData?.river_kalibaru || []).forEach((rv) => {
         if (!rv.pts || rv.pts.length < 2) return;
-        const water = createSolidRibbon(rv.pts, 3.8, 0.026, riverMat);
+        const water = createSolidRibbon(rv.pts, 3.8, 0.04, riverMat);
         if (water) scene.add(water);
       });
     }
@@ -1123,17 +1129,26 @@
       map: texSeamlessAsphalt,
       color: 0xffffff,
       side: THREE.DoubleSide,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
     });
     refs.asphaltMat = unifiedAsphaltMat;
     (geomData?.unified_road_polygons || []).forEach((pDict) => {
-      const m = createUnifiedPolygonMesh(pDict, 0.062, unifiedAsphaltMat, 0.075);
+      const m = createUnifiedPolygonMesh(pDict, 0.064, unifiedAsphaltMat, 0.075);
       if (m) scene.add(m);
     });
 
     // Crisp White & Yellow Road Markings over the seamless asphalt (y = 0.074..0.078)
     // Batched into ONE single InstancedMesh for ultra-low draw calls!
-    const markWhiteMat = new THREE.MeshBasicMaterial({ color: 0xf1f5f9, side: THREE.DoubleSide });
-    const markYellowMat = new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide });
+    const markWhiteMat = new THREE.MeshBasicMaterial({
+      color: 0xf1f5f9, side: THREE.DoubleSide,
+      depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
+    });
+    const markYellowMat = new THREE.MeshBasicMaterial({
+      color: 0xfacc15, side: THREE.DoubleSide,
+      depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
+    });
     const markingsGrp = new THREE.Group();
     const whiteDashBucket = [];
     const rampOverlapDashBucket = [];
@@ -2671,7 +2686,7 @@
       const isFlood = z.id === "GEN_01" || z.id === "GEN_02";
       const baseColor = isFlood ? 0xf59e0b : 0x38bdf8;
       const edgeColor = isFlood ? 0xd97706 : 0x0284c7;
-      const baseY = isFlood ? 0.088 : 0.046;
+      const baseY = isFlood ? 0.105 : 0.056;
 
       for (const ring of z.rings || []) {
         const geo = makeFlatPolyGeo(ring);
@@ -2683,13 +2698,15 @@
           opacity: isFlood ? 0.34 : 0.24,
           depthWrite: false,
           polygonOffset: true,
-          polygonOffsetFactor: -3,
+          polygonOffsetFactor: -5,
+          polygonOffsetUnits: -5,
           side: THREE.DoubleSide,
         });
         const delMesh = new THREE.Mesh(geo, delMat);
         delMesh.position.y = baseY;
+        delMesh.renderOrder = 3;
         refs.hazardLayerGroup.add(delMesh);
-        refs.hazardLayerGroup.add(makeRingOutline(ring, baseY + 0.014, edgeColor));
+        refs.hazardLayerGroup.add(makeRingOutline(ring, baseY + 0.018, edgeColor));
 
         // Dynamic animated water puddle overlay for GEN_01 & GEN_02 during rain!
         if (isFlood) {
@@ -2700,11 +2717,13 @@
             opacity: 0.0,
             depthWrite: false,
             polygonOffset: true,
-            polygonOffsetFactor: -4,
+            polygonOffsetFactor: -6,
+            polygonOffsetUnits: -6,
             side: THREE.DoubleSide,
           });
           const wMesh = new THREE.Mesh(geo, wMat);
-          wMesh.position.y = 0.095;
+          wMesh.position.y = 0.122;
+          wMesh.renderOrder = 4;
           refs.hazardFloodGroup.add(wMesh);
           refs.hazardFloodMats.push({ mat: wMat, mesh: wMesh, zoneId: z.id });
         }

@@ -38,7 +38,7 @@
         <div class="ctrl-group">
           <span class="ctrl-lbl">
             Skenario
-            <button type="button" class="info-btn" data-tip-title="Pemilihan Skenario Penanganan (Alt 0 - Alt 4)" data-tip="Bandingkan 5 skenario khas Simpang Margonda-Siliwangi: Alt 0 Eksisting (115d), Alt 1 (MRLL 100d), Alt 2 Rekomendasi 2026-2036 (Rumija 0 m2 + Pulau Tugu Jam + ATCS Overlap 95d + Pelican 5d + Zipper Merge 60m), Alt 3 (Pelebaran Siliwangi 4/2-T + Lahan), dan Alt 4 (Flyover Utara-Selatan 550m, Roadmap >2036 APBN/KPBU)." aria-label="Informasi Skenario">i</button>
+            <button type="button" class="info-btn" data-tip-title="Pemilihan Skenario Penanganan (Alt 0 - Alt 4)" data-tip="Bandingkan 5 skenario khas Simpang Margonda-Siliwangi: Alt 0 Eksisting (115d), Alt 1 (MRLL 100d), Alt 2 Rekomendasi 2026-2036 (Rumija 0 m2 + Pulau Tugu Jam + ATCS Overlap 95d + Pelican 5d + Zipper Merge 60m), Alt 3 (Pelebaran Siliwangi 4/2-T + Lahan), dan Alt 4 (Flyover Utara-Selatan 550m, Roadmap >2036 APBN/KPBU)." data-tip-refs="pedomanFs2026,pkji2023,pdgj2021,pdt19" aria-label="Informasi Skenario">i</button>
           </span>
           <select id="scenarioSelect" aria-label="Pilih Skenario">
             <option value="alt0">Alt 0: Eksisting (Without Project, S=115d)</option>
@@ -52,7 +52,7 @@
         <div class="ctrl-group">
           <span class="ctrl-lbl">
             Pencahayaan 3D
-            <button type="button" class="info-btn" data-tip-title="Pencahayaan Visual 3D" data-tip="Mengatur suasana pencahayaan 3D antara Siang Cerah, Senja Sore, atau Malam dengan lampu jalan, sorot kendaraan, gedung, dan kereta menyala otomatis." aria-label="Informasi Pencahayaan 3D">i</button>
+            <button type="button" class="info-btn" data-tip-title="Pencahayaan Visual 3D" data-tip="Mengatur suasana pencahayaan 3D antara Siang Cerah, Senja Sore, atau Malam dengan lampu jalan, sorot kendaraan, gedung, dan kereta menyala otomatis." data-tip-refs="pm47_2023,pdgj2021" aria-label="Informasi Pencahayaan 3D">i</button>
           </span>
           <select id="lightSelect" aria-label="Pencahayaan Scene 3D">
             <option value="day" selected>Siang Cerah</option>
@@ -64,7 +64,7 @@
         <div class="ctrl-group">
           <span class="ctrl-lbl">
             Cuaca
-            <button type="button" class="info-btn" data-tip-title="Cuaca & Dampak Genangan 3D" data-tip="Mengatur animasi hujan realistis (Cerah, Hujan Ringan, Hujan Deras, atau Ikuti Cuaca Live BMKG/Open-Meteo). Hujan Deras memunculkan genangan di zona GEN_01/GEN_02 dan memperlambat arus pada Alt 0/1, sedangkan Alt 2-4 terkendali oleh U-Ditch 60x80 HD." aria-label="Informasi Cuaca">i</button>
+            <button type="button" class="info-btn" data-tip-title="Cuaca & Dampak Genangan 3D" data-tip="Mengatur animasi hujan realistis (Cerah, Hujan Ringan, Hujan Deras, atau Ikuti Cuaca Live BMKG/Open-Meteo). Hujan Deras memunculkan genangan di zona GEN_01/GEN_02 dan memperlambat arus pada Alt 0/1, sedangkan Alt 2-4 terkendali oleh U-Ditch 60x80 HD." data-tip-refs="bmkg_depok,bpbd_depok,inarisk_bnpb,pdgj2021" aria-label="Informasi Cuaca">i</button>
           </span>
           <select id="weatherSelect" aria-label="Pilih Kondisi Cuaca 3D">
             <option value="clear" selected>Cerah</option>
@@ -77,7 +77,7 @@
         <div class="ctrl-group">
           <span class="ctrl-lbl">
             Tahun
-            <button type="button" class="info-btn" data-tip-title="Tahun Proyeksi (20 Tahun: 2026-2046)" data-tip="Mengatur pertumbuhan volume lalu lintas sesuai proyeksi PKJI 2023 (+2,8%/tahun) dari tahun dasar 2026 hingga tahun rencana +20 Thn (2046) mengacu Pd T-19-2005-B." aria-label="Informasi Tahun">i</button>
+            <button type="button" class="info-btn" data-tip-title="Tahun Proyeksi (20 Tahun: 2026-2046)" data-tip="Mengatur pertumbuhan volume lalu lintas sesuai proyeksi PKJI 2023 (+2,8%/tahun) dari tahun dasar 2026 hingga tahun rencana +20 Thn (2046) mengacu Pd T-19-2005-B." data-tip-refs="pkji2023,pdt19,pedomanFs2026,bpsDepok" aria-label="Informasi Tahun">i</button>
           </span>
           <select id="yearSelect" aria-label="Pilih Tahun Proyeksi">
             <option value="2026" selected>2026 (Dasar)</option>
@@ -91,7 +91,7 @@
         <div class="ctrl-group">
           <span class="ctrl-lbl">
             Periode
-            <button type="button" class="info-btn" data-tip-title="Periode Jam & Siklus 24 Jam" data-tip="Memilih beban arus dari profil 24 jam SSOT: Puncak Pagi (07:00), Siang (12:00), Puncak Sore (17:00), atau Simulasi Dinamis 24 Jam (berputar otomatis per jam)." aria-label="Informasi Periode">i</button>
+            <button type="button" class="info-btn" data-tip-title="Periode Jam & Siklus 24 Jam" data-tip="Memilih beban arus dari profil 24 jam SSOT: Puncak Pagi (07:00), Siang (12:00), Puncak Sore (17:00), atau Simulasi Dinamis 24 Jam (berputar otomatis per jam)." data-tip-refs="pedomanFs2026,pkji2023,damayanto" aria-label="Informasi Periode">i</button>
           </span>
           <select id="periodSelect" aria-label="Pilih Periode Jam">
             <option value="pagi">Puncak Pagi (07:00)</option>
@@ -170,7 +170,7 @@
         <div class="panel-section" id="tourTargetCamera">
           <div class="sec-head">
             <h2>Preset Kamera 3D</h2>
-            <button type="button" class="info-btn" data-tip-title="Navigasi Sudut Pandang 3D" data-tip="Berpindah cepat ke titik strategis Simpang 3 Margonda-Siliwangi, Titik Merge Underpass (INTERAKSI SPACE), leher botol Jl. Siliwangi (4 -> 2/2-TT), dan Kaki Selatan Jl. Kartini." aria-label="Informasi Preset Kamera">i</button>
+            <button type="button" class="info-btn" data-tip-title="Navigasi Sudut Pandang 3D" data-tip="Berpindah cepat ke titik strategis Simpang 3 Margonda-Siliwangi, Titik Merge Underpass (INTERAKSI SPACE), leher botol Jl. Siliwangi (4 -> 2/2-TT), dan Kaki Selatan Jl. Kartini." data-tip-refs="pdgj2021,damayanto,rahmat,karlina" aria-label="Informasi Preset Kamera">i</button>
           </div>
           <div class="cam-grid">
             <button type="button" class="btn-cam active" data-cam="iso">Ikhtisar Koridor</button>
@@ -185,7 +185,7 @@
         <div class="panel-section" id="tourTargetApill">
           <div class="sec-head">
             <h2>Kontrol APILL &amp; Pelican</h2>
-            <button type="button" class="info-btn" data-tip-title="Rekayasa Fase APILL ATCS & Pelican" data-tip="Alt 2 menerapkan siklus 95 detik dengan Fase 1 Overlap (Utara Penuh + Selatan Lurus 35d), Fase 2 Selatan Penuh Terlindung (15d), Fase 3 Timur Siliwangi (25d), Lost 15d, dan Jeda Proteksi Pejalan Kaki Pelican All-Red 5d agar zebra cross 100% steril saat kendaraan hijau." aria-label="Informasi Kontrol APILL">i</button>
+            <button type="button" class="info-btn" data-tip-title="Rekayasa Fase APILL ATCS & Pelican" data-tip="Alt 2 menerapkan siklus 95 detik dengan Fase 1 Overlap (Utara Penuh + Selatan Lurus 35d), Fase 2 Selatan Penuh Terlindung (15d), Fase 3 Timur Siliwangi (25d), Lost 15d, dan Jeda Proteksi Pejalan Kaki Pelican All-Red 5d agar zebra cross 100% steril saat kendaraan hijau." data-tip-refs="pm49,pkji2023,pm34" aria-label="Informasi Kontrol APILL">i</button>
           </div>
           <label class="toggle-row">
             <input type="checkbox" id="chkOverlap" checked />
@@ -220,7 +220,7 @@
         <div class="panel-section" id="tourTargetFriction">
           <div class="sec-head">
             <h2>Arus &amp; Hambatan Samping</h2>
-            <button type="button" class="info-btn" data-tip-title="Sensitivitas Volume & Hambatan Samping" data-tip="Uji sensitivitas beban lalu lintas serta dampak hambatan samping di mulut Jl. Siliwangi, halte, dan zona merge INTERAKSI SPACE." aria-label="Informasi Arus dan Hambatan Samping">i</button>
+            <button type="button" class="info-btn" data-tip-title="Sensitivitas Volume & Hambatan Samping" data-tip="Uji sensitivitas beban lalu lintas serta dampak hambatan samping di mulut Jl. Siliwangi, halte, dan zona merge INTERAKSI SPACE." data-tip-refs="pkji2023,pm96,panjaitan" aria-label="Informasi Arus dan Hambatan Samping">i</button>
           </div>
           <label class="slider-row">
             <span class="slider-head">
@@ -241,7 +241,7 @@
         <div class="panel-section">
           <div class="sec-head">
             <h2>Komposisi Golongan &amp; Lapisan</h2>
-            <button type="button" class="info-btn" data-tip-title="Komposisi Live 3D & Lapisan Koridor" data-tip="Menampilkan persentase dan jumlah kendaraan aktif 5 golongan secara langsung di layar 3D beserta acuan SSOT, serta pengaturan lapisan citra satelit, CCTV Dishub, kebencanaan, bangunan 3D, dan KRL." aria-label="Informasi Komposisi dan Lapisan">i</button>
+            <button type="button" class="info-btn" data-tip-title="Komposisi Live 3D & Lapisan Koridor" data-tip="Menampilkan persentase dan jumlah kendaraan aktif 5 golongan secara langsung di layar 3D beserta acuan SSOT, serta pengaturan lapisan citra satelit, CCTV Dishub, kebencanaan, bangunan 3D, dan KRL." data-tip-refs="pedomanFs2026,pkji2023,dishub_depok" aria-label="Informasi Komposisi dan Lapisan">i</button>
           </div>
           <div class="legend-mini legend-live" id="vehicleLegend" aria-label="Komposisi Golongan Kendaraan Live 3D">
             <div class="leg-head-row">
@@ -286,7 +286,7 @@
         <div class="panel-section" id="disasterPanel">
           <div class="sec-head">
             <h2>Kebencanaan &amp; Cuaca Realtime</h2>
-            <button type="button" class="info-btn" data-tip-title="Layer Kebencanaan & Cuaca Realtime" data-tip="Menampilkan zona rawan genangan dan sempadan Kali Baru berdasarkan Inventarisasi Titik Genangan DPUPR & BPBD Kota Depok, dipadukan data cuaca serta debit sungai realtime dari Open-Meteo, GloFAS, PetaBencana.id, BMKG, BNPB InaRISK, dan BPBD Kota Depok." aria-label="Informasi Kebencanaan dan Cuaca">i</button>
+            <button type="button" class="info-btn" data-tip-title="Layer Kebencanaan & Cuaca Realtime" data-tip="Menampilkan zona rawan genangan dan sempadan Kali Baru berdasarkan Inventarisasi Titik Genangan DPUPR & BPBD Kota Depok, dipadukan data cuaca serta debit sungai realtime dari Open-Meteo, GloFAS, PetaBencana.id, BMKG, BNPB InaRISK, dan BPBD Kota Depok." data-tip-refs="bmkg_depok,inarisk_bnpb,bpbd_depok,petabencana,pupr28_2015" aria-label="Informasi Kebencanaan dan Cuaca">i</button>
           </div>
           <div class="hazard-card" id="hazardLiveBox">
             <div class="hazard-head-row">
@@ -432,7 +432,7 @@
           </div>
           <div class="hud-chip spillback-badge" id="mergeBadge">
             <span>Merge Underpass: <strong id="lblMergeStatus">LANCAR</strong></span>
-            <button type="button" class="info-btn info-sm" data-tip-title="Status Zona Merge Underpass Dewi Sartika" data-tip="Memantau kelancaran penyatuan arus 2 lajur keluar Underpass Dewi Sartika + 2 lajur Jl. Margonda Raya NB -> 3 lajur di depan INTERAKSI SPACE." aria-label="Info Status Merge">i</button>
+            <button type="button" class="info-btn info-sm" data-tip-title="Status Zona Merge Underpass Dewi Sartika" data-tip="Memantau kelancaran penyatuan arus 2 lajur keluar Underpass Dewi Sartika + 2 lajur Jl. Margonda Raya NB -> 3 lajur di depan INTERAKSI SPACE." data-tip-refs="pkji2023,pdgj2021,damayanto" aria-label="Info Status Merge">i</button>
           </div>
         </div>
       </section>
@@ -446,38 +446,38 @@
         <div class="panel-section" id="tourTargetTelemetry">
           <div class="sec-head">
             <h2>Telemetri Simulasi Langsung</h2>
-            <button type="button" class="info-btn" data-tip-title="Indikator Kinerja Real-Time" data-tip="Metrik kinerja lalu lintas yang dihitung secara langsung setiap detik dari pergerakan kendaraan pada Simpang 3 Margonda-Siliwangi dan jalur keluar Underpass Dewi Sartika." aria-label="Informasi Telemetri">i</button>
+            <button type="button" class="info-btn" data-tip-title="Indikator Kinerja Real-Time" data-tip="Metrik kinerja lalu lintas yang dihitung secara langsung setiap detik dari pergerakan kendaraan pada Simpang 3 Margonda-Siliwangi dan jalur keluar Underpass Dewi Sartika." data-tip-refs="pkji2023,pm96,ptvVissim" aria-label="Informasi Telemetri">i</button>
           </div>
           <div class="kpi-grid">
             <div class="kpi-card">
-              <span class="kpi-head"><span>Kendaraan Aktif</span><button type="button" class="info-btn info-xs" data-tip-title="Kendaraan Aktif" data-tip="Jumlah kendaraan 3D yang sedang melintas di Simpang 3 dan Underpass Dewi Sartika." aria-label="Info Kendaraan Aktif">i</button></span>
+              <span class="kpi-head"><span>Kendaraan Aktif</span><button type="button" class="info-btn info-xs" data-tip-title="Kendaraan Aktif" data-tip="Jumlah kendaraan 3D yang sedang melintas di Simpang 3 dan Underpass Dewi Sartika." data-tip-refs="pkji2023,ptvVissim" aria-label="Info Kendaraan Aktif">i</button></span>
               <strong id="kpiActive" class="metric-tip" tabindex="0" data-metric-key="telemetri_live">0</strong>
             </div>
             <div class="kpi-card">
-              <span class="kpi-head"><span>Throughput (/jam)</span><button type="button" class="info-btn info-xs" data-tip-title="Keluaran Arus Terpadu" data-tip="Perkiraan jumlah kendaraan per jam yang melintasi jaringan Simpang 3 + Underpass." aria-label="Info Throughput">i</button></span>
+              <span class="kpi-head"><span>Throughput (/jam)</span><button type="button" class="info-btn info-xs" data-tip-title="Keluaran Arus Terpadu" data-tip="Perkiraan jumlah kendaraan per jam yang melintasi jaringan Simpang 3 + Underpass." data-tip-refs="pedomanFs2026,pkji2023" aria-label="Info Throughput">i</button></span>
               <strong id="kpiThroughput" class="metric-tip" tabindex="0" data-metric-key="volume_lhr">0</strong>
             </div>
             <div class="kpi-card">
-              <span class="kpi-head"><span>Kecepatan Rerata</span><button type="button" class="info-btn info-xs" data-tip-title="Kecepatan Rata-Rata" data-tip="Kecepatan perjalanan rata-rata seluruh kendaraan di koridor (km/jam)." aria-label="Info Kecepatan">i</button></span>
+              <span class="kpi-head"><span>Kecepatan Rerata</span><button type="button" class="info-btn info-xs" data-tip-title="Kecepatan Rata-Rata" data-tip="Kecepatan perjalanan rata-rata seluruh kendaraan di koridor (km/jam)." data-tip-refs="pkji2023,suardika,rahmat" aria-label="Info Kecepatan">i</button></span>
               <strong id="kpiSpeed" class="metric-tip" tabindex="0" data-metric-key="ruas_vc">0,0 km/j</strong>
             </div>
             <div class="kpi-card">
-              <span class="kpi-head"><span>Tundaan Simpang</span><button type="button" class="info-btn info-xs" data-tip-title="Tundaan Simpang" data-tip="Rata-rata waktu berhenti di pendekat Simpang 3 APILL sebagai dasar LOS PM 96/2015." aria-label="Info Tundaan">i</button></span>
+              <span class="kpi-head"><span>Tundaan Simpang</span><button type="button" class="info-btn info-xs" data-tip-title="Tundaan Simpang" data-tip="Rata-rata waktu berhenti di pendekat Simpang 3 APILL sebagai dasar LOS PM 96/2015." data-tip-refs="pm96,pkji2023" aria-label="Info Tundaan">i</button></span>
               <strong id="kpiDelay" class="metric-tip" tabindex="0" data-metric-key="tundaan">0,0 det</strong>
             </div>
             <div class="kpi-card">
-              <span class="kpi-head"><span>Antrean Simpang 3</span><button type="button" class="info-btn info-xs" data-tip-title="Antrean Simpang 3" data-tip="Estimasi puncak panjang antrean kendaraan pada pendekat Utara/Selatan/Timur (meter)." aria-label="Info Antrean Simpang">i</button></span>
+              <span class="kpi-head"><span>Antrean Simpang 3</span><button type="button" class="info-btn info-xs" data-tip-title="Antrean Simpang 3" data-tip="Estimasi puncak panjang antrean kendaraan pada pendekat Utara/Selatan/Timur (meter)." data-tip-refs="pkji2023,pm96" aria-label="Info Antrean Simpang">i</button></span>
               <strong id="kpiQueueSimpang" class="metric-tip" tabindex="0" data-metric-key="antrean">0 m</strong>
             </div>
             <div class="kpi-card">
-              <span class="kpi-head"><span>Antrean Merge UP</span><button type="button" class="info-btn info-xs" data-tip-title="Antrean Zona Merge Underpass" data-tip="Estimasi panjang antrean pada zona penyatuan (merge nose) keluaran Underpass Dewi Sartika di depan INTERAKSI SPACE (meter)." aria-label="Info Antrean Merge">i</button></span>
+              <span class="kpi-head"><span>Antrean Merge UP</span><button type="button" class="info-btn info-xs" data-tip-title="Antrean Zona Merge Underpass" data-tip="Estimasi panjang antrean pada zona penyatuan (merge nose) keluaran Underpass Dewi Sartika di depan INTERAKSI SPACE (meter)." data-tip-refs="pkji2023,pdgj2021,damayanto" aria-label="Info Antrean Merge">i</button></span>
               <strong id="kpiQueueMerge" class="metric-tip" tabindex="0" data-metric-key="merge_vc">0 m</strong>
             </div>
           </div>
           <div class="los-banner" id="losBanner">
             <span class="los-lbl-wrap">
               <span>Tingkat Pelayanan (LOS) Simulasi</span>
-              <button type="button" class="info-btn info-xs" data-tip-title="Klasifikasi LOS (PM 96/2015)" data-tip="A (<5d sangat lancar), B (5-15d lancar), C (15-25d cukup lancar), D (25-40d mulai padat), E (40-60d jenuh), F (>60d macet parah)." aria-label="Info LOS">i</button>
+              <button type="button" class="info-btn info-xs" data-tip-title="Klasifikasi LOS (PM 96/2015)" data-tip="A (<5d sangat lancar), B (5-15d lancar), C (15-25d cukup lancar), D (25-40d mulai padat), E (40-60d jenuh), F (>60d macet parah)." data-tip-refs="pm96,pkji2023" aria-label="Info LOS">i</button>
             </span>
             <strong id="losGrade" class="metric-tip" tabindex="0" data-metric-key="tundaan">D</strong>
           </div>
@@ -494,7 +494,7 @@
         <div class="panel-section" id="tourTargetSsot">
           <div class="sec-head">
             <h2>Benchmark SSOT (PKJI 2023)</h2>
-            <button type="button" class="info-btn" data-tip-title="Data Acuan Terverifikasi (SSOT)" data-tip="Angka resmi hasil perhitungan PKJI 2023, Kelayakan Ekonomi Pd T-19-2005-B, dan Evaluasi Multikriteria (MCA) yang dibaca langsung dari ssot_sim_data.json." aria-label="Informasi Benchmark SSOT">i</button>
+            <button type="button" class="info-btn" data-tip-title="Data Acuan Terverifikasi (SSOT)" data-tip="Angka resmi hasil perhitungan PKJI 2023, Kelayakan Ekonomi Pd T-19-2005-B, dan Evaluasi Multikriteria (MCA) yang terkunci sebagai sumber data tunggal." data-tip-refs="pkji2023,pdt19,pedomanFs2026" aria-label="Informasi Benchmark SSOT">i</button>
           </div>
           <div class="ssot-subtabs" role="tablist" aria-label="Pilihan Benchmark SSOT">
             <button type="button" class="mini-tab active" data-ssot-node="apill" role="tab" aria-selected="true">Simpang APILL</button>
@@ -782,7 +782,7 @@
     <div id="appTooltipBody" class="tooltip-body"></div>
   </div>
 
-  <!-- Rich Hovercard for Scenario Intervention Hotspots (Modern Web Guidance popover="hint") -->
+  <!-- Rich Hovercard for Scenario Intervention & Hazard Hotspots (Modern Web Guidance popover="hint") -->
   <div id="hotspotHovercard" popover="hint" role="tooltip" class="hotspot-hovercard">
     <div class="hc-top">
       <span class="hc-tag" id="hcTag">TITIK INTERVENSI</span>
@@ -791,6 +791,10 @@
     <strong class="hc-title" id="hcTitle"></strong>
     <p class="hc-desc" id="hcDesc"></p>
     <div class="hc-impact" id="hcImpact"></div>
+    <div class="hc-refs-wrap" id="hcRefsWrap" hidden>
+      <span class="mt-lbl">Rujukan Resmi (Daftar Pustaka)</span>
+      <ul class="mt-refs" id="hcRefs"></ul>
+    </div>
     <div class="hc-foot">Klik pin / tombol untuk terbang (zoom) ke lokasi ini</div>
   </div>
 
