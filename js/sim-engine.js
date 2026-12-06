@@ -1051,16 +1051,48 @@
     const amber = 3;
     const allRed = 2;
     const lost = 3 * (amber + allRed);
-    const pelican = Math.max(0, Math.min(10, Number(cfg.pelicanSec || 0)));
-    const cycleLen = Math.max(70, Number(cfg.cycleLen || 95));
-    const availGreen = Math.max(36, cycleLen - lost - pelican);
-    const gNorth = Math.max(20, Math.min(availGreen - 20, Number(cfg.greenNorth || 35)));
-    const rem = availGreen - gNorth;
-    const gSouth = cfg.overlapEnabled
-      ? Math.max(12, Math.round(rem * 0.375))
-      : Math.max(14, Math.round(rem * 0.52));
-    const gEast = Math.max(12, rem - gSouth);
-    return { cycleLen, gNorth, gSouth, gEast, amber, allRed, lost, pelican, overlap: Boolean(cfg.overlapEnabled) };
+    const pelican = Math.max(0, Math.min(10, Math.round(Number(cfg.pelicanSec ?? 0))));
+    const cycleLen = Math.max(70, Math.min(125, Math.round(Number(cfg.cycleLen || 95))));
+    const availGreen = Math.max(44, cycleLen - lost - pelican);
+    const minGreenOther = 12;
+    const minGNorth = 20;
+    const maxGNorth = Math.max(minGNorth, availGreen - minGreenOther * 2);
+    const gNorth = Math.max(minGNorth, Math.min(maxGNorth, Math.round(Number(cfg.greenNorth || 35))));
+    const overlap = Boolean(cfg.overlapEnabled);
+    const ssotSig = window.SIM3D.SSOT?.getScenarioSignalDesign?.(cfg.scenario);
+    let gSouth;
+    let gEast;
+    if (
+      ssotSig &&
+      cycleLen === Number(ssotSig.cycle_s) &&
+      gNorth === Number(ssotSig.gNorth) &&
+      pelican === Number(ssotSig.pelican) &&
+      overlap === Boolean(ssotSig.overlap)
+    ) {
+      gSouth = Number(ssotSig.gSouth);
+      gEast = Number(ssotSig.gEast);
+    } else {
+      const rem = availGreen - gNorth;
+      gSouth = overlap
+        ? Math.max(minGreenOther, Math.round(rem * 0.375))
+        : Math.max(minGreenOther, Math.round(rem * 0.52));
+      gEast = Math.max(minGreenOther, rem - gSouth);
+    }
+    const gSouthStraight = overlap ? gNorth + amber + allRed + gSouth : gSouth;
+    return {
+      cycleLen,
+      gNorth,
+      gSouth,
+      gSouthStraight,
+      gEast,
+      amber,
+      allRed,
+      lost,
+      pelican,
+      minGNorth,
+      maxGNorth,
+      overlap,
+    };
   }
 
   function getSignalState(simTime, cfg, leg) {
@@ -2108,6 +2140,9 @@
       let mergeQ = 0;
       let maxApproachQueueM = 0;
       let maxMergeQueueM = 0;
+      let qNorthM = 0;
+      let qSouthM = 0;
+      let qEastM = 0;
 
       for (const rid in byRoute) {
         const list = byRoute[rid];
@@ -2413,8 +2448,11 @@
               const stMain = v.route.stops.find((st) => st.leg !== "midblock");
               if (stMain) {
                 const backDist = stMain.s - (v.s - v.len * 0.5);
-                if (backDist > 0 && backDist <= 260 && backDist > maxApproachQueueM) {
-                  maxApproachQueueM = backDist;
+                if (backDist > 0 && backDist <= 260) {
+                  if (backDist > maxApproachQueueM) maxApproachQueueM = backDist;
+                  if (stMain.leg === "north" && backDist > qNorthM) qNorthM = backDist;
+                  else if (stMain.leg === "south" && backDist > qSouthM) qSouthM = backDist;
+                  else if (stMain.leg === "east" && backDist > qEastM) qEastM = backDist;
                 }
               }
             }
@@ -2461,9 +2499,35 @@
         syncVehicleInstances(cfg);
       }
 
-      if (cfg.showHeatmap && wRefs.heatmapGroup?.userData?.hmSimp) {
-        wRefs.heatmapGroup.userData.hmSimp.material.opacity = Math.min(0.65, 0.14 + simpQ / 190);
-        wRefs.heatmapGroup.userData.hmMerge.material.opacity = Math.min(0.65, 0.12 + mergeQ / 120);
+      if (cfg.showHeatmap && wRefs.heatmapGroup?.userData) {
+        const ud = wRefs.heatmapGroup.userData;
+        const updateCorridor = (mesh, qLenM) => {
+          if (!mesh || !mesh.geometry || !mesh.userData) return;
+          const totalLen = Math.max(10, mesh.userData.totalLen || 130);
+          const segCount = Math.max(12, mesh.userData.segCount || 36);
+          if (qLenM < 6) {
+            mesh.visible = false;
+            return;
+          }
+          mesh.visible = true;
+          const activeLen = Math.min(totalLen, qLenM + 6);
+          const activeSegs = Math.max(2, Math.min(segCount, Math.ceil((activeLen / totalLen) * segCount)));
+          mesh.geometry.setDrawRange(0, activeSegs * 6);
+          const sev = Math.min(1, qLenM / 115);
+          mesh.material.color.setHex(sev < 0.34 ? 0x10b981 : sev < 0.68 ? 0xf59e0b : 0xef4444);
+          mesh.material.opacity = 0.28 + sev * 0.34;
+        };
+        if (ud.qNorth) updateCorridor(ud.qNorth, qNorthM);
+        if (ud.qSouth) updateCorridor(ud.qSouth, qSouthM);
+        if (ud.qEast) updateCorridor(ud.qEast, qEastM);
+        if (ud.hmMerge) {
+          const mergeSev = Math.min(1, Math.max(maxMergeQueueM / 100, mergeQ / 110));
+          ud.hmMerge.visible = mergeSev > 0.08;
+          ud.hmMerge.material.color.setHex(mergeSev < 0.35 ? 0x10b981 : mergeSev < 0.70 ? 0xf59e0b : 0xef4444);
+          ud.hmMerge.material.opacity = 0.16 + mergeSev * 0.36;
+          const sc = 0.72 + mergeSev * 0.45;
+          ud.hmMerge.scale.set(sc, sc, 1);
+        }
       }
 
       let activeSigWait = 0, activeSigCount = 0;

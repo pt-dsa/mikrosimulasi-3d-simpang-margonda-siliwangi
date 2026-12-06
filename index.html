@@ -52,7 +52,7 @@
         <div class="ctrl-group">
           <span class="ctrl-lbl">
             Pencahayaan 3D
-            <button type="button" class="info-btn" data-tip-title="Pencahayaan Visual 3D" data-tip="Mengatur suasana pencahayaan 3D antara Siang Cerah, Senja Sore, atau Malam dengan lampu jalan, sorot kendaraan, gedung, dan kereta menyala otomatis." data-tip-refs="pm47_2023,pdgj2021" aria-label="Informasi Pencahayaan 3D">i</button>
+            <button type="button" class="info-btn" data-tip-title="Pencahayaan Visual 3D" data-tip="Mengatur suasana pencahayaan 3D antara Siang Cerah, Senja Sore, atau Malam dengan lampu jalan, sorot kendaraan, gedung, dan kereta menyala otomatis." data-tip-refs="pm47_2023" aria-label="Informasi Pencahayaan 3D">i</button>
           </span>
           <select id="lightSelect" aria-label="Pencahayaan Scene 3D">
             <option value="day" selected>Siang Cerah</option>
@@ -64,7 +64,7 @@
         <div class="ctrl-group">
           <span class="ctrl-lbl">
             Cuaca
-            <button type="button" class="info-btn" data-tip-title="Cuaca & Dampak Genangan 3D" data-tip="Mengatur animasi hujan realistis (Cerah, Hujan Ringan, Hujan Deras, atau Ikuti Cuaca Live BMKG/Open-Meteo). Hujan Deras memunculkan genangan di zona GEN_01/GEN_02 dan memperlambat arus pada Alt 0/1, sedangkan Alt 2-4 terkendali oleh U-Ditch 60x80 HD." data-tip-refs="bmkg_depok,bpbd_depok,inarisk_bnpb,pdgj2021" aria-label="Informasi Cuaca">i</button>
+            <button type="button" class="info-btn" data-tip-title="Cuaca & Dampak Genangan 3D" data-tip="Mengatur animasi hujan realistis (Cerah, Hujan Ringan, Hujan Deras, atau Ikuti Cuaca Live BMKG/Open-Meteo). Hujan Deras memunculkan genangan di zona GEN_01/GEN_02 dan memperlambat arus pada Alt 0/1, sedangkan Alt 2-4 terkendali oleh U-Ditch 60x80 HD." data-tip-refs="bmkg_depok,open_meteo,bpbd_depok,inarisk_bnpb" aria-label="Informasi Cuaca">i</button>
           </span>
           <select id="weatherSelect" aria-label="Pilih Kondisi Cuaca 3D">
             <option value="clear" selected>Cerah</option>
@@ -170,7 +170,7 @@
         <div class="panel-section" id="tourTargetCamera">
           <div class="sec-head">
             <h2>Preset Kamera 3D</h2>
-            <button type="button" class="info-btn" data-tip-title="Navigasi Sudut Pandang 3D" data-tip="Berpindah cepat ke titik strategis Simpang 3 Margonda-Siliwangi, Titik Merge Underpass (INTERAKSI SPACE), leher botol Jl. Siliwangi (4 -> 2/2-TT), dan Kaki Selatan Jl. Kartini." data-tip-refs="pdgj2021,damayanto,rahmat,karlina" aria-label="Informasi Preset Kamera">i</button>
+            <button type="button" class="info-btn" data-tip-title="Navigasi Sudut Pandang 3D" data-tip="Berpindah cepat ke titik strategis Simpang 3 Margonda-Siliwangi, Titik Merge Underpass (INTERAKSI SPACE), leher botol Jl. Siliwangi (4 -> 2/2-TT), dan Kaki Selatan Jl. Kartini." data-tip-refs="damayanto,rahmat,karlina,suardika" aria-label="Informasi Preset Kamera">i</button>
           </div>
           <div class="cam-grid">
             <button type="button" class="btn-cam active" data-cam="iso">Ikhtisar Koridor</button>
@@ -182,41 +182,6 @@
           </div>
         </div>
 
-        <div class="panel-section" id="tourTargetApill">
-          <div class="sec-head">
-            <h2>Kontrol APILL &amp; Pelican</h2>
-            <button type="button" class="info-btn" data-tip-title="Rekayasa Fase APILL ATCS & Pelican" data-tip="Alt 2 menerapkan siklus 95 detik dengan Fase 1 Overlap (Utara Penuh + Selatan Lurus 35d), Fase 2 Selatan Penuh Terlindung (15d), Fase 3 Timur Siliwangi (25d), Lost 15d, dan Jeda Proteksi Pejalan Kaki Pelican All-Red 5d agar zebra cross 100% steril saat kendaraan hijau." data-tip-refs="pm49,pkji2023,pm34" aria-label="Informasi Kontrol APILL">i</button>
-          </div>
-          <label class="toggle-row">
-            <input type="checkbox" id="chkOverlap" checked />
-            <span>Fase Overlap Utara + Selatan Lurus</span>
-          </label>
-          <div class="phase-breakdown" id="phaseBreakdown">
-            Memuat konfigurasi fase APILL...
-          </div>
-          <label class="slider-row">
-            <span class="slider-head">
-              <span>Waktu Siklus (S): <strong id="lblCycle">95 det</strong></span>
-              <button type="button" class="info-btn info-sm" data-tip-title="Waktu Siklus APILL (S)" data-tip="Alt 0: 115 det (3 fase murni); Alt 1: 100 det; Alt 2 Rekomendasi: 95 det (Overlap + Pelican 5d); Alt 3: 90 det; Alt 4: 75 det." aria-label="Info Waktu Siklus">i</button>
-            </span>
-            <input type="range" id="rngCycle" min="70" max="125" step="5" value="95" />
-          </label>
-          <label class="slider-row">
-            <span class="slider-head">
-              <span>Hijau F1 Utara Margonda: <strong id="lblGreenNorth">35 det</strong></span>
-              <button type="button" class="info-btn info-sm" data-tip-title="Waktu Hijau Fase 1 (Utara)" data-tip="Durasi lampu hijau pendekat Jl. Margonda Raya (arah Selatan + BKi Siliwangi). Pada mode Overlap, arus Lurus Selatan (Kartini -> Margonda) bergerak simultan tanpa konflik silang." aria-label="Info Hijau Utara">i</button>
-            </span>
-            <input type="range" id="rngGreenNorth" min="18" max="50" step="1" value="35" />
-          </label>
-          <label class="slider-row">
-            <span class="slider-head">
-              <span>Proteksi Pelican (All-Red): <strong id="lblPelican">5 det</strong></span>
-              <button type="button" class="info-btn info-sm" data-tip-title="Jeda Proteksi Pejalan Kaki (Pelican)" data-tip="Jendela All-Red khusus pejalan kaki (5 detik pada Alt 2/3) sesuai kriteria PV2 > 1,7x10^9. Saat lampu kendaraan hijau, seluruh zebra cross 100% kosong dari penyeberang." aria-label="Info Pelican">i</button>
-            </span>
-            <input type="range" id="rngPelican" min="0" max="10" step="1" value="5" />
-          </label>
-        </div>
-
         <div class="panel-section" id="tourTargetFriction">
           <div class="sec-head">
             <h2>Arus &amp; Hambatan Samping</h2>
@@ -225,14 +190,14 @@
           <label class="slider-row">
             <span class="slider-head">
               <span>Pengali Volume Arus: <strong id="lblVolScale">1,00x</strong></span>
-              <button type="button" class="info-btn info-sm" data-tip-title="Pengali Beban Lalu Lintas" data-tip="Mengalikan volume lalu lintas simpang 3 dan Underpass Dewi Sartika secara proporsional." aria-label="Info Pengali Volume">i</button>
+              <button type="button" class="info-btn info-sm" data-tip-title="Pengali Beban Lalu Lintas" data-tip="Mengalikan volume lalu lintas simpang 3 dan Underpass Dewi Sartika secara proporsional." data-tip-refs="pkji2023,pm96" aria-label="Info Pengali Volume">i</button>
             </span>
             <input type="range" id="rngVolScale" min="0.5" max="1.5" step="0.05" value="1.0" />
           </label>
           <label class="slider-row">
             <span class="slider-head">
               <span>Hambatan Samping / Ngetem: <strong id="lblFriction">25%</strong></span>
-              <button type="button" class="info-btn info-sm" data-tip-title="Tingkat Hambatan Samping" data-tip="Menstimulasi intensitas gangguan tepi jalan (parkir badan jalan, angkot berhenti di mulut Siliwangi & zona merge). Terkelola turun dari kelas Tinggi ke Sedang pada Alt 2." aria-label="Info Hambatan Samping">i</button>
+              <button type="button" class="info-btn info-sm" data-tip-title="Tingkat Hambatan Samping" data-tip="Menstimulasi intensitas gangguan tepi jalan (parkir badan jalan, angkot berhenti di mulut Siliwangi & zona merge). Terkelola turun dari kelas Tinggi ke Sedang pada Alt 2." data-tip-refs="pkji2023,panjaitan,pm96" aria-label="Info Hambatan Samping">i</button>
             </span>
             <input type="range" id="rngFriction" min="0" max="100" step="5" value="25" />
           </label>
@@ -280,13 +245,13 @@
           <label class="toggle-row"><input type="checkbox" id="chkLabelsDetail" /><span>Label Detail (Halte &amp; Sekitar)</span></label>
           <label class="toggle-row"><input type="checkbox" id="chkBuildings" checked /><span>Bangunan 3D</span></label>
           <label class="toggle-row"><input type="checkbox" id="chkKrl" checked /><span>Kereta KRL Commuter Line</span></label>
-          <label class="toggle-row"><input type="checkbox" id="chkHeatmap" /><span>Indikator Antrean &amp; Zona Merge</span></label>
+          <label class="toggle-row"><input type="checkbox" id="chkHeatmap" checked /><span>Indikator Antrean &amp; Zona Merge</span></label>
         </div>
 
         <div class="panel-section" id="disasterPanel">
           <div class="sec-head">
             <h2>Kebencanaan &amp; Cuaca Realtime</h2>
-            <button type="button" class="info-btn" data-tip-title="Layer Kebencanaan & Cuaca Realtime" data-tip="Menampilkan zona rawan genangan dan sempadan Kali Baru berdasarkan Inventarisasi Titik Genangan DPUPR & BPBD Kota Depok, dipadukan data cuaca serta debit sungai realtime dari Open-Meteo, GloFAS, PetaBencana.id, BMKG, BNPB InaRISK, dan BPBD Kota Depok." data-tip-refs="bmkg_depok,inarisk_bnpb,bpbd_depok,petabencana,pupr28_2015" aria-label="Informasi Kebencanaan dan Cuaca">i</button>
+            <button type="button" class="info-btn" data-tip-title="Layer Kebencanaan & Cuaca Realtime" data-tip="Menampilkan zona rawan genangan dan sempadan Kali Baru berdasarkan Inventarisasi Titik Genangan DPUPR & BPBD Kota Depok, dipadukan data cuaca serta debit sungai realtime dari Open-Meteo, GloFAS, PetaBencana.id, BMKG, BNPB InaRISK, dan BPBD Kota Depok." data-tip-refs="bmkg_depok,open_meteo,glofas,inarisk_bnpb,bpbd_depok,petabencana,pupr28_2015" aria-label="Informasi Kebencanaan dan Cuaca">i</button>
           </div>
           <div class="hazard-card" id="hazardLiveBox">
             <div class="hazard-head-row">
@@ -308,6 +273,45 @@
               <a href="https://petabencana.id/map/jabodetabek" target="_blank" rel="noopener">PetaBencana</a>
             </div>
           </div>
+        </div>
+
+        <div class="panel-section" id="tourTargetApill">
+          <div class="sec-head">
+            <h2>Kontrol APILL &amp; Pelican</h2>
+            <button type="button" class="info-btn" data-tip-title="Rekayasa Fase APILL ATCS & Pelican" data-tip="Alt 2 menerapkan siklus 95 detik dengan Fase 1 Overlap (Utara Penuh + Selatan Lurus 35d), Fase 2 Selatan Penuh Terlindung (15d), Fase 3 Timur Siliwangi (25d), Lost 15d, dan Jeda Proteksi Pejalan Kaki Pelican All-Red 5d agar zebra cross 100% steril saat kendaraan hijau." data-tip-refs="pm49,pkji2023,pm34" aria-label="Informasi Kontrol APILL">i</button>
+          </div>
+          <label class="toggle-row">
+            <input type="checkbox" id="chkOverlap" checked />
+            <span>Fase Overlap Utara + Selatan Lurus</span>
+          </label>
+          <div class="phase-visual-wrap">
+            <div class="phase-bar" id="phaseVisualBar" aria-label="Proporsi Durasi Fase APILL"></div>
+            <div class="phase-breakdown" id="phaseBreakdown">
+              Memuat konfigurasi fase APILL...
+            </div>
+          </div>
+          <label class="slider-row">
+            <span class="slider-head">
+              <span>Waktu Siklus (S): <strong id="lblCycle">95 det</strong></span>
+              <button type="button" class="info-btn info-sm" data-tip-title="Waktu Siklus APILL (S)" data-tip="Alt 0: 115 det (3 fase murni); Alt 1: 100 det; Alt 2 Rekomendasi: 95 det (Overlap + Pelican 5d); Alt 3: 90 det; Alt 4: 75 det." data-tip-refs="pm49,pkji2023" aria-label="Info Waktu Siklus">i</button>
+            </span>
+            <input type="range" id="rngCycle" min="70" max="125" step="5" value="95" />
+          </label>
+          <label class="slider-row">
+            <span class="slider-head">
+              <span>Hijau F1 Utara Margonda: <strong id="lblGreenNorth">35 det</strong></span>
+              <button type="button" class="info-btn info-sm" data-tip-title="Waktu Hijau Fase 1 (Utara)" data-tip="Durasi lampu hijau pendekat Jl. Margonda Raya (arah Selatan + BKi Siliwangi). Pada mode Overlap, arus Lurus Selatan (Kartini -> Margonda) bergerak simultan tanpa konflik silang." data-tip-refs="pkji2023,pm49" aria-label="Info Hijau Utara">i</button>
+            </span>
+            <input type="range" id="rngGreenNorth" min="20" max="50" step="1" value="35" />
+          </label>
+          <label class="slider-row">
+            <span class="slider-head">
+              <span>Proteksi Pelican (All-Red): <strong id="lblPelican">5 det</strong></span>
+              <button type="button" class="info-btn info-sm" data-tip-title="Jeda Proteksi Pejalan Kaki (Pelican)" data-tip="Jendela All-Red khusus pejalan kaki (5 detik pada Alt 2/3) sesuai kriteria PV2 > 1,7x10^9. Saat lampu kendaraan hijau, seluruh zebra cross 100% kosong dari penyeberang." data-tip-refs="pm34,pedomanFs2026" aria-label="Info Pelican">i</button>
+            </span>
+            <input type="range" id="rngPelican" min="0" max="10" step="1" value="5" />
+          </label>
+          <button type="button" id="btnResetApill" class="btn-apill-reset" title="Kembalikan pengaturan APILL & Pelican ke desain SSOT skenario aktif">Reset ke Desain Skenario</button>
         </div>
       </aside>
 
@@ -486,7 +490,7 @@
         <div class="panel-section">
           <div class="sec-head">
             <h2>Grafik Kecepatan &amp; Antrean Live</h2>
-            <button type="button" class="info-btn" data-tip-title="Tren Telemetri Berjalan" data-tip="Kurva hijau-toska menunjukkan kecepatan rata-rata (km/jam), kurva amber menunjukkan puncak antrean Simpang 3 / zona merge (meter)." aria-label="Informasi Grafik Live">i</button>
+            <button type="button" class="info-btn" data-tip-title="Tren Telemetri Berjalan" data-tip="Kurva hijau-toska menunjukkan kecepatan rata-rata (km/jam), kurva amber menunjukkan puncak antrean Simpang 3 / zona merge (meter)." data-tip-refs="pkji2023,ptvVissim" aria-label="Informasi Grafik Live">i</button>
           </div>
           <canvas id="liveChart" width="296" height="104"></canvas>
         </div>
@@ -529,7 +533,7 @@
       <div class="drawer-title-group">
         <div class="drawer-grip" aria-hidden="true"></div>
         <h2>Mini Dashboard Analitik: Simpang Jl. Margonda Raya - Jl. Siliwangi (2026-2046 / +20 Thn)</h2>
-        <button type="button" class="info-btn" data-tip-title="Mini Dashboard Terintegrasi" data-tip="Menyajikan kinerja APILL 3 kaki & titik merge Underpass, proyeksi 20 tahun (2026-2046), 6 ruas & hambatan samping, ekonomi 20 tahun & uji sensitivitas, serta MCA & spesifikasi PTV VISSIM secara dinamis dari SSOT." aria-label="Info Mini Dashboard">i</button>
+        <button type="button" class="info-btn" data-tip-title="Mini Dashboard Terintegrasi" data-tip="Menyajikan kinerja APILL 3 kaki & titik merge Underpass, proyeksi 20 tahun (2026-2046), 6 ruas & hambatan samping, ekonomi 20 tahun & uji sensitivitas, serta MCA & spesifikasi PTV VISSIM secara dinamis dari SSOT." data-tip-refs="pedomanFs2026,pkji2023,pdt19,ptvVissim" aria-label="Info Mini Dashboard">i</button>
       </div>
       <div class="drawer-controls">
         <button type="button" id="btnDrawerDock" class="btn btn-neu btn-sm" title="Ubah posisi drawer (Bawah / Kanan)">Mode Samping</button>
@@ -554,7 +558,7 @@
     <div class="dialog-head">
       <div class="dialog-title-wrap">
         <h1 id="dataSyncTitle">Sinkronisasi Data SSOT &amp; Impor Traffic Counting</h1>
-        <button type="button" class="info-btn" data-tip-title="Mekanisme Auto-Update Data" data-tip="WebApp membaca data JSON hasil ekspor Excel SSOT secara langsung. Anda juga dapat mengunggah berkas CSV/JSON hasil pencacahan YOLO-OpenCV (counts_15min.csv) atau survei manual 3 sesi untuk menguji arus terbaru." aria-label="Info Data Sync">i</button>
+        <button type="button" class="info-btn" data-tip-title="Mekanisme Auto-Update Data" data-tip="WebApp membaca data JSON hasil ekspor Excel SSOT secara langsung. Anda juga dapat mengunggah berkas CSV/JSON hasil pencacahan YOLO-OpenCV (counts_15min.csv) atau survei manual 3 sesi untuk menguji arus terbaru." data-tip-refs="pedomanFs2026,pkji2023" aria-label="Info Data Sync">i</button>
       </div>
       <form method="dialog">
         <button type="submit" class="btn btn-neu btn-sm" aria-label="Tutup dialog">&times;</button>
@@ -654,7 +658,7 @@
     <div class="dialog-head">
       <div class="dialog-title-wrap">
         <h1 id="cctvDialogTitle">Pemantauan CCTV Dishub Kota Depok (Koridor Margonda - Siliwangi)</h1>
-        <button type="button" class="info-btn" data-tip-title="Sumber CCTV Resmi Dishub Kota Depok" data-tip="Daftar 8 kamera terdekat dari Simpang Margonda - Siliwangi bersumber langsung dari portal https://dishub.depok.go.id/cctv. Mendukung pemutar HLS (via proxy lokal) serta tampilan portal resmi Dishub." aria-label="Info CCTV Dishub">i</button>
+        <button type="button" class="info-btn" data-tip-title="Sumber CCTV Resmi Dishub Kota Depok" data-tip="Daftar 8 kamera terdekat dari Simpang Margonda - Siliwangi bersumber langsung dari portal https://dishub.depok.go.id/cctv. Mendukung pemutar HLS (via proxy lokal) serta tampilan portal resmi Dishub." data-tip-refs="dishub_depok" aria-label="Info CCTV Dishub">i</button>
       </div>
       <form method="dialog">
         <button type="submit" class="btn btn-neu btn-sm" aria-label="Tutup dialog CCTV">&times;</button>
@@ -719,7 +723,7 @@
     <div class="dialog-head">
       <div class="dialog-title-wrap">
         <h1 id="vissimDialogTitle">Download Data &amp; Paket Simulasi</h1>
-        <button type="button" class="info-btn" data-tip-title="Pusat Unduhan Data CSV & PTV VISSIM" data-tip="Unduh Data CSV (telemetri simulasi live, profil arus 24 jam, matriks belok, dan ringkasan kinerja SSOT), paket siap-buka PTV VISSIM (.inpx XML + JSON + panduan), atau keduanya sekaligus dalam satu berkas ZIP." aria-label="Info Menu Download">i</button>
+        <button type="button" class="info-btn" data-tip-title="Pusat Unduhan Data CSV & PTV VISSIM" data-tip="Unduh Data CSV (telemetri simulasi live, profil arus 24 jam, matriks belok, dan ringkasan kinerja SSOT), paket siap-buka PTV VISSIM (.inpx XML + JSON + panduan), atau keduanya sekaligus dalam satu berkas ZIP." data-tip-refs="ptvVissim,pkji2023" aria-label="Info Menu Download">i</button>
       </div>
       <form method="dialog">
         <button type="submit" class="btn btn-neu btn-sm" aria-label="Tutup dialog">&times;</button>
@@ -795,7 +799,7 @@
       <span class="mt-lbl">Rujukan Resmi (Daftar Pustaka)</span>
       <ul class="mt-refs" id="hcRefs"></ul>
     </div>
-    <div class="hc-foot">Klik pin / tombol untuk terbang (zoom) ke lokasi ini</div>
+    <div class="hc-foot" id="hcFoot">Klik pin / tombol untuk terbang (zoom) ke lokasi ini</div>
   </div>
 
   <!-- Interactive Guided Tour Overlay -->

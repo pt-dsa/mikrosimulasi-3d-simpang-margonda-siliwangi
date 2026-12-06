@@ -305,10 +305,12 @@
       transparent: true,
       depthWrite: false,
       polygonOffset: true,
-      polygonOffsetFactor: -3,
-      polygonOffsetUnits: -3,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -2,
     });
-    return new THREE.Mesh(geo, mat);
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.renderOrder = 2;
+    return mesh;
   }
 
   // 2x2 Atlas Texture for 4 Green 3D RPPJ Overhead Gantries (1 Single Draw Call!)
@@ -580,6 +582,109 @@
     });
     const mesh = new THREE.Mesh(geo, mat);
     mesh.receiveShadow = true;
+    return mesh;
+  }
+
+  function makeQueueCorridorTexture() {
+    const cvs = document.createElement("canvas");
+    cvs.width = 128;
+    cvs.height = 128;
+    const ctx = cvs.getContext("2d");
+    ctx.clearRect(0, 0, 128, 128);
+    // Lateral soft edge fade (0 at road edges, rich core inside lanes)
+    const latGrad = ctx.createLinearGradient(0, 0, 128, 0);
+    latGrad.addColorStop(0.0, "rgba(255, 255, 255, 0.0)");
+    latGrad.addColorStop(0.16, "rgba(255, 255, 255, 0.78)");
+    latGrad.addColorStop(0.5, "rgba(255, 255, 255, 0.92)");
+    latGrad.addColorStop(0.84, "rgba(255, 255, 255, 0.78)");
+    latGrad.addColorStop(1.0, "rgba(255, 255, 255, 0.0)");
+    ctx.fillStyle = latGrad;
+    ctx.fillRect(0, 0, 128, 128);
+    // Subtle directional chevron cue pointing toward stop line (-V / bottom)
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.48)";
+    ctx.lineWidth = 6;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    for (const cy of [34, 98]) {
+      ctx.beginPath();
+      ctx.moveTo(36, cy - 14);
+      ctx.lineTo(64, cy + 8);
+      ctx.lineTo(92, cy - 14);
+      ctx.stroke();
+    }
+    const tex = new THREE.CanvasTexture(cvs);
+    tex.wrapS = THREE.ClampToEdgeWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.anisotropy = 4;
+    return tex;
+  }
+
+  function makeSoftRadialHeatTexture() {
+    const cvs = document.createElement("canvas");
+    cvs.width = 256;
+    cvs.height = 256;
+    const ctx = cvs.getContext("2d");
+    const grad = ctx.createRadialGradient(128, 128, 4, 128, 128, 124);
+    grad.addColorStop(0.0, "rgba(255, 255, 255, 0.92)");
+    grad.addColorStop(0.38, "rgba(255, 255, 255, 0.56)");
+    grad.addColorStop(0.72, "rgba(255, 255, 255, 0.18)");
+    grad.addColorStop(1.0, "rgba(255, 255, 255, 0.0)");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 256, 256);
+    return new THREE.CanvasTexture(cvs);
+  }
+
+  function buildQueueCorridorMesh(ptsHeadToTail, widthM, yHeight, tex) {
+    if (!ptsHeadToTail || ptsHeadToTail.length < 2) return null;
+    const curve = new THREE.CatmullRomCurve3(ptsHeadToTail, false, "centripetal", 0.35);
+    const totalLen = Math.max(4, curve.getLength());
+    const segCount = Math.max(12, Math.round(totalLen / 3.5));
+    const samples = curve.getPoints(segCount);
+
+    const pos = [];
+    const uvs = [];
+    const idx = [];
+    let dist = 0;
+
+    for (let i = 0; i < samples.length; i++) {
+      if (i > 0) dist += samples[i].distanceTo(samples[i - 1]);
+      const p0 = samples[Math.max(0, i - 1)];
+      const p1 = samples[Math.min(samples.length - 1, i + 1)];
+      const d = new THREE.Vector3().subVectors(p1, p0);
+      d.y = 0;
+      if (d.lengthSq() < 1e-6) d.set(1, 0, 0);
+      d.normalize();
+      const perp = new THREE.Vector3(-d.z, 0, d.x).multiplyScalar(widthM * 0.5);
+      const l = samples[i].clone().add(perp);
+      const r = samples[i].clone().sub(perp);
+      pos.push(l.x, yHeight, l.z, r.x, yHeight, r.z);
+      uvs.push(0, dist * 0.09, 1, dist * 0.09);
+      if (i < samples.length - 1) {
+        const b = i * 2;
+        idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
+      }
+    }
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+
+    const mat = new THREE.MeshBasicMaterial({
+      map: tex,
+      color: 0x10b981,
+      transparent: true,
+      opacity: 0.34,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -2.5,
+      polygonOffsetUnits: -5,
+      side: THREE.DoubleSide,
+    });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.renderOrder = 5;
+    mesh.userData = { totalLen, segCount };
     return mesh;
   }
 
@@ -863,7 +968,10 @@
     const pEnd = smpEnd.pos.clone().addScaledVector(leftEnd, latEnd);
     coords.push([pEnd.x, -pEnd.z]);
     const mesh = createSolidRibbon(coords, width, y, mat);
-    if (mesh) group.add(mesh);
+    if (mesh) {
+      mesh.renderOrder = 2;
+      group.add(mesh);
+    }
   }
 
   function addSolidLineAlongHelper(group, helper, sStart, sEnd, lateralLeft, width, y, mat) {
@@ -1024,9 +1132,15 @@
     const upCutoutPoly = geomData?.underpass_cutout_poly || null;
 
     // 1. Base Ground + 1:1 Orthorectified Esri/Google-Matched Satellite Basemap WITH Exact Underpass Trench Cutout!
-    refs.groundMat = new THREE.MeshLambertMaterial({ color: 0xa2b69c });
+    refs.groundMat = new THREE.MeshLambertMaterial({
+      color: 0x8ea38a,
+      polygonOffset: true,
+      polygonOffsetFactor: 2,
+      polygonOffsetUnits: 2,
+    });
     const ground = createPlaneWithCutout(1320, 1280, upCutoutPoly, refs.groundMat);
-    ground.position.y = -0.24;
+    ground.position.y = -0.35;
+    ground.renderOrder = 0;
     scene.add(ground);
 
     // Dark recessed concrete subfloor beneath the Underpass cutout (prevents any sky/void peek at -1.85m!)
@@ -1043,12 +1157,10 @@
     satTex.anisotropy = 4;
     const satMat = new THREE.MeshLambertMaterial({
       map: satTex,
-      polygonOffset: true,
-      polygonOffsetFactor: 2,
-      polygonOffsetUnits: 2,
     });
     refs.satelliteMesh = createPlaneWithCutout(satExtent * 2, satExtent * 2, upCutoutPoly, satMat, satExtent);
     refs.satelliteMesh.position.y = 0.0;
+    refs.satelliteMesh.renderOrder = 1;
     scene.add(refs.satelliteMesh);
 
     refs.gridHelper = new THREE.GridHelper(1120, 56, 0x8ea6be, 0xb2c5d8);
@@ -1060,26 +1172,27 @@
 
     const ring = new THREE.Mesh(
       new THREE.RingGeometry(498.0, 500.5, 128),
-      new THREE.MeshBasicMaterial({ color: 0x0284c7, side: THREE.DoubleSide, transparent: true, opacity: 0.42, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })
+      new THREE.MeshBasicMaterial({ color: 0x0284c7, side: THREE.DoubleSide, transparent: true, opacity: 0.42, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -0.5, polygonOffsetUnits: -1 })
     );
     ring.rotation.x = -Math.PI / 2;
     ring.position.y = 0.036;
+    ring.renderOrder = 1;
     scene.add(ring);
 
     // 2. Kali Baru Waterway (Seamless Shapely unary_union polygons - ZERO carpet-fold spikes!) + Bendung 1 Kalibaru
     const riverMat = new THREE.MeshStandardMaterial({
       color: 0x16607d, roughness: 0.28, metalness: 0.22, side: THREE.DoubleSide,
-      polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
+      polygonOffset: true, polygonOffsetFactor: -0.5, polygonOffsetUnits: -1,
     });
     if (Array.isArray(geomData?.river_kalibaru_polygons) && geomData.river_kalibaru_polygons.length > 0) {
       geomData.river_kalibaru_polygons.forEach((pDict) => {
-        const rm = createUnifiedPolygonMesh(pDict, 0.04, riverMat, 0.04);
+        const rm = createUnifiedPolygonMesh(pDict, 0.045, riverMat, 0.04);
         if (rm) scene.add(rm);
       });
     } else {
       (geomData?.river_kalibaru || []).forEach((rv) => {
         if (!rv.pts || rv.pts.length < 2) return;
-        const water = createSolidRibbon(rv.pts, 3.8, 0.04, riverMat);
+        const water = createSolidRibbon(rv.pts, 3.8, 0.045, riverMat);
         if (water) scene.add(water);
       });
     }
@@ -1129,25 +1242,25 @@
       map: texSeamlessAsphalt,
       color: 0xffffff,
       side: THREE.DoubleSide,
-      polygonOffset: true,
-      polygonOffsetFactor: -2,
-      polygonOffsetUnits: -2,
     });
     refs.asphaltMat = unifiedAsphaltMat;
     (geomData?.unified_road_polygons || []).forEach((pDict) => {
       const m = createUnifiedPolygonMesh(pDict, 0.064, unifiedAsphaltMat, 0.075);
-      if (m) scene.add(m);
+      if (m) {
+        m.renderOrder = 1;
+        scene.add(m);
+      }
     });
 
-    // Crisp White & Yellow Road Markings over the seamless asphalt (y = 0.074..0.078)
+    // Crisp White & Yellow Road Markings over the seamless asphalt (y = 0.076..0.078)
     // Batched into ONE single InstancedMesh for ultra-low draw calls!
     const markWhiteMat = new THREE.MeshBasicMaterial({
       color: 0xf1f5f9, side: THREE.DoubleSide,
-      depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
+      depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2,
     });
     const markYellowMat = new THREE.MeshBasicMaterial({
       color: 0xfacc15, side: THREE.DoubleSide,
-      depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
+      depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2,
     });
     const markingsGrp = new THREE.Group();
     const whiteDashBucket = [];
@@ -1371,8 +1484,10 @@
         sz: 3.0 - k * 0.34,
       });
     }
-    flushPlaneBucket(markingsGrp, whiteDashBucket, markWhiteMat);
-    flushPlaneBucket(refs.atGradeRampMarkingsGroup, rampOverlapDashBucket, markWhiteMat);
+    const dashInstMain = flushPlaneBucket(markingsGrp, whiteDashBucket, markWhiteMat);
+    if (dashInstMain) dashInstMain.renderOrder = 2;
+    const dashInstRamp = flushPlaneBucket(refs.atGradeRampMarkingsGroup, rampOverlapDashBucket, markWhiteMat);
+    if (dashInstRamp) dashInstRamp.renderOrder = 2;
 
     // Retaining Parapet Walls & Louver Walls batched into ONLY 2 InstancedMesh!
     const retWallMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.74 });
@@ -1526,7 +1641,13 @@
     scene.add(clockInst, emblemInst);
 
     // 8. PRECISION ALIGNED RED RHK MOTOR BOXES (STRICTLY UPSTREAM OF ZEBRA CROSS, ZERO OVERLAP!)
-    const rhkMat = new THREE.MeshBasicMaterial({ map: makeRhkRedTexture() });
+    const rhkMat = new THREE.MeshBasicMaterial({
+      map: makeRhkRedTexture(),
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1.5,
+      polygonOffsetUnits: -3,
+    });
 
     function placeAlignedRhkBox(helper, sCenter, widthAcross, depthAlong, lateralLeftOffset = 0) {
       const smp = helper.sampleAtS(Math.max(2, Math.min(helper.totalLen - 2, sCenter)));
@@ -1544,6 +1665,7 @@
       mesh.rotation.x = -Math.PI / 2;
       mesh.rotation.z = rotZ;
       mesh.position.set(center.x, 0.082, center.z);
+      mesh.renderOrder = 3;
       scene.add(mesh);
 
       // Exact stop positions for sim-engine (SM stops at front of RHK box; Cars/Trucks stop behind rear of RHK box!)
@@ -1574,7 +1696,14 @@
     };
 
     // Zebra Crossings with Mathematically Verified Off-Asphalt Sidewalk / Island Waiting Bays (Batched!)
-    const zMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc, side: THREE.DoubleSide });
+    const zMat = new THREE.MeshBasicMaterial({
+      color: 0xf8fafc,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -4,
+    });
     const zebraStripeBucket = [];
     const pedLensDualGeo = new THREE.CylinderGeometry(0.11, 0.11, 0.36, 8);
     pedLensDualGeo.rotateZ(Math.PI / 2);
@@ -1623,11 +1752,11 @@
       for (let i = 0; i < numStripes; i++) {
         const u = (i + 0.5) / numStripes - 0.5;
         const sp = center.clone().addScaledVector(alongZebra, u * (span - 0.7));
-        zebraStripeBucket.push({ x: sp.x, y: 0.083, z: sp.z, rotY: zRotY, sx: stripeWidth, sz: 0.52 });
+        zebraStripeBucket.push({ x: sp.x, y: 0.085, z: sp.z, rotY: zRotY, sx: stripeWidth, sz: 0.52 });
       }
       if (cfgZ.hasStopLine) {
         const slPos = center.clone().addScaledVector(perpRoad, (cfgZ.stopDirSign || 1) * (stripeWidth * 0.5 + 1.1));
-        zebraStripeBucket.push({ x: slPos.x, y: 0.084, z: slPos.z, rotY: zRotY, sx: 0.42, sz: span * 0.88 });
+        zebraStripeBucket.push({ x: slPos.x, y: 0.086, z: slPos.z, rotY: zRotY, sx: 0.42, sz: span * 0.88 });
       }
 
       if (registerPed) {
@@ -1663,7 +1792,8 @@
     verifiedCrossings.forEach((zc) => addZebraCrossing(zc, true));
     // Slip Lane Zebra south of Pulau Tugu Jam (visual marking only, no stationary walkers on slip lane!)
     addZebraCrossing({ id: "zebra_slip_tugu", curbA: [11.2, -21.8], curbB: [12.8, -28.2], stripeWidth: 2.2, hasStopLine: false }, false);
-    flushPlaneBucket(scene, zebraStripeBucket, zMat);
+    const zebraInst = flushPlaneBucket(scene, zebraStripeBucket, zMat);
+    if (zebraInst) zebraInst.renderOrder = 4;
 
     // 9. KRL COMMUTER LINE DOUBLE-TRACK RAILWAY + OVERHEAD CATENARY + OVERPASS BRIDGE OVER UNDERPASS!
     const ballastMat = new THREE.MeshStandardMaterial({ color: 0x6b6f75, roughness: 0.96, side: THREE.DoubleSide });
@@ -2513,21 +2643,77 @@
     refs.nightBuildingsGroup.visible = false;
     scene.add(refs.nightBuildingsGroup);
 
-    // 15. QUEUE & MERGE HEATMAP OVERLAY (Toggleable + Dynamic Opacity Bound!)
-    const heatSimp = new THREE.Mesh(
-      new THREE.CircleGeometry(28, 32),
-      new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.25, side: THREE.DoubleSide })
-    );
-    heatSimp.rotation.x = -Math.PI / 2;
-    heatSimp.position.copy(pt(juncXY[0], juncXY[1], 0.14));
+    // 15. QUEUE & MERGE CORRIDOR HEATMAP OVERLAY (3 Approach Strips + Soft Radial Merge Halo, Default ON!)
+    const queueTex = makeQueueCorridorTexture();
+    const mergeHaloTex = makeSoftRadialHeatTexture();
+
+    // 15A. North approach (Jl. Margonda SB): behind RHK North upstream 140m
+    const qNorthPts = [];
+    const sNorthHead = Math.max(12, sZebraNorth - 9.2);
+    const sNorthTail = Math.max(4, sNorthHead - 140.0);
+    for (let s = sNorthHead; s >= sNorthTail; s -= 4.5) {
+      const smp = helpers.margondaSB.sampleAtS(s);
+      const leftV = new THREE.Vector3(smp.dir.z, 0, -smp.dir.x);
+      qNorthPts.push(smp.pos.clone().addScaledVector(leftV, -0.35));
+    }
+    const qNorthMesh = buildQueueCorridorMesh(qNorthPts, 7.8, 0.096, queueTex);
+
+    // 15B. South approach (Jl. Raya Kartini NB): behind stop line upstream 135m
+    const qSouthPts = [];
+    const sSouthHead = Math.max(12, sZebraSouth - 4.2);
+    const sSouthTail = Math.max(4, sSouthHead - 135.0);
+    for (let s = sSouthHead; s >= sSouthTail; s -= 4.5) {
+      const smp = helpers.kartiniNB.sampleAtS(s);
+      qSouthPts.push(smp.pos.clone());
+    }
+    const qSouthMesh = buildQueueCorridorMesh(qSouthPts, 5.8, 0.096, queueTex);
+
+    // 15C. East approach (Jl. Siliwangi WB): behind RHK East along WB lanes upstream 135m
+    const qEastPts = [];
+    const sEastHead = Math.max(4, sZebraEast - 10.2);
+    for (let s = sEastHead; s >= 2; s -= 4.5) {
+      const smp = helpers.siliwangiMouthWB.sampleAtS(s);
+      const leftV = new THREE.Vector3(smp.dir.z, 0, -smp.dir.x);
+      qEastPts.push(smp.pos.clone().addScaledVector(leftV, -0.35));
+    }
+    for (let s = 4; s <= 135; s += 5.0) {
+      const smp = helpers.siliwangiEast.sampleAtS(s);
+      const leftV = new THREE.Vector3(smp.dir.z, 0, -smp.dir.x);
+      const latShift = -0.35 + (-2.05 - -0.35) * Math.min(1, s / 22.0);
+      qEastPts.push(smp.pos.clone().addScaledVector(leftV, latShift));
+    }
+    const qEastMesh = buildQueueCorridorMesh(qEastPts, 4.4, 0.096, queueTex);
+
+    // 15D. Soft Radial Gradient Halo at Merge Underpass (INTERAKSI SPACE) - ZERO hard circle edges!
     const heatMerge = new THREE.Mesh(
-      new THREE.CircleGeometry(24, 32),
-      new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.28, side: THREE.DoubleSide })
+      new THREE.PlaneGeometry(34, 34),
+      new THREE.MeshBasicMaterial({
+        map: mergeHaloTex,
+        color: 0xf59e0b,
+        transparent: true,
+        opacity: 0.34,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -2.5,
+        polygonOffsetUnits: -5,
+        side: THREE.DoubleSide,
+      })
     );
     heatMerge.rotation.x = -Math.PI / 2;
-    heatMerge.position.copy(pt(mergeXY[0], mergeXY[1], 0.14));
-    refs.heatmapGroup.add(heatSimp, heatMerge);
-    refs.heatmapGroup.userData = { hmSimp: heatSimp, hmMerge: heatMerge };
+    heatMerge.position.copy(pt(mergeXY[0], mergeXY[1], 0.098));
+    heatMerge.renderOrder = 5;
+
+    if (qNorthMesh) refs.heatmapGroup.add(qNorthMesh);
+    if (qSouthMesh) refs.heatmapGroup.add(qSouthMesh);
+    if (qEastMesh) refs.heatmapGroup.add(qEastMesh);
+    refs.heatmapGroup.add(heatMerge);
+    refs.heatmapGroup.userData = {
+      qNorth: qNorthMesh,
+      qSouth: qSouthMesh,
+      qEast: qEastMesh,
+      hmSimp: qNorthMesh,
+      hmMerge: heatMerge,
+    };
 
     scene.add(
       refs.waterBarrierGroup,
@@ -2676,40 +2862,74 @@
       return geo;
     }
 
-    function makeRingOutline(ring, y, colorHex) {
-      const pts3 = ring.map(([x, yMap]) => new THREE.Vector3(x, y, -yMap));
-      const geo = new THREE.BufferGeometry().setFromPoints(pts3);
-      return new THREE.LineLoop(geo, new THREE.LineBasicMaterial({ color: colorHex, transparent: true, opacity: 0.92 }));
+    function mergeTriangleGeos(geos) {
+      let totalVerts = 0;
+      const expanded = [];
+      for (const g of geos) {
+        const p = g.attributes.position;
+        const u = g.attributes.uv;
+        const idx = g.index;
+        const cnt = idx ? idx.count : p.count;
+        totalVerts += cnt;
+        expanded.push({ p, u, idx, cnt });
+      }
+      if (totalVerts === 0) return null;
+      const posArr = new Float32Array(totalVerts * 3);
+      const uvArr = new Float32Array(totalVerts * 2);
+      let off = 0;
+      for (const item of expanded) {
+        for (let k = 0; k < item.cnt; k++) {
+          const vi = item.idx ? item.idx.getX(k) : k;
+          posArr[off * 3] = item.p.getX(vi);
+          posArr[off * 3 + 1] = item.p.getY(vi);
+          posArr[off * 3 + 2] = item.p.getZ(vi);
+          uvArr[off * 2] = item.u.getX(vi);
+          uvArr[off * 2 + 1] = item.u.getY(vi);
+          off++;
+        }
+        item.p.array = item.p.array;
+      }
+      const merged = new THREE.BufferGeometry();
+      merged.setAttribute("position", new THREE.BufferAttribute(posArr, 3));
+      merged.setAttribute("uv", new THREE.BufferAttribute(uvArr, 2));
+      merged.computeVertexNormals();
+      return merged;
     }
+
+    const floodDelGeos = [];
+    const floodEdgeSegs = [];
+    const riverDelGeos = [];
+    const riverEdgeSegs = [];
 
     for (const z of hazardData.zones) {
       const isFlood = z.id === "GEN_01" || z.id === "GEN_02";
-      const baseColor = isFlood ? 0xf59e0b : 0x38bdf8;
-      const edgeColor = isFlood ? 0xd97706 : 0x0284c7;
-      const baseY = isFlood ? 0.105 : 0.056;
+      const baseY = isFlood ? 0.110 : 0.056;
+      const zoneFloodGeos = [];
 
       for (const ring of z.rings || []) {
         const geo = makeFlatPolyGeo(ring);
         if (!geo) continue;
-        // Static report delineation overlay (visible when Disaster Layer is toggled ON)
-        const delMat = new THREE.MeshBasicMaterial({
-          color: baseColor,
-          transparent: true,
-          opacity: isFlood ? 0.34 : 0.24,
-          depthWrite: false,
-          polygonOffset: true,
-          polygonOffsetFactor: -5,
-          polygonOffsetUnits: -5,
-          side: THREE.DoubleSide,
-        });
-        const delMesh = new THREE.Mesh(geo, delMat);
-        delMesh.position.y = baseY;
-        delMesh.renderOrder = 3;
-        refs.hazardLayerGroup.add(delMesh);
-        refs.hazardLayerGroup.add(makeRingOutline(ring, baseY + 0.018, edgeColor));
-
-        // Dynamic animated water puddle overlay for GEN_01 & GEN_02 during rain!
         if (isFlood) {
+          floodDelGeos.push(geo);
+          zoneFloodGeos.push(geo);
+          for (let i = 0; i < ring.length; i++) {
+            const a = ring[i];
+            const b = ring[(i + 1) % ring.length];
+            floodEdgeSegs.push(a[0], baseY + 0.014, -a[1], b[0], baseY + 0.014, -b[1]);
+          }
+        } else {
+          riverDelGeos.push(geo);
+          for (let i = 0; i < ring.length; i++) {
+            const a = ring[i];
+            const b = ring[(i + 1) % ring.length];
+            riverEdgeSegs.push(a[0], baseY + 0.014, -a[1], b[0], baseY + 0.014, -b[1]);
+          }
+        }
+      }
+
+      if (isFlood && zoneFloodGeos.length > 0) {
+        const mergedFlood = mergeTriangleGeos(zoneFloodGeos);
+        if (mergedFlood) {
           const wMat = new THREE.MeshBasicMaterial({
             map: refs.hazardWaterTex,
             color: 0x38bdf8,
@@ -2717,13 +2937,13 @@
             opacity: 0.0,
             depthWrite: false,
             polygonOffset: true,
-            polygonOffsetFactor: -6,
-            polygonOffsetUnits: -6,
+            polygonOffsetFactor: -3.5,
+            polygonOffsetUnits: -7,
             side: THREE.DoubleSide,
           });
-          const wMesh = new THREE.Mesh(geo, wMat);
+          const wMesh = new THREE.Mesh(mergedFlood, wMat);
           wMesh.position.y = 0.122;
-          wMesh.renderOrder = 4;
+          wMesh.renderOrder = 7;
           refs.hazardFloodGroup.add(wMesh);
           refs.hazardFloodMats.push({ mat: wMat, mesh: wMesh, zoneId: z.id });
         }
@@ -2747,6 +2967,38 @@
         });
       }
     }
+
+    const addMergedHazardBucket = (geos, segs, baseColor, edgeColor, baseY, opacity) => {
+      const mGeo = mergeTriangleGeos(geos);
+      if (mGeo) {
+        const delMat = new THREE.MeshBasicMaterial({
+          color: baseColor,
+          transparent: true,
+          opacity,
+          depthWrite: false,
+          polygonOffset: true,
+          polygonOffsetFactor: -3,
+          polygonOffsetUnits: -6,
+          side: THREE.DoubleSide,
+        });
+        const delMesh = new THREE.Mesh(mGeo, delMat);
+        delMesh.position.y = baseY;
+        delMesh.renderOrder = 6;
+        refs.hazardLayerGroup.add(delMesh);
+      }
+      if (segs.length >= 6) {
+        const lGeo = new THREE.BufferGeometry();
+        lGeo.setAttribute("position", new THREE.Float32BufferAttribute(segs, 3));
+        const lines = new THREE.LineSegments(
+          lGeo,
+          new THREE.LineBasicMaterial({ color: edgeColor, transparent: true, opacity: 0.92 })
+        );
+        lines.renderOrder = 6;
+        refs.hazardLayerGroup.add(lines);
+      }
+    };
+    addMergedHazardBucket(floodDelGeos, floodEdgeSegs, 0xf59e0b, 0xd97706, 0.110, 0.34);
+    addMergedHazardBucket(riverDelGeos, riverEdgeSegs, 0x38bdf8, 0x0284c7, 0.056, 0.24);
 
     const ev = hazardData.evacuation_anchor;
     if (ev && Array.isArray(ev.anchor_xy)) {
@@ -2865,7 +3117,7 @@
       for (let i = 0; i < refs.hazardFloodMats.length; i++) {
         const entry = refs.hazardFloodMats[i];
         entry.mat.opacity = Math.min(0.72, 0.14 + fRatio * 0.56);
-        entry.mesh.position.y = 0.084 + fRatio * 0.032;
+        entry.mesh.position.y = 0.114 + fRatio * 0.022;
       }
     }
 
@@ -2984,7 +3236,7 @@
       lights.ambientLight.color.setHex(isHeavy ? 0xcbd5e1 : 0xffffff); lights.ambientLight.intensity = isHeavy ? 0.30 : 0.32;
       lights.hemiLight.color.setHex(isHeavy ? 0x94a3b8 : 0xf0f7ff); lights.hemiLight.groundColor.setHex(0x526152); lights.hemiLight.intensity = isHeavy ? 0.46 : 0.64;
       lights.sunLight.color.setHex(isHeavy ? 0xcbd5e1 : 0xfffaf0); lights.sunLight.intensity = isHeavy ? 0.38 : isLight ? 0.64 : 0.92;
-      if (refs.groundMat) refs.groundMat.color.setHex(isHeavy ? 0x66786a : isLight ? 0x839684 : 0xa2b69c);
+      if (refs.groundMat) refs.groundMat.color.setHex(isHeavy ? 0x66786a : isLight ? 0x7c907c : 0x8ea38a);
       if (refs.pjuLampMat) refs.pjuLampMat.color.setHex(isHeavy ? 0xfef3c7 : 0xe2e8f0);
       if (refs.pjuGlowGroup) refs.pjuGlowGroup.visible = isHeavy;
       if (refs.nightBuildingsGroup) refs.nightBuildingsGroup.visible = isHeavy;

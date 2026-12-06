@@ -156,6 +156,7 @@
     se07: "https://binamarga.pu.go.id/index.php/nspk/detail/spesifikasi-umum-2025-untuk-pekerjaan-konstruksi-jalan-dan-jembatan",
     lkpp3: "https://jdih.lkpp.go.id/regulation/peraturan-lkpp/peraturan-lkpp-nomor-3-tahun-2026",
     pupr28_2015: "https://peraturan.bpk.go.id/Details/159710/permen-pupr-no-28prtm2015-tahun-2015",
+    pupr10_2021: "https://peraturan.bpk.go.id/Details/163013/permen-pupr-no-10-tahun-2021",
     perda9_2022: "https://peraturan.bpk.go.id/Details/234823/perda-kota-depok-no-9-tahun-2022",
     bpsDepok: "https://depokkota.bps.go.id/id/publication/2025/02/28/3afc7179869757450705db62/kota-depok-dalam-angka-2025.html",
     umkDepok: "https://jdih.jabarprov.go.id/page/info/produk/53541?tentang=keputusan-gubernur-jawa-barat-nomor-561-7-kep-862-kesra-2025-tentang-upah-minimum-kabupaten-kota-tahun-2026",
@@ -168,10 +169,16 @@
     tagM31: "https://www.gov.uk/government/publications/tag-unit-m3-1-highway-assignment-modelling",
     ptvVissim: "https://www.ptvgroup.com/en/products/ptv-vissim",
     bmkg_depok: "https://www.bmkg.go.id/cuaca/prakiraan-cuaca/32.76.01.1008",
+    open_meteo: "https://open-meteo.com/en/docs",
+    glofas: "https://global-flood.emergency.copernicus.eu/",
     inarisk_bnpb: "https://inarisk.bnpb.go.id/",
     bpbd_depok: "https://bpbd.depok.go.id/",
+    dpupr_depok: "https://dpupr.depok.go.id/",
     petabencana: "https://petabencana.id/map/jabodetabek",
     dishub_depok: "https://dishub.depok.go.id/cctv",
+    osm: "https://www.openstreetmap.org/",
+    epsg32748: "https://epsg.io/32748",
+    kci_krl: "https://commuterline.id/",
   };
 
   const REF_CATALOG = {
@@ -190,6 +197,7 @@
     se07: { label: "SE Dirjen Bina Marga No. 07/SE/Db/2025 (Spesifikasi Umum Jalan & Jembatan)", url: REF_URLS.se07 },
     lkpp3: { label: "Peraturan LKPP No. 3 Tahun 2026: Pengadaan Barang/Jasa Pemerintah", url: REF_URLS.lkpp3 },
     pupr28_2015: { label: "Permen PUPR No. 28/PRT/M/2015: Penetapan Garis Sempadan Sungai & Danau", url: REF_URLS.pupr28_2015 },
+    pupr10_2021: { label: "Permen PUPR No. 10 Tahun 2021: Sistem Manajemen Keselamatan Konstruksi (SMKK)", url: REF_URLS.pupr10_2021 },
     perda9_2022: { label: "Perda Kota Depok No. 9 Tahun 2022: RTRW Kota Depok 2022-2042", url: REF_URLS.perda9_2022 },
     bpsDepok: { label: "BPS Kota Depok (2025): Kota Depok Dalam Angka", url: REF_URLS.bpsDepok },
     umkDepok: { label: "SK Gubernur Jawa Barat tentang UMK Kota Depok Tahun 2026", url: REF_URLS.umkDepok },
@@ -202,33 +210,46 @@
     tagM31: { label: "UK DfT TAG Unit M3.1 (DMRB): Highway Assignment Modelling (GEH < 5)", url: REF_URLS.tagM31 },
     ptvVissim: { label: "PTV Group - PTV VISSIM Reference (Model Car-Following Wiedemann-74)", url: REF_URLS.ptvVissim },
     bmkg_depok: { label: "BMKG - Prakiraan Cuaca Resmi Kec. Pancoran Mas, Kota Depok", url: REF_URLS.bmkg_depok },
+    open_meteo: { label: "Open-Meteo API - Data Cuaca & Curah Hujan Realtime Kota Depok", url: REF_URLS.open_meteo },
+    glofas: { label: "Copernicus GloFAS - Estimasi Debit Sungai Realtime DAS Ciliwung / Kali Baru", url: REF_URLS.glofas },
     inarisk_bnpb: { label: "BNPB InaRISK - Portal Kajian Risiko Bencana & Indeks Bahaya Banjir", url: REF_URLS.inarisk_bnpb },
     bpbd_depok: { label: "BPBD Kota Depok - Inventarisasi Titik Genangan & Penanggulangan Bencana", url: REF_URLS.bpbd_depok },
+    dpupr_depok: { label: "DPUPR Kota Depok - Pengelolaan Jalan & Jaringan Drainase Kota Depok", url: REF_URLS.dpupr_depok },
     petabencana: { label: "PetaBencana.id - Pemantauan Laporan Banjir Realtime Jabodetabek", url: REF_URLS.petabencana },
     dishub_depok: { label: "Dishub Kota Depok - Portal Kamera CCTV ATCS Koridor Depok", url: REF_URLS.dishub_depok },
+    osm: { label: "OpenStreetMap Contributors - Peta Vektor Jaringan Jalan & Bangunan", url: REF_URLS.osm },
+    epsg32748: { label: "EPSG:32748 - Sistem Proyeksi Metrik WGS 84 / UTM Zone 48S", url: REF_URLS.epsg32748 },
+    kci_krl: { label: "KAI Commuter - Layanan KRL Commuter Line Lintas Jakarta Kota - Bogor", url: REF_URLS.kci_krl },
   };
 
   function resolveAbbrRefKey(token) {
-    const t = String(token || "").toUpperCase();
+    const t = String(token || "").trim().toUpperCase();
     if (["PELICAN", "APILL", "ATCS", "ALL-RED", "OVERLAP"].includes(t)) return "pm49";
-    if (["LOS", "MRLL", "WITHOUT PROJECT", "WITH PROJECT"].includes(t)) return "pm96";
+    if (["LOS", "MRLL", "WITHOUT PROJECT", "WITH PROJECT", "BISKITA"].includes(t)) return "pm96";
     if (["RPPJ"].includes(t)) return "pm13_2014";
     if (["PJU"].includes(t)) return "pm47_2023";
     if (["RHK", "YBJ", "CHEVRON GORE", "WATER BARRIER"].includes(t)) return "pm34";
     if (["PDGJ", "SLIP LANE", "FREE LEFT", "ZIPPER MERGE", "TAPER 1:15", "RUMIJA", "U-DITCH", "PARAPET", "DELINEATOR", "FLYOVER", "UNDERPASS", "UP", "FO"].includes(t)) return "pdgj2021";
+    if (["SMKK"].includes(t)) return "pupr10_2021";
     if (["NPV", "BCR", "IRR", "EIRR", "PV", "SDR", "VOT", "PD T-19-2005-B"].includes(t)) return "pdt19";
     if (["BOK", "PD T-15-2005-B"].includes(t)) return "pdt15";
     if (["RAB", "AHSP", "O&M", "AC-WC", "AC-BC"].includes(t)) return "pupr8";
     if (["ASB", "SHSB"].includes(t)) return "asbDepok";
-    if (["MCA", "DED", "LHR", "SSOT", "KAK"].includes(t)) return "pedomanFs2026";
+    if (["MCA", "DED", "LHR", "SSOT", "KAK", "APBD", "APBN", "KPBU"].includes(t)) return "pedomanFs2026";
+    if (["DPUPR"].includes(t)) return "dpupr_depok";
     if (["GEH"].includes(t)) return "tagM31";
     if (["WIEDEMANN-74", "PTV VISSIM", "VISSIM", "INPX"].includes(t)) return "ptvVissim";
     if (["RTRW", "CBD", "TOD"].includes(t)) return "perda9_2022";
     if (["BMKG"].includes(t)) return "bmkg_depok";
     if (["BNPB", "INARISK"].includes(t)) return "inarisk_bnpb";
-    if (["BPBD", "GLOFAS"].includes(t)) return "bpbd_depok";
+    if (["BPBD"].includes(t)) return "bpbd_depok";
+    if (["GLOFAS"].includes(t)) return "glofas";
+    if (["OSM"].includes(t)) return "osm";
+    if (["UTM"].includes(t)) return "epsg32748";
+    if (["KRL"].includes(t)) return "kci_krl";
     if (["CCTV", "HLS", "NVR"].includes(t)) return "dishub_depok";
-    return "pkji2023";
+    if (["PKJI", "DJ", "V/C", "SMP", "EMP", "WH", "TLL", "TG", "PA", "VB", "VBD", "VBL", "FVBHS", "FHS", "FUK", "KHS", "PV2", "HEADWAY", "THROUGHPUT", "TC", "SM", "MP", "MPV", "AU", "MPU", "KB", "PED", "PSV", "EEV", "SMV", "4/2-T", "2/2-TT", "2/1-T", "3/1-T", "BKI", "BKA", "BOTTLENECK"].includes(t)) return "pkji2023";
+    return null;
   }
 
   function renderRefLinksHtml(refKeys) {
@@ -541,7 +562,7 @@
       } else if (triggerEl.dataset.abbr && ABBR_GLOSSARY[triggerEl.dataset.abbr]) {
         const entry = ABBR_GLOSSARY[triggerEl.dataset.abbr];
         const refKey = entry.refKey || resolveAbbrRefKey(triggerEl.dataset.abbr);
-        const refObj = REF_CATALOG[refKey];
+        const refObj = refKey ? REF_CATALOG[refKey] : null;
         tipEl.classList.remove("is-metric-rich");
         tipTitle.textContent = `${triggerEl.dataset.abbr} - ${entry.full}`;
         const refFoot = refObj
@@ -742,6 +763,11 @@
       const dh = dlg.offsetHeight || 220;
 
       if (target) {
+        try {
+          target.scrollIntoView({ block: "nearest", behavior: "instant" });
+        } catch (e) {
+          target.scrollIntoView({ block: "nearest" });
+        }
         const r = target.getBoundingClientRect();
         const pad = 6;
         spot.hidden = false;

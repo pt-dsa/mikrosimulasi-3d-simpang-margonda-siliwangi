@@ -509,9 +509,6 @@
             <div class="dash-card">
               <h3>Perbandingan Kelayakan Ekonomi 20 Tahun (Pd T-19-2005-B)</h3>
               <canvas id="chartEkonomiBcr" class="dash-canvas"></canvas>
-              <div class="table-wrapper" tabindex="0" role="region" aria-label="Tabel Kelayakan Ekonomi">
-                <table class="dash-table">
-                  <thead><tr><th>Alternatif</th><th>Investasi</th><th>NPV</th><th>BCR</th><th>IRR</th><th>Status</th></tr></thead>
               <div class="table-wrapper econ-table-wrap" tabindex="0" role="region" aria-label="Tabel Kelayakan Ekonomi">
                 <table class="dash-table econ-table">
                   <thead><tr><th>Alternatif</th><th>Investasi</th><th>NPV</th><th>BCR</th><th>IRR</th><th>Status</th><th>Keterangan Kelayakan</th></tr></thead>
@@ -611,7 +608,6 @@
             <div class="dash-card">
               <h3>
                 <span>Perlengkapan Jalan &amp; Paket PTV VISSIM</span>
-                <button type="button" id="btnDashOpenVissim" class="btn btn-teal btn-sm">Buka Ekspor VISSIM (.ZIP)</button>
                 <button type="button" id="btnDashOpenVissim" class="btn btn-teal btn-sm">Buka Menu Download (CSV / VISSIM)</button>
               </h3>
               <div class="table-wrapper" tabindex="0" role="region" aria-label="Tabel Perlengkapan Jalan">

@@ -35,7 +35,7 @@
     showLabelsDetail: false,
     showBuildings: true,
     showKrl: true,
-    showHeatmap: false,
+    showHeatmap: true,
     camPreset: "iso",
     navMode: "orbit",
     ssotMiniTab: "apill",
@@ -127,13 +127,62 @@
   /* ------------------------------------------------------------------------
      APILL 3-Leg + Pelican Signal Readout & 3D Gantry Bulb Synchronization
      ------------------------------------------------------------------------ */
-  function updatePhaseBreakdown() {
+  function syncApillControlBounds() {
     const p = window.SIM3D.Engine.computePhaseDurations(CFG);
+    CFG.cycleLen = p.cycleLen;
+    CFG.greenNorth = p.gNorth;
+    CFG.pelicanSec = p.pelican;
+    CFG.overlapEnabled = p.overlap;
+
+    const chkOverlap = document.getElementById("chkOverlap");
+    const rngCycle = document.getElementById("rngCycle");
+    const lblCycle = document.getElementById("lblCycle");
+    const rngGreenNorth = document.getElementById("rngGreenNorth");
+    const lblGreenNorth = document.getElementById("lblGreenNorth");
+    const rngPelican = document.getElementById("rngPelican");
+    const lblPelican = document.getElementById("lblPelican");
+
+    if (chkOverlap) chkOverlap.checked = CFG.overlapEnabled;
+    if (rngCycle) rngCycle.value = String(CFG.cycleLen);
+    if (lblCycle) lblCycle.textContent = `${CFG.cycleLen} det`;
+    if (rngGreenNorth) {
+      rngGreenNorth.min = String(p.minGNorth || 20);
+      rngGreenNorth.max = String(p.maxGNorth || 50);
+      rngGreenNorth.value = String(CFG.greenNorth);
+    }
+    if (lblGreenNorth) lblGreenNorth.textContent = `${CFG.greenNorth} det`;
+    if (rngPelican) rngPelican.value = String(CFG.pelicanSec);
+    if (lblPelican) lblPelican.textContent = `${CFG.pelicanSec} det`;
+    return p;
+  }
+
+  function updatePhaseBreakdown() {
+    const p = syncApillControlBounds();
+    const barEl = document.getElementById("phaseVisualBar");
+    if (barEl) {
+      const total = Math.max(1, p.cycleLen);
+      const segs = [
+        { cls: "seg-f1", lbl: `F1 ${p.gNorth}d`, val: p.gNorth, title: `Fase 1 Utara (${p.gNorth} detik)` },
+        { cls: "seg-f2", lbl: `F2 ${p.gSouth}d`, val: p.gSouth, title: `Fase 2 Selatan (${p.gSouth} detik)` },
+        { cls: "seg-f3", lbl: `F3 ${p.gEast}d`, val: p.gEast, title: `Fase 3 Siliwangi (${p.gEast} detik)` },
+        { cls: "seg-lost", lbl: `L ${p.lost}d`, val: p.lost, title: `Waktu Hilang Amber+All-Red (${p.lost} detik)` },
+      ];
+      if (p.pelican > 0) {
+        segs.push({ cls: "seg-pel", lbl: `P ${p.pelican}d`, val: p.pelican, title: `Proteksi Pelican (${p.pelican} detik)` });
+      }
+      barEl.innerHTML = segs
+        .map((s) => `<span class="phase-seg ${s.cls}" style="width:${((s.val / total) * 100).toFixed(2)}%" title="${s.title}">${s.val >= 9 ? s.lbl : ""}</span>`)
+        .join("");
+    }
     const el = document.getElementById("phaseBreakdown");
     if (!el) return;
-    el.textContent = p.overlap
-      ? `Siklus ${p.cycleLen}d (Overlap): F1 Utara+Sel.Lurus ${p.gNorth}d | F2 Sel.Penuh ${p.gSouth}d | F3 Timur ${p.gEast}d | Lost ${p.lost}d | Pelican ${p.pelican}d`
-      : `Siklus ${p.cycleLen}d (3 Fase): F1 Utara ${p.gNorth}d | F2 Selatan ${p.gSouth}d | F3 Timur ${p.gEast}d | Lost ${p.lost}d | Pelican ${p.pelican}d`;
+    const head = p.overlap
+      ? `<strong>Siklus ${p.cycleLen}d (Overlap)</strong> &middot; Sel. Lurus efektif ${p.gSouthStraight}d`
+      : `<strong>Siklus ${p.cycleLen}d (3 Fase Murni)</strong>`;
+    const detail = p.overlap
+      ? `F1 Utara+Sel.Lurus ${p.gNorth}d | F2 Sel.Penuh ${p.gSouth}d | F3 Timur ${p.gEast}d | Lost ${p.lost}d | Pelican ${p.pelican}d`
+      : `F1 Utara ${p.gNorth}d | F2 Selatan ${p.gSouth}d | F3 Timur ${p.gEast}d | Lost ${p.lost}d | Pelican ${p.pelican}d`;
+    el.innerHTML = `<div class="pb-head">${head}</div><div class="pb-detail">${detail}</div>`;
     window.SIM3D.Glossary?.decorate?.(el);
   }
 
@@ -774,11 +823,13 @@
     document.getElementById("hcImpact").textContent = `Sumber Data: ${srcList} · Dampak Skenario: ${imp?.depthText || "Kondisi Normal"}`;
 
     const hazardRefMap = {
-      GEN_01: ["bpbd_depok", "inarisk_bnpb", "bmkg_depok", "pdgj2021", "perda9_2022"],
-      GEN_02: ["bpbd_depok", "inarisk_bnpb", "bmkg_depok", "pdgj2021"],
+      GEN_01: ["bpbd_depok", "inarisk_bnpb", "bmkg_depok", "dpupr_depok", "perda9_2022"],
+      GEN_02: ["bpbd_depok", "inarisk_bnpb", "bmkg_depok", "dpupr_depok"],
       SMP_KB: ["pupr28_2015", "bpbd_depok", "inarisk_bnpb", "perda9_2022"],
-      EVAC_MED: ["bpbd_depok", "petabencana", "pedomanFs2026", "pm96"],
+      EVAC_MED: ["bpbd_depok", "petabencana", "dpupr_depok", "inarisk_bnpb"],
     };
+    const hcFoot = document.getElementById("hcFoot");
+    if (hcFoot) hcFoot.textContent = "Klik pin kebencanaan untuk fokus kamera ke zona ini";
     const hcRefsWrap = document.getElementById("hcRefsWrap");
     const hcRefsEl = document.getElementById("hcRefs");
     if (hcRefsWrap && hcRefsEl && window.SIM3D.Glossary?.renderRefLinksHtml) {
@@ -1173,7 +1224,7 @@
           worldPos: pt(94, -24, 2.4), camPos: [56, 68, 56], camTgt: [165, 0, 30],
           desc: "Penggantian water barrier menjadi median beton permanen, marka garis kuning ganda Siliwangi, teluk halte Biskita, serta normalisasi drainase Kali Baru.",
           impact: `Investasi ${invTxt} | NPV ${npvTxt} | BCR ${fmt(ek?.bcr, 2)} | IRR ${irrTxt} | MCA ${fmt(mcaVal, 2)} (#1, 20 Thn).`,
-          refs: ["pdgj2021", "pdt19", "pedomanFs2026", "pupr8"],
+          refs: ["pdgj2021", "pupr28_2015", "pdt19", "pedomanFs2026", "pupr8"],
         },
       ],
     };
@@ -1201,15 +1252,21 @@
     if (!hc || !hotspot || !anchorEl) return;
     clearTimeout(hovercardHideTimer);
     activeHoverTrigger = anchorEl;
-    document.getElementById("hcTag").textContent = `TITIK #${hotspot.num}`;
+    document.getElementById("hcTag").textContent =
+      hotspot.tag || (hotspot.num != null ? `TITIK #${hotspot.num}` : "TITIK INTERVENSI");
     document.getElementById("hcLoc").textContent = hotspot.area || "";
-    document.getElementById("hcTitle").textContent = hotspot.label || "";
+    document.getElementById("hcTitle").textContent = hotspot.title || hotspot.label || "";
     document.getElementById("hcDesc").textContent = hotspot.desc || "";
     document.getElementById("hcImpact").textContent = hotspot.impact || "";
+    const hcFoot = document.getElementById("hcFoot");
+    if (hcFoot) {
+      hcFoot.textContent = hotspot.foot || "Klik pin / tombol untuk terbang (zoom) ke lokasi ini";
+    }
     const hcRefsWrap = document.getElementById("hcRefsWrap");
     const hcRefsEl = document.getElementById("hcRefs");
     if (hcRefsWrap && hcRefsEl && window.SIM3D.Glossary?.renderRefLinksHtml) {
-      const refHtml = window.SIM3D.Glossary.renderRefLinksHtml(hotspot.refs || ["pkji2023", "pdgj2021"]);
+      const refIds = Array.isArray(hotspot.refs) ? hotspot.refs : [];
+      const refHtml = refIds.length ? window.SIM3D.Glossary.renderRefLinksHtml(refIds) : "";
       hcRefsEl.innerHTML = refHtml;
       hcRefsWrap.hidden = !refHtml;
     }
@@ -1275,17 +1332,17 @@
           ? "ramai namun masih mengalir"
           : "lancar dan tertata rapi";
 
-    const locBtn = (locId, label) => `<button type="button" class="nar-loc-link" data-loc-focus="${locId}" title="Klik untuk mengarahkan peta 3D ke ${label}">${label}</button>`;
+    const locBtn = (locId, label) => `<span role="button" tabindex="0" class="nar-loc-link" data-loc-focus="${locId}" title="Klik untuk mengarahkan peta 3D ke ${label}">${label}</span>`;
 
     const kondisiTxt =
-      `Pada <strong>Tahun ${snap.year} (${snap.periodLabel})</strong>, sekitar <strong>${mTip("volume_lhr", `${snap.simpKendHr.toLocaleString("id-ID")} kend/jam`)}</strong> melintasi ${locBtn("simpang", "Simpang 3 Margonda-Siliwangi")} ditambah <strong>${mTip("volume_lhr", `${snap.upKendHr.toLocaleString("id-ID")} kend/jam`)}</strong> dari ${locBtn("underpass", "Underpass Dewi Sartika")} (<strong>total koridor ${snap.corridorKendHr.toLocaleString("id-ID")} kend/jam</strong>). Lalu lintas simpang <strong>${flowAwam}</strong>, sementara titik pertemuan keluar Underpass depan ${locBtn("merge", "INTERAKSI SPACE")} terpantau <strong>${mergeAwam}</strong>.`;
+      `Pada <strong>Tahun ${snap.year}, ${snap.periodLabel}</strong>, sekitar <strong>${mTip("volume_lhr", `${snap.simpKendHr.toLocaleString("id-ID")}&nbsp;kend/jam`)}</strong> melintasi ${locBtn("simpang", "Simpang 3 Margonda-Siliwangi")} ditambah <strong>${mTip("volume_lhr", `${snap.upKendHr.toLocaleString("id-ID")}&nbsp;kend/jam`)}</strong> dari ${locBtn("underpass", "Underpass Dewi Sartika")} (<strong>total koridor ${snap.corridorKendHr.toLocaleString("id-ID")}&nbsp;kend/jam</strong>). Lalu lintas simpang <strong>${flowAwam}</strong>, sementara titik pertemuan keluar Underpass depan ${locBtn("merge", "INTERAKSI SPACE")} terpantau <strong>${mergeAwam}</strong>.`;
 
     const solusiMap = {
-      alt0: `<strong>Tidak ada perbaikan baru (Without Project)</strong>: lampu lalu lintas di ${locBtn("simpang", "Simpang 3")} berjalan <strong>siklus tetap 115 detik</strong> tanpa jeda khusus pejalan kaki, pembatas jalan ${locBtn("siliwangi", "Jl. Siliwangi")} masih memakai <strong>water barrier sementara</strong>, dan pertemuan lajur keluar ${locBtn("merge", "Underpass")} belum dilengkapi lajur penyatuan bertahap.`,
-      alt1: `<strong>Penataan ringan tanpa konstruksi berat (Rp1,61 M)</strong>: pemendekan siklus lampu lalu lintas ${locBtn("simpang", "Simpang 3")} menjadi <strong>100 detik (3 fase)</strong> serta pemasangan <strong>rambu larangan parkir 25 meter</strong> di mulut ${locBtn("siliwangi", "Jl. Siliwangi")} untuk menekan gangguan tepi jalan.`,
-      alt2: `<strong>Paket Rekomendasi tanpa pembebasan lahan warga (0 m2, Rp6,75 M)</strong>: penerapan <strong>ATCS Overlap 95 detik + jeda aman pejalan kaki Pelican 5 detik</strong>, penataan ${locBtn("tugu_jam", "Pulau Tugu Jam &amp; jalur belok kiri langsung")}, penyatuan lajur bergantian ${locBtn("merge", "Zipper Merge 60 meter")}, 2 teluk halte Biskita, median beton permanen ${locBtn("siliwangi", "Jl. Siliwangi")}, serta perbaikan saluran menuju ${locBtn("kalibaru", "Kali Baru")}.`,
-      alt3: `Seluruh perbaikan Alt 2 ditambah <strong>pelebaran ${locBtn("siliwangi", "Jl. Siliwangi")} menjadi 4 lajur bermedian</strong>. Namun kebutuhan <strong>pembebasan 2.200 m2 lahan pertokoan</strong> membuat biaya melonjak ke <strong>Rp52,12 M (tidak layak ekonomi untuk APBD)</strong>.`,
-      alt4: `Pembangunan ${locBtn("flyover", "jalan layang (Flyover) Utara-Selatan 550 m")} agar arus lurus Margonda-Kartini melintas bebas lampu merah. <strong>Sangat efektif meredam kemacetan jangka panjang</strong>, namun biaya <strong>Rp252,54 M</strong> direkomendasikan sebagai <strong>peta jalan pasca-2036 (APBN/KPBU)</strong>.`,
+      alt0: `<strong>Tidak ada perbaikan baru (Without Project)</strong>: lampu lalu lintas di ${locBtn("simpang", "Simpang 3")} berjalan <strong>siklus tetap 115&nbsp;detik</strong> tanpa jeda khusus pejalan kaki, pembatas jalan ${locBtn("siliwangi", "Jl. Siliwangi")} masih memakai <strong>water barrier sementara</strong>, dan pertemuan lajur keluar ${locBtn("merge", "Underpass")} belum dilengkapi lajur penyatuan bertahap.`,
+      alt1: `<strong>Penataan ringan tanpa konstruksi berat (Rp1,61&nbsp;M)</strong>: pemendekan siklus lampu lalu lintas ${locBtn("simpang", "Simpang 3")} menjadi <strong>100&nbsp;detik (3 fase)</strong> serta pemasangan <strong>rambu larangan parkir 25&nbsp;meter</strong> di mulut ${locBtn("siliwangi", "Jl. Siliwangi")} untuk menekan gangguan tepi jalan.`,
+      alt2: `<strong>Paket Rekomendasi tanpa pembebasan lahan warga (0&nbsp;m2, Rp6,75&nbsp;M)</strong>: penerapan <strong>ATCS Overlap 95&nbsp;detik + jeda aman pejalan kaki Pelican 5&nbsp;detik</strong>, penataan ${locBtn("tugu_jam", "Pulau Tugu Jam &amp; jalur belok kiri langsung")}, penyatuan lajur bergantian ${locBtn("merge", "Zipper Merge 60&nbsp;meter")}, 2 teluk halte Biskita, median beton permanen ${locBtn("siliwangi", "Jl. Siliwangi")}, serta perbaikan saluran menuju ${locBtn("kalibaru", "Kali Baru")}.`,
+      alt3: `Seluruh perbaikan Alt 2 ditambah <strong>pelebaran ${locBtn("siliwangi", "Jl. Siliwangi")} menjadi 4 lajur bermedian</strong>. Namun kebutuhan <strong>pembebasan 2.200&nbsp;m2 lahan pertokoan</strong> membuat biaya melonjak ke <strong>Rp52,12&nbsp;M (tidak layak ekonomi untuk APBD)</strong>.`,
+      alt4: `Pembangunan ${locBtn("flyover", "jalan layang (Flyover) Utara-Selatan 550&nbsp;m")} agar arus lurus Margonda-Kartini melintas bebas lampu merah. <strong>Sangat efektif meredam kemacetan jangka panjang</strong>, namun biaya <strong>Rp252,54&nbsp;M</strong> direkomendasikan sebagai <strong>peta jalan pasca-2036 (APBN/KPBU)</strong>.`,
     };
     const solusiTxt = solusiMap[sc] || solusiMap.alt2;
 
@@ -1377,11 +1434,18 @@
       flyover: { pos: [88, 128, 175], tgt: [18, 4, -22], label: "Flyover Utara-Selatan 550 m" },
     };
     box.querySelectorAll(".nar-loc-link").forEach((btn) => {
-      btn.addEventListener("click", () => {
+      const triggerFocus = () => {
         const target = locCamMap[btn.dataset.locFocus];
         if (!target) return;
         flyCameraTo(target.pos, target.tgt, 780);
         showToast(`Fokus lokasi: ${target.label}`, 3400);
+      };
+      btn.addEventListener("click", triggerFocus);
+      btn.addEventListener("keydown", (ev) => {
+        if (ev.key === "Enter" || ev.key === " ") {
+          ev.preventDefault();
+          triggerFocus();
+        }
       });
     });
   }
@@ -1497,16 +1561,20 @@
         ? `<span class="tc-pin-badge">${st.id}</span><span>${st.obs.totalKend.toLocaleString("id-ID")}</span>`
         : `<span class="tc-pin-badge">${st.id}</span>`;
       const hsCompat = {
-        tag: `Pos Survei ${st.id} (${st.priorityLabel})`,
+        tag: `POS SURVEI ${st.id} (${st.priorityLabel})`,
         area: `WGS84: ${st.lat.toFixed(6)}, ${st.lng.toFixed(6)}`,
         title: st.name,
         desc: `${st.desc} (${st.form}, ${st.crew}).`,
         impact: st.obs
           ? `Data terinput (Jam ${String(st.obs.hour).padStart(2, "0")}:00): ${st.obs.totalKend.toLocaleString("id-ID")} kend/jam (SM ${st.obs.sm}, MP ${st.obs.mp}, AU ${st.obs.au}, KB ${st.obs.kb}, Bus ${st.obs.bus}).`
           : "Klik pin untuk fokus lokasi di 3D & membuka form input survei pada pos ini.",
+        refs: ["pkji2023", "pedomanFs2026"],
+        foot: "Klik pin pos survei untuk terbang ke lokasi & buka form input",
       };
       btn.addEventListener("pointerenter", () => showHotspotHovercard(hsCompat, btn));
       btn.addEventListener("pointerleave", () => hideHotspotHovercard(false));
+      btn.addEventListener("focus", () => showHotspotHovercard(hsCompat, btn));
+      btn.addEventListener("blur", () => hideHotspotHovercard(false));
       btn.addEventListener("click", () => {
         hideHotspotHovercard(true);
         focusTcStation(st.id, true);
@@ -1628,14 +1696,18 @@
       btn.setAttribute("aria-label", `CCTV ${cam.name}`);
       btn.innerHTML = `<span class="cctv-pin-dot"></span><span>&#128249; ${cam.name}</span>`;
       const hsCompat = {
-        tag: `CCTV Dishub Depok (${cam.portalStatus === "online" ? "Portal Online" : "Portal Offline"})`,
+        tag: `CCTV DISHUB DEPOK (${cam.portalStatus === "online" ? "PORTAL ONLINE" : "PORTAL OFFLINE"})`,
         area: `Jarak ${cam.distKm.toFixed(2).replace(".", ",")} km · ${cam.lat.toFixed(5)}, ${cam.lng.toFixed(5)}`,
         title: cam.name,
-        desc: `Lokasi: ${cam.area}. Sumber resmi portal https://dishub.depok.go.id/cctv.`,
-        impact: "Klik pin kamera untuk membuka popup siaran langsung HLS & portal resmi Dishub Depok.",
+        desc: `Lokasi: ${cam.area}. Kamera pemantauan lalu lintas resmi Dinas Perhubungan Kota Depok.`,
+        impact: "Klik pin kamera untuk membuka pemutar siaran langsung HLS & halaman resmi Dishub Depok.",
+        refs: ["dishub_depok"],
+        foot: "Klik pin kamera untuk membuka popup siaran CCTV Dishub Depok",
       };
       btn.addEventListener("pointerenter", () => showHotspotHovercard(hsCompat, btn));
       btn.addEventListener("pointerleave", () => hideHotspotHovercard(false));
+      btn.addEventListener("focus", () => showHotspotHovercard(hsCompat, btn));
+      btn.addEventListener("blur", () => hideHotspotHovercard(false));
       btn.addEventListener("click", () => {
         hideHotspotHovercard(true);
         openCctvModal(cam.id);
@@ -1907,13 +1979,6 @@
     }
     renderer.shadowMap.needsUpdate = true;
 
-    document.getElementById("chkOverlap").checked = CFG.overlapEnabled;
-    document.getElementById("rngCycle").value = CFG.cycleLen;
-    document.getElementById("lblCycle").textContent = `${CFG.cycleLen} det`;
-    document.getElementById("rngGreenNorth").value = CFG.greenNorth;
-    document.getElementById("lblGreenNorth").textContent = `${CFG.greenNorth} det`;
-    document.getElementById("rngPelican").value = CFG.pelicanSec;
-    document.getElementById("lblPelican").textContent = `${CFG.pelicanSec} det`;
     document.getElementById("rngFriction").value = CFG.frictionPct;
     document.getElementById("lblFriction").textContent = `${CFG.frictionPct}%`;
     updatePhaseBreakdown();
@@ -2182,10 +2247,38 @@
 
     document.querySelectorAll(".btn-cam").forEach((btn) => btn.addEventListener("click", () => setCameraPreset(btn.dataset.cam, true)));
 
-    document.getElementById("chkOverlap").addEventListener("change", (e) => { CFG.overlapEnabled = e.target.checked; updatePhaseBreakdown(); });
-    document.getElementById("rngCycle").addEventListener("input", (e) => { CFG.cycleLen = parseInt(e.target.value, 10); document.getElementById("lblCycle").textContent = `${CFG.cycleLen} det`; updatePhaseBreakdown(); });
-    document.getElementById("rngGreenNorth").addEventListener("input", (e) => { CFG.greenNorth = parseInt(e.target.value, 10); document.getElementById("lblGreenNorth").textContent = `${CFG.greenNorth} det`; updatePhaseBreakdown(); });
-    document.getElementById("rngPelican").addEventListener("input", (e) => { CFG.pelicanSec = parseInt(e.target.value, 10); document.getElementById("lblPelican").textContent = `${CFG.pelicanSec} det`; updatePhaseBreakdown(); });
+    document.getElementById("chkOverlap").addEventListener("change", (e) => {
+      CFG.overlapEnabled = e.target.checked;
+      updatePhaseBreakdown();
+      updateSignalVisuals();
+    });
+    document.getElementById("rngCycle").addEventListener("input", (e) => {
+      CFG.cycleLen = parseInt(e.target.value, 10);
+      updatePhaseBreakdown();
+      updateSignalVisuals();
+    });
+    document.getElementById("rngGreenNorth").addEventListener("input", (e) => {
+      CFG.greenNorth = parseInt(e.target.value, 10);
+      updatePhaseBreakdown();
+      updateSignalVisuals();
+    });
+    document.getElementById("rngPelican").addEventListener("input", (e) => {
+      CFG.pelicanSec = parseInt(e.target.value, 10);
+      updatePhaseBreakdown();
+      updateSignalVisuals();
+    });
+    document.getElementById("btnResetApill")?.addEventListener("click", () => {
+      const sig = window.SIM3D.SSOT?.getScenarioSignalDesign?.(CFG.scenario);
+      if (sig) {
+        CFG.cycleLen = Number(sig.cycle_s);
+        CFG.greenNorth = Number(sig.gNorth);
+        CFG.pelicanSec = Number(sig.pelican);
+        CFG.overlapEnabled = Boolean(sig.overlap);
+      }
+      updatePhaseBreakdown();
+      updateSignalVisuals();
+      showToast(`Pengaturan APILL & Pelican dikembalikan ke desain SSOT (${CFG.scenario.toUpperCase()}).`, 3200);
+    });
     document.getElementById("rngVolScale").addEventListener("input", (e) => {
       CFG.volScale = parseFloat(e.target.value);
       document.getElementById("lblVolScale").textContent = `${CFG.volScale.toFixed(2).replace(".", ",")}x`;
