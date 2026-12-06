@@ -363,17 +363,109 @@
     setTimeout(() => URL.revokeObjectURL(url), 1500);
   }
 
+  function buildTelemetryCsv(telemetryHistory) {
+    const cols = ["t", "active", "throughput", "speed", "delay", "qSimpang", "qMerge", "los"];
+    const rows = Array.isArray(telemetryHistory) ? telemetryHistory : [];
+    return [cols.join(","), ...rows.map((r) => cols.map((c) => r[c] ?? "").join(","))].join("\n");
+  }
+
+  function buildSsotSummaryCsv() {
+    const ssot = window.SIM3D.SSOT.ssot || {};
+    const proj = ssot.proyeksi || [];
+    const ek = ssot.ekonomi || [];
+    const norm = (s) => (window.SIM3D.SSOT?.normalizeConsultantLabel ? window.SIM3D.SSOT.normalizeConsultantLabel(s) : String(s || ""));
+    const merged = proj.map((p, idx) => {
+      const e = idx > 0 ? ek[idx - 1] || {} : {};
+      return {
+        skenario: norm(p.skenario),
+        dj_2026: p.dj_2026 ?? "",
+        dj_2031: p.dj_2031 ?? "",
+        dj_2036: p.dj_2036 ?? "",
+        dj_2041: p.dj_2041 ?? "",
+        dj_2046: p.dj_2046 ?? "",
+        los_2026: p.los_2026 ?? "",
+        los_2046: p.los_2046 ?? "",
+        investasi_rp: e.investasi ?? 0,
+        npv_rp: e.npv ?? 0,
+        bcr: e.bcr ?? "",
+        irr_pct: e.irr_pct ?? "",
+        status_ekonomi: e.status ?? "BASELINE",
+      };
+    });
+    return toCsv(merged);
+  }
+
+  function getSelectedDownloadFormat() {
+    const checked = document.querySelector('#vissimDialog input[name="downloadFormat"]:checked');
+    return checked ? checked.value : "both";
+  }
+
+  function updateDownloadDialogPreview(cfg) {
+    const fmt = getSelectedDownloadFormat();
+    const heading = document.getElementById("dlFilesHeading");
+    const listEl = document.getElementById("dlFilesList");
+    const btnCsv = document.getElementById("btnDownloadCsvOnly");
+    const btnInpx = document.getElementById("btnDownloadInpxOnly");
+    const btnMain = document.getElementById("btnDownloadVissimZip");
+    const inpxName = `simpang_margonda_siliwangi_${cfg.scenario}_${cfg.year}.inpx`;
+
+    document.querySelectorAll("#vissimDialog .dl-opt-card").forEach((card) => {
+      const inp = card.querySelector('input[type="radio"]');
+      card.classList.toggle("is-selected", Boolean(inp?.checked));
+    });
+
+    const csvItems = [
+      `<li><code>telemetri_simulasi_live.csv</code> : Rekaman telemetri simulasi berjalan (kendaraan aktif, throughput, kecepatan, tundaan, antrean, LOS)</li>`,
+      `<li><code>vissim_hourly_profile.csv</code> : Profil arus lalu lintas 24 jam (SM, MP, AU, Bus, KB, Total Kend &amp; SMP)</li>`,
+      `<li><code>vissim_turning_volumes.csv</code> : Matriks pergerakan belok (BKi, Lurus, BKa) 3 kaki simpang + Underpass Dewi Sartika</li>`,
+      `<li><code>ringkasan_kinerja_ssot_20thn.csv</code> : Ringkasan proyeksi kinerja 20 tahun (2026-2046) &amp; kelayakan ekonomi SSOT</li>`,
+    ];
+    const vissimItems = [
+      `<li><code id="vissimInpxFilename">${xmlEsc(inpxName)}</code> : Jaringan XML lengkap PTV VISSIM (Simpang 3 + Underpass + Merge Nose, 5 golongan, APILL + Pelican, Wiedemann-74)</li>`,
+      `<li><code>vissim_network_spec.json</code> : Spesifikasi parameter teknis, multi-seed, dan target kalibrasi GEH &lt; 5,0</li>`,
+      `<li><code>README_IMPOR_VISSIM.txt</code> : Panduan praktis membuka file dan menjalankan simulasi di PTV VISSIM</li>`,
+    ];
+
+    if (fmt === "csv") {
+      if (heading) heading.textContent = "Isi Unduhan Data CSV (.ZIP)";
+      if (listEl) listEl.innerHTML = csvItems.join("");
+      if (btnCsv) btnCsv.hidden = false;
+      if (btnInpx) btnInpx.hidden = true;
+      if (btnMain) btnMain.textContent = "Unduh Paket Data CSV (.ZIP)";
+    } else if (fmt === "vissim") {
+      if (heading) heading.textContent = "Isi Paket Format PTV VISSIM (.ZIP)";
+      if (listEl) listEl.innerHTML = [
+        vissimItems[0],
+        csvItems[1],
+        csvItems[2],
+        vissimItems[1],
+        vissimItems[2],
+      ].join("");
+      if (btnCsv) btnCsv.hidden = true;
+      if (btnInpx) btnInpx.hidden = false;
+      if (btnMain) btnMain.textContent = "Unduh Paket PTV VISSIM (.ZIP)";
+    } else {
+      if (heading) heading.textContent = "Isi Paket Lengkap CSV + PTV VISSIM (.ZIP)";
+      if (listEl) listEl.innerHTML = [vissimItems[0], ...csvItems, vissimItems[1], vissimItems[2]].join("");
+      if (btnCsv) btnCsv.hidden = false;
+      if (btnInpx) btnInpx.hidden = false;
+      if (btnMain) btnMain.textContent = "Unduh Keduanya (CSV + VISSIM .ZIP)";
+    }
+    window.SIM3D.Glossary?.decorate?.(listEl);
+  }
+
+  let _lastDialogCfg = null;
+  let _dialogRadioBound = false;
+
   function openDialog(cfg) {
     const dlg = document.getElementById("vissimDialog");
     const grid = document.getElementById("vissimSummaryGrid");
-    const fnEl = document.getElementById("vissimInpxFilename");
     if (!dlg || !grid) return;
 
+    _lastDialogCfg = cfg;
     const p = window.SIM3D.Engine.computePhaseDurations(cfg);
     const demandSimp = Math.round(window.SIM3D.SSOT.getEffectiveDemandRate(cfg.year, cfg.period, cfg.volScale));
     const demandUp = Math.round(window.SIM3D.SSOT.getUnderpassDemandRate(cfg.year, cfg.period, cfg.volScale));
-    const inpxName = `simpang_margonda_siliwangi_${cfg.scenario}_${cfg.year}.inpx`;
-    if (fnEl) fnEl.textContent = inpxName;
 
     grid.innerHTML = `
       <div class="vissim-stat"><span>Skenario &amp; Tahun</span><strong>${cfg.scenario.toUpperCase()} - Tahun ${cfg.year} (${cfg.period.toUpperCase()})</strong></div>
@@ -382,11 +474,35 @@
       <div class="vissim-stat"><span>Pelican &amp; Car-Following</span><strong>Pelican ${p.pelican}d | Wiedemann-74</strong></div>
     `;
 
+    if (!_dialogRadioBound) {
+      _dialogRadioBound = true;
+      dlg.querySelectorAll('input[name="downloadFormat"]').forEach((inp) => {
+        inp.addEventListener("change", () => {
+          if (_lastDialogCfg) updateDownloadDialogPreview(_lastDialogCfg);
+        });
+      });
+    }
+
+    updateDownloadDialogPreview(cfg);
     window.SIM3D.Glossary?.decorate?.(dlg);
     dlg.showModal();
   }
 
-  function buildPackageFiles(cfg) {
+  function buildCsvFiles(cfg, telemetryHistory) {
+    const ssot = window.SIM3D.SSOT.ssot || {};
+    return {
+      zipName: `Data_CSV_MargondaSiliwangi_${cfg.scenario}_${cfg.year}.zip`,
+      telemetryName: `telemetri_margonda_siliwangi_${cfg.scenario}_${cfg.year}.csv`,
+      files: [
+        { name: "telemetri_simulasi_live.csv", content: buildTelemetryCsv(telemetryHistory) },
+        { name: "vissim_hourly_profile.csv", content: toCsv(ssot.hourly_24h || []) },
+        { name: "vissim_turning_volumes.csv", content: toCsv(ssot.turning || []) },
+        { name: "ringkasan_kinerja_ssot_20thn.csv", content: buildSsotSummaryCsv() },
+      ],
+    };
+  }
+
+  function buildPackageFiles(cfg, telemetryHistory = null) {
     const ssot = window.SIM3D.SSOT.ssot || {};
     const meta = window.SIM3D.SSOT.meta || {};
     const inpxName = `simpang_margonda_siliwangi_${cfg.scenario}_${cfg.year}.inpx`;
@@ -421,24 +537,62 @@
       2
     );
 
+    const files = [
+      { name: inpxName, content: buildInpxXml(cfg) },
+      { name: "vissim_hourly_profile.csv", content: toCsv(ssot.hourly_24h || []) },
+      { name: "vissim_turning_volumes.csv", content: toCsv(ssot.turning || []) },
+      { name: "vissim_network_spec.json", content: specJson },
+      { name: "README_IMPOR_VISSIM.txt", content: buildReadme(cfg, inpxName) },
+    ];
+
+    if (telemetryHistory !== null) {
+      files.splice(1, 0, { name: "telemetri_simulasi_live.csv", content: buildTelemetryCsv(telemetryHistory) });
+      files.splice(4, 0, { name: "ringkasan_kinerja_ssot_20thn.csv", content: buildSsotSummaryCsv() });
+    }
+
     return {
       inpxName,
-      zipName: `PTV_VISSIM_MargondaSiliwangi_${cfg.scenario}_${cfg.year}.zip`,
-      files: [
-        { name: inpxName, content: buildInpxXml(cfg) },
-        { name: "vissim_hourly_profile.csv", content: toCsv(ssot.hourly_24h || []) },
-        { name: "vissim_turning_volumes.csv", content: toCsv(ssot.turning || []) },
-        { name: "vissim_network_spec.json", content: specJson },
-        { name: "README_IMPOR_VISSIM.txt", content: buildReadme(cfg, inpxName) },
-      ],
+      zipName: telemetryHistory !== null
+        ? `Paket_Lengkap_CSV_VISSIM_MargondaSiliwangi_${cfg.scenario}_${cfg.year}.zip`
+        : `PTV_VISSIM_MargondaSiliwangi_${cfg.scenario}_${cfg.year}.zip`,
+      files,
     };
   }
 
-  function exportZipPackage(cfg) {
-    const pkg = buildPackageFiles(cfg);
+  function exportCsvTelemetryOnly(cfg, telemetryHistory) {
+    const csv = buildTelemetryCsv(telemetryHistory);
+    const fn = `telemetri_margonda_siliwangi_${cfg.scenario}_${cfg.year}.csv`;
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    triggerDownload(blob, fn);
+    return { fileName: fn, sizeBytes: blob.size };
+  }
+
+  function exportCsvBundleZip(cfg, telemetryHistory) {
+    const pkg = buildCsvFiles(cfg, telemetryHistory);
     const blob = buildZipBlob(pkg.files);
     triggerDownload(blob, pkg.zipName);
     return { zipName: pkg.zipName, fileCount: pkg.files.length, sizeBytes: blob.size };
+  }
+
+  function exportZipPackage(cfg) {
+    const pkg = buildPackageFiles(cfg, null);
+    const blob = buildZipBlob(pkg.files);
+    triggerDownload(blob, pkg.zipName);
+    return { zipName: pkg.zipName, fileCount: pkg.files.length, sizeBytes: blob.size };
+  }
+
+  function exportCombinedZip(cfg, telemetryHistory) {
+    const pkg = buildPackageFiles(cfg, telemetryHistory || []);
+    const blob = buildZipBlob(pkg.files);
+    triggerDownload(blob, pkg.zipName);
+    return { zipName: pkg.zipName, fileCount: pkg.files.length, sizeBytes: blob.size };
+  }
+
+  function exportSelectedFormat(cfg, telemetryHistory) {
+    const fmt = getSelectedDownloadFormat();
+    if (fmt === "csv") return { format: "csv", ...exportCsvBundleZip(cfg, telemetryHistory) };
+    if (fmt === "vissim") return { format: "vissim", ...exportZipPackage(cfg) };
+    return { format: "both", ...exportCombinedZip(cfg, telemetryHistory) };
   }
 
   function exportInpxOnly(cfg) {
@@ -450,10 +604,19 @@
 
   window.SIM3D.VissimExporter = {
     openDialog,
+    updateDownloadDialogPreview,
+    getSelectedDownloadFormat,
     buildInpxXml,
+    buildTelemetryCsv,
+    buildSsotSummaryCsv,
+    buildCsvFiles,
     buildPackageFiles,
     buildZipBlob,
+    exportCsvTelemetryOnly,
+    exportCsvBundleZip,
     exportZipPackage,
+    exportCombinedZip,
+    exportSelectedFormat,
     exportInpxOnly,
   };
 })();

@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="color-scheme" content="light dark" />
   <script>
     try {
@@ -114,16 +114,27 @@
         </div>
 
         <div class="header-actions">
+          <button id="btnMobileLeft" type="button" class="btn btn-neu mobile-drawer-btn" aria-expanded="false" aria-controls="leftPanel" title="Buka panel kontrol simulasi">
+            <span>Kontrol</span>
+          </button>
+          <button id="btnMobileRight" type="button" class="btn btn-neu mobile-drawer-btn" aria-expanded="false" aria-controls="rightPanel" title="Buka panel telemetri & benchmark">
+            <span>Telemetri</span>
+          </button>
           <button id="btnDashboard" type="button" class="btn btn-accent" aria-expanded="false" aria-controls="dashboardDrawer">
             <span class="btn-ic" aria-hidden="true">&#9636;</span>
             <span>Mini Dashboard</span>
           </button>
-          <button id="btnDataSync" type="button" class="btn btn-neu" title="Pembaruan Data SSOT & Input Traffic Counting">
+          <button id="btnDataSync" type="button" class="btn btn-neu" title="Pembaruan Data SSOT & Input Traffic Counting" hidden>
             <span class="sync-dot" id="headerSyncDot"></span>
             <span>Data &amp; TC</span>
           </button>
-          <button id="btnVissimExport" type="button" class="btn btn-teal" title="Unduh paket file siap-buka untuk PTV VISSIM">
-            <span>Ekspor VISSIM</span>
+          <button id="btnVissimExport" type="button" class="btn btn-teal" title="Unduh Data CSV, Format PTV VISSIM, atau Keduanya">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="7 10 12 15 17 10"></polyline>
+              <line x1="12" y1="15" x2="12" y2="3"></line>
+            </svg>
+            <span>Download</span>
           </button>
           <button id="btnStartTour" type="button" class="btn btn-neu" title="Buka Panduan Tur Interaktif">
             <span>Tur</span>
@@ -152,6 +163,10 @@
     <main class="workspace" id="mainWorkspace">
       <!-- Left Panel -->
       <aside class="panel panel-left" id="leftPanel">
+        <div class="mobile-drawer-head">
+          <strong>Kontrol Simulasi 3D</strong>
+          <button type="button" class="btn btn-neu btn-sm mobile-drawer-close" aria-label="Tutup panel kontrol">&times; Tutup</button>
+        </div>
         <div class="panel-section" id="tourTargetCamera">
           <div class="sec-head">
             <h2>Preset Kamera 3D</h2>
@@ -226,38 +241,38 @@
         <div class="panel-section">
           <div class="sec-head">
             <h2>Komposisi Golongan &amp; Lapisan</h2>
-            <button type="button" class="info-btn" data-tip-title="Komposisi Live 3D & Lapisan Koridor" data-tip="Menampilkan persentase dan jumlah kendaraan aktif 5 golongan secara langsung di layar 3D beserta acuan SSOT, serta pengaturan lapisan citra satelit, pin survei TC, CCTV Dishub, bangunan OSM, dan KRL." aria-label="Informasi Komposisi dan Lapisan">i</button>
+            <button type="button" class="info-btn" data-tip-title="Komposisi Live 3D & Lapisan Koridor" data-tip="Menampilkan persentase dan jumlah kendaraan aktif 5 golongan secara langsung di layar 3D beserta acuan SSOT, serta pengaturan lapisan citra satelit, CCTV Dishub, kebencanaan, bangunan 3D, dan KRL." aria-label="Informasi Komposisi dan Lapisan">i</button>
           </div>
           <div class="legend-mini legend-live" id="vehicleLegend" aria-label="Komposisi Golongan Kendaraan Live 3D">
             <div class="leg-head-row">
-              <span>Golongan Kendaraan Live 3D</span>
-              <span class="leg-sub-tag" id="legLiveBadge">Live / Acuan SSOT</span>
+              <span>Golongan Live 3D</span>
+              <span class="leg-sub-tag" id="legLiveBadge">Live / Acuan <abbr class="abbr-term" tabindex="0" data-abbr="SSOT">SSOT</abbr></span>
             </div>
             <div class="leg-item">
-              <div class="leg-row"><span><span class="dot sm"></span>Sepeda Motor</span><strong id="legSm">-</strong></div>
+              <div class="leg-row"><span class="leg-name"><span class="dot sm"></span>Sepeda Motor</span><strong id="legSm">-</strong></div>
               <div class="leg-bar"><span id="legBarSm" class="leg-fill sm" style="width:55%"></span></div>
             </div>
             <div class="leg-item">
-              <div class="leg-row"><span><span class="dot mp"></span>Mobil Pribadi / MPV</span><strong id="legMp">-</strong></div>
+              <div class="leg-row"><span class="leg-name"><span class="dot mp"></span>Mobil / MPV</span><strong id="legMp">-</strong></div>
               <div class="leg-bar"><span id="legBarMp" class="leg-fill mp" style="width:35%"></span></div>
             </div>
             <div class="leg-item">
-              <div class="leg-row"><span><span class="dot au"></span>Angkot Biru Depok</span><strong id="legAu">-</strong></div>
+              <div class="leg-row"><span class="leg-name"><span class="dot au"></span>Angkot Biru</span><strong id="legAu">-</strong></div>
               <div class="leg-bar"><span id="legBarAu" class="leg-fill au" style="width:6%"></span></div>
             </div>
             <div class="leg-item">
-              <div class="leg-row"><span><span class="dot kb"></span>Truk / Kend. Berat</span><strong id="legKb">-</strong></div>
+              <div class="leg-row"><span class="leg-name"><span class="dot kb"></span>Truk / Kend. Berat</span><strong id="legKb">-</strong></div>
               <div class="leg-bar"><span id="legBarKb" class="leg-fill kb" style="width:3.8%"></span></div>
             </div>
             <div class="leg-item">
-              <div class="leg-row"><span><span class="dot bus"></span>Bus Biskita Trans Depok</span><strong id="legBus">-</strong></div>
+              <div class="leg-row"><span class="leg-name"><span class="dot bus"></span>Bus Biskita</span><strong id="legBus">-</strong></div>
               <div class="leg-bar"><span id="legBarBus" class="leg-fill bus" style="width:0.2%"></span></div>
             </div>
           </div>
           <label class="toggle-row"><input type="checkbox" id="chkSatellite" checked /><span>Citra Satelit</span></label>
           <label class="toggle-row"><input type="checkbox" id="chkAutoZoomScenario" checked /><span>Auto-Zoom Lokasi saat Ganti Skenario</span></label>
           <label class="toggle-row"><input type="checkbox" id="chkScenarioHotspots" checked /><span>Pin Hotspot Perubahan Skenario 3D</span></label>
-          <label class="toggle-row"><input type="checkbox" id="chkTcPins" checked /><span>Titik Survei Lalu Lintas (TC-01..TC-10)</span></label>
+          <label class="toggle-row" id="rowTcPins" hidden><input type="checkbox" id="chkTcPins" /><span>Titik Survei Lalu Lintas (TC-01..TC-10)</span></label>
           <label class="toggle-row"><input type="checkbox" id="chkCctvPins" checked /><span>Pin Kamera CCTV Dishub Depok</span></label>
           <label class="toggle-row"><input type="checkbox" id="chkDirectionSigns" checked /><span>Penunjuk Arah Jalan</span></label>
           <label class="toggle-row"><input type="checkbox" id="chkDisasterLayer" /><span>Zona Kebencanaan &amp; Genangan</span></label>
@@ -303,7 +318,7 @@
         <div id="directionLayer" class="hotspot-layer" aria-label="Penunjuk Arah Koridor Jalan"></div>
         <div id="hazardPinLayer" class="hotspot-layer" aria-label="Pin Informasi Sumber Data Kebencanaan"></div>
         <div id="hotspotLayer" class="hotspot-layer" aria-label="Pin Titik Intervensi Skenario"></div>
-        <div id="tcPinLayer" class="hotspot-layer" aria-label="Pin Lokasi Pos Survei Traffic Counting"></div>
+        <div id="tcPinLayer" class="hotspot-layer" aria-label="Pin Lokasi Pos Survei Traffic Counting" hidden></div>
         <div id="cctvPinLayer" class="hotspot-layer" aria-label="Pin Lokasi Kamera CCTV Dishub Depok"></div>
 
         <!-- Panel Collapse Handles -->
@@ -424,6 +439,10 @@
 
       <!-- Right Panel: Telemetry & SSOT Benchmark -->
       <aside class="panel panel-right" id="rightPanel">
+        <div class="mobile-drawer-head">
+          <strong>Telemetri &amp; Benchmark SSOT</strong>
+          <button type="button" class="btn btn-neu btn-sm mobile-drawer-close" aria-label="Tutup panel telemetri">&times; Tutup</button>
+        </div>
         <div class="panel-section" id="tourTargetTelemetry">
           <div class="sec-head">
             <h2>Telemetri Simulasi Langsung</h2>
@@ -485,11 +504,17 @@
           <div id="ssotBox" class="ssot-box">Memuat data SSOT...</div>
         </div>
 
-        <div class="panel-section actions-row" id="tourTargetExports">
-          <button id="btnExportCsv" type="button" class="btn btn-neu">Ekspor CSV</button>
-          <button id="btnSnapshot" type="button" class="btn btn-primary">Simpan PNG 3D</button>
+        <div class="panel-section actions-row actions-single" id="tourTargetExports">
+          <button id="btnSnapshot" type="button" class="btn btn-primary" title="Tangkap gambar tampilan 3D saat ini dalam format PNG">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+              <circle cx="12" cy="13" r="4"></circle>
+            </svg>
+            <span>Capture Visual</span>
+          </button>
         </div>
       </aside>
+      <div id="drawerBackdrop" class="drawer-backdrop" hidden></div>
     </main>
   </div>
 
@@ -689,12 +714,12 @@
     </div>
   </dialog>
 
-  <!-- Modal Dialog: PTV VISSIM Exporter -->
+  <!-- Modal Dialog: Unified Download Center (CSV, PTV VISSIM, or Both) -->
   <dialog id="vissimDialog" class="neu-dialog" closedby="any" aria-labelledby="vissimDialogTitle">
     <div class="dialog-head">
       <div class="dialog-title-wrap">
-        <h1 id="vissimDialogTitle">Ekspor Paket Siap-Buka PTV VISSIM</h1>
-        <button type="button" class="info-btn" data-tip-title="Paket Kompatibel PTV VISSIM" data-tip="Menghasilkan berkas jaringan XML .inpx valid (Links 3 Kaki + Underpass Dewi Sartika + Connector Merge Nose, Vehicle Compositions 5 golongan, Routing Decisions, Signal Controller 3 Fase/Overlap + Pelican 5d, & Wiedemann-74) beserta CSV dan panduan impor." aria-label="Info Ekspor VISSIM">i</button>
+        <h1 id="vissimDialogTitle">Download Data &amp; Paket Simulasi</h1>
+        <button type="button" class="info-btn" data-tip-title="Pusat Unduhan Data CSV & PTV VISSIM" data-tip="Unduh Data CSV (telemetri simulasi live, profil arus 24 jam, matriks belok, dan ringkasan kinerja SSOT), paket siap-buka PTV VISSIM (.inpx XML + JSON + panduan), atau keduanya sekaligus dalam satu berkas ZIP." aria-label="Info Menu Download">i</button>
       </div>
       <form method="dialog">
         <button type="submit" class="btn btn-neu btn-sm" aria-label="Tutup dialog">&times;</button>
@@ -703,22 +728,50 @@
 
     <div class="dialog-body">
       <p class="dialog-lead">
-        Paket file dibangkitkan langsung dari parameter simulasi aktif saat ini sehingga dapat segera dibuka di <strong>PTV VISSIM</strong> (v2022–v2025) untuk validasi lanjutan maupun kalibrasi GEH.
+        Pilih format unduhan sesuai kebutuhan analisis Anda berdasarkan parameter skenario, tahun, dan periode yang sedang aktif di simulasi 3D.
       </p>
       <div class="vissim-summary-grid" id="vissimSummaryGrid"></div>
+
+      <fieldset class="download-options-group">
+        <legend>Pilih Format Unduhan</legend>
+        <label class="dl-opt-card" for="dlOptCsv">
+          <input type="radio" id="dlOptCsv" name="downloadFormat" value="csv" />
+          <div class="dl-opt-body">
+            <strong>Data CSV (Telemetri &amp; Profil Arus)</strong>
+            <span>Berkas tabel CSV siap olah Excel: telemetri simulasi live, profil arus 24 jam, matriks pergerakan belok, dan ringkasan kinerja SSOT 20 tahun.</span>
+          </div>
+        </label>
+        <label class="dl-opt-card" for="dlOptVissim">
+          <input type="radio" id="dlOptVissim" name="downloadFormat" value="vissim" />
+          <div class="dl-opt-body">
+            <strong>Format Software PTV VISSIM (.INPX / .ZIP)</strong>
+            <span>Jaringan XML valid PTV VISSIM (v2022-v2025) lengkap 3 kaki simpang + Underpass Dewi Sartika + Merge Nose, APILL + Pelican, Wiedemann-74, spesifikasi JSON, dan panduan impor.</span>
+          </div>
+        </label>
+        <label class="dl-opt-card is-selected" for="dlOptBoth">
+          <input type="radio" id="dlOptBoth" name="downloadFormat" value="both" checked />
+          <div class="dl-opt-body">
+            <strong>Keduanya (Paket Lengkap CSV + PTV VISSIM .ZIP)</strong>
+            <span>Satu paket terpadu berisi seluruh berkas Data CSV dan seluruh berkas siap-buka PTV VISSIM sekaligus.</span>
+          </div>
+        </label>
+      </fieldset>
+
       <div class="vissim-files-list">
-        <h3>Isi Paket Unduhan (.ZIP)</h3>
-        <ul>
-          <li><code id="vissimInpxFilename">simpang_margonda_siliwangi_alt2_2026.inpx</code> : Jaringan XML lengkap (Simpang 3 Margonda-Siliwangi + Underpass Dewi Sartika + Merge Nose, 5 golongan, APILL + Pelican, Wiedemann-74)</li>
+        <h3 id="dlFilesHeading">Isi Paket Unduhan (.ZIP)</h3>
+        <ul id="dlFilesList">
+          <li><code id="vissimInpxFilename">simpang_margonda_siliwangi_alt2_2026.inpx</code> : Jaringan XML lengkap PTV VISSIM (Simpang 3 + Underpass + Merge Nose, 5 golongan, APILL + Pelican, Wiedemann-74)</li>
+          <li><code>telemetri_simulasi_live.csv</code> : Rekaman telemetri simulasi berjalan (kendaraan aktif, throughput, kecepatan, tundaan, antrean, LOS)</li>
           <li><code>vissim_hourly_profile.csv</code> : Profil arus lalu lintas 24 jam (SM, MP, AU, Bus, KB, Total Kend &amp; SMP)</li>
           <li><code>vissim_turning_volumes.csv</code> : Matriks pergerakan belok (BKi, Lurus, BKa) 3 kaki simpang + Underpass Dewi Sartika</li>
-          <li><code>vissim_network_spec.json</code> : Spesifikasi parameter teknis, multi-seed, dan target kalibrasi GEH &lt; 5,0</li>
-          <li><code>README_IMPOR_VISSIM.txt</code> : Panduan praktis membuka file dan menjalankan simulasi di PTV VISSIM</li>
+          <li><code>ringkasan_kinerja_ssot_20thn.csv</code> : Ringkasan proyeksi kinerja 20 tahun (2026-2046) &amp; kelayakan ekonomi SSOT</li>
+          <li><code>vissim_network_spec.json</code> &amp; <code>README_IMPOR_VISSIM.txt</code> : Spesifikasi parameter teknis (GEH &lt; 5,0) &amp; panduan impor</li>
         </ul>
       </div>
       <div class="dialog-footer-actions">
+        <button type="button" id="btnDownloadCsvOnly" class="btn btn-neu">Unduh .CSV Telemetri Saja</button>
         <button type="button" id="btnDownloadInpxOnly" class="btn btn-neu">Unduh .INPX Saja</button>
-        <button type="button" id="btnDownloadVissimZip" class="btn btn-teal">Unduh Paket Lengkap PTV VISSIM (.ZIP)</button>
+        <button type="button" id="btnDownloadVissimZip" class="btn btn-teal">Unduh Paket Sekarang</button>
       </div>
     </div>
   </dialog>

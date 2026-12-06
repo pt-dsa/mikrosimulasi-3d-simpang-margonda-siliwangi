@@ -471,6 +471,32 @@
       const alt2 = ek[1] || {};
       const minBcr = sens.length ? Math.min(...sens.map((s) => s.bcr)) : 2.15;
 
+      const buildEconReason = (e, idx) => {
+        const pvB = fmtRpM(e.pv_biaya);
+        const pvM = fmtRpM(e.pv_manfaat);
+        const npvS = fmtRpM(e.npv);
+        const bcrS = fmtId(e.bcr, 2);
+        const irrS = `${fmtId(e.irr_pct, 1)}%`;
+        const isLayak = Number(e.bcr) >= 1 && Number(e.npv) > 0;
+        let shortTxt = "";
+        if (idx === 0) {
+          shortTxt = `Investasi rendah (${fmtRpM(e.investasi)}, 0 m2 lahan); PV Manfaat (${pvM}) > PV Biaya (${pvB}), memenuhi NPV > 0, BCR > 1,0, & IRR > SDR 10%, namun belum mengatasi titik merge Underpass.`;
+        } else if (idx === 1) {
+          shortTxt = `Tanpa pembebasan lahan (0 m2, ${fmtRpM(e.investasi)}); PV Manfaat (${pvM}) hampir 3x PV Biaya (${pvB}) menghasilkan NPV tertinggi (+${npvS}) & tahan 6/6 uji sensitivitas.`;
+        } else if (idx === 2) {
+          shortTxt = `Terbebani biaya pembebasan lahan CBD 2.200 m2 (${fmtRpM(e.investasi)}); PV Biaya (${pvB}) jauh melampaui PV Manfaat (${pvM}) sehingga NPV negatif, BCR < 1,0, & IRR < SDR 10%.`;
+        } else if (idx === 3) {
+          shortTxt = `Belanja modal struktur Flyover 550 m sangat besar (${fmtRpM(e.investasi)}); PV Biaya (${pvB}) jauh di atas PV Manfaat (${pvM}) sehingga hanya tepat sebagai peta jalan >2036 (APBN/KPBU).`;
+        } else {
+          shortTxt = isLayak
+            ? `PV Manfaat (${pvM}) melampaui PV Biaya (${pvB}) dengan NPV > 0, BCR ${bcrS} > 1,0, & IRR ${irrS} > SDR 10%.`
+            : `PV Biaya (${pvB}) melebihi PV Manfaat (${pvM}) sehingga NPV < 0, BCR ${bcrS} < 1,0, & IRR ${irrS} < SDR 10%.`;
+        }
+        const tipTitle = `${e.status} - ${normLbl(e.alternatif)}`;
+        const tipBody = `Perbandingan 20 Tahun (Pd T-19-2005-B, SDR 10%): PV Manfaat ${pvM} dibanding PV Biaya ${pvB} | NPV ${npvS} | BCR ${bcrS} | IRR ${irrS}. ${isLayak ? "Memenuhi seluruh ambang kelayakan (NPV > Rp0, BCR > 1,0, IRR > 10%)." : "Tidak memenuhi ambang kelayakan ekonomi karena biaya investasi dan O&M jauh melampaui manfaat penghematan waktu perjalanan dan BOK."}`;
+        return { shortTxt, tipTitle, tipBody };
+      };
+
       body.innerHTML = `
         <div class="dash-pane">
           <div class="dash-kpi-strip">
@@ -483,18 +509,34 @@
             <div class="dash-card">
               <h3>Perbandingan Kelayakan Ekonomi 20 Tahun (Pd T-19-2005-B)</h3>
               <canvas id="chartEkonomiBcr" class="dash-canvas"></canvas>
-              <div class="table-wrapper" tabindex="0" role="region" aria-label="Tabel Kelayakan Ekonomi">
-                <table class="dash-table">
-                  <thead><tr><th>Alternatif</th><th>Investasi</th><th>NPV</th><th>BCR</th><th>IRR</th><th>Status</th></tr></thead>
+              <div class="table-wrapper econ-table-wrap" tabindex="0" role="region" aria-label="Tabel Kelayakan Ekonomi">
+                <table class="dash-table econ-table">
+                  <thead><tr><th>Alternatif</th><th>Investasi</th><th>NPV</th><th>BCR</th><th>IRR</th><th>Status</th><th>Keterangan Kelayakan</th></tr></thead>
                   <tbody>
-                    ${ek.map((e, i) => `
+                    ${ek.map((e, i) => {
+                      const info = buildEconReason(e, i);
+                      const safeTitle = info.tipTitle.replace(/"/g, "&quot;");
+                      const safeTip = info.tipBody.replace(/"/g, "&quot;");
+                      return `
                       <tr class="${i === 1 ? "row-best" : ""}">
-                        <td>${normLbl(e.alternatif)}</td><td>${mTip("rab_investasi", fmtRpM(e.investasi))}</td><td>${mTip("ekonomi_npv", fmtRpM(e.npv))}</td>
-                        <td><strong>${mTip("ekonomi_bcr", fmtId(e.bcr, 2))}</strong></td><td>${mTip("ekonomi_bcr", `${fmtId(e.irr_pct, 1)}%`)}</td>
-                        <td><span class="badge-los ${e.bcr >= 1 ? "los-ok" : "los-bad"}">${e.status}</span></td>
-                      </tr>`).join("")}
+                        <td>${normLbl(e.alternatif)}</td>
+                        <td>${mTip("rab_investasi", fmtRpM(e.investasi))}</td>
+                        <td>${mTip("ekonomi_npv", fmtRpM(e.npv))}</td>
+                        <td><strong>${mTip("ekonomi_bcr", fmtId(e.bcr, 2))}</strong></td>
+                        <td>${mTip("ekonomi_bcr", `${fmtId(e.irr_pct, 1)}%`)}</td>
+                        <td><span class="badge-los ${e.bcr >= 1 ? "los-ok" : "los-bad"} status-tip" tabindex="0" data-tip-title="${safeTitle}" data-tip="${safeTip}">${e.status}</span></td>
+                        <td class="econ-reason-cell">${info.shortTxt}</td>
+                      </tr>`;
+                    }).join("")}
                   </tbody>
                 </table>
+              </div>
+              <div class="econ-criteria-note" role="note" aria-label="Kriteria Penentuan Status Kelayakan Ekonomi">
+                <strong>Dasar Penentuan Status (Pd T-19-2005-B, Horizon 20 Tahun, SDR 10%):</strong>
+                <ul>
+                  <li><span class="badge-los los-ok">LAYAK EKONOMI</span> Memenuhi seluruh syarat ambang: <strong>NPV &gt; Rp0</strong>, <strong>BCR &gt; 1,0</strong>, dan <strong>IRR &gt; 10%</strong> (PV Manfaat penghematan waktu perjalanan / VOT &amp; BOK melampaui PV Biaya investasi + O&amp;M).</li>
+                  <li><span class="badge-los los-bad">TIDAK LAYAK</span> <strong>PV Biaya</strong> melampaui <strong>PV Manfaat</strong> (<strong>NPV &lt; Rp0</strong>, <strong>BCR &lt; 1,0</strong>, <strong>IRR &lt; 10%</strong>), umumnya dipicu tingginya biaya pengadaan lahan CBD (Alt 3) atau belanja modal struktur Flyover skala besar (Alt 4).</li>
+                </ul>
               </div>
             </div>
             <div class="dash-card">
@@ -566,7 +608,7 @@
             <div class="dash-card">
               <h3>
                 <span>Perlengkapan Jalan &amp; Paket PTV VISSIM</span>
-                <button type="button" id="btnDashOpenVissim" class="btn btn-teal btn-sm">Buka Ekspor VISSIM (.ZIP)</button>
+                <button type="button" id="btnDashOpenVissim" class="btn btn-teal btn-sm">Buka Menu Download (CSV / VISSIM)</button>
               </h3>
               <div class="table-wrapper" tabindex="0" role="region" aria-label="Tabel Perlengkapan Jalan">
                 <table class="dash-table">

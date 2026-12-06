@@ -28,7 +28,7 @@
     showSatellite: true,
     autoZoomScenario: true,
     showScenarioHotspots: true,
-    showTcPins: true,
+    showTcPins: false,
     showCctvPins: true,
     showDirectionSigns: true,
     showLabelsMain: true,
@@ -63,6 +63,19 @@
   let hlsScriptPromise = null;
   let lastClassCounts = null;
   let hovercardHideTimer = null;
+  let userToggledScenarioCard = false;
+  let activeMobileDrawer = null;
+  const _lastHtmlCache = new Map();
+  const SSOT_ABBR_HTML = '<abbr class="abbr-term" tabindex="0" data-abbr="SSOT">SSOT</abbr>';
+  const OSM_ABBR_HTML = '<abbr class="abbr-term" tabindex="0" data-abbr="OSM">OSM</abbr>';
+  function setHtmlCached(id, html) {
+    if (_lastHtmlCache.get(id) === html) return;
+    const el = document.getElementById(id);
+    if (el) {
+      el.innerHTML = html;
+      _lastHtmlCache.set(id, html);
+    }
+  }
   let activeHoverTrigger = null;
   const _projVec = new THREE.Vector3();
   const _projVec2 = new THREE.Vector3();
@@ -539,17 +552,15 @@
       const liveShare = liveTotal > 0 ? liveCount / liveTotal : targetShare;
       const txtEl = document.getElementById(r.elId);
       const barEl = document.getElementById(r.barId);
-      if (txtEl) {
-        txtEl.textContent = liveTotal > 0
-          ? `${fmtPct(liveShare)} (${liveCount}) · SSOT ${fmtPct(targetShare)}`
-          : `SSOT ${fmtPct(targetShare)}`;
-      }
+      const nextHtml = liveTotal > 0
+        ? `${fmtPct(liveShare)} (${liveCount}) &middot; ${SSOT_ABBR_HTML} ${fmtPct(targetShare)}`
+        : `${SSOT_ABBR_HTML} ${fmtPct(targetShare)}`;
+      setHtmlCached(r.elId, nextHtml);
       if (barEl) {
         barEl.style.width = `${Math.max(1.5, Math.min(100, liveShare * 100)).toFixed(1)}%`;
       }
     }
-    const badge = document.getElementById("legLiveBadge");
-    if (badge) badge.textContent = liveTotal > 0 ? `${liveTotal} aktif · Acuan SSOT` : "Acuan SSOT";
+    setHtmlCached("legLiveBadge", liveTotal > 0 ? `${liveTotal} aktif &middot; Acuan ${SSOT_ABBR_HTML}` : `Acuan ${SSOT_ABBR_HTML}`);
   }
 
   function refreshDataStatusUI() {
@@ -565,9 +576,12 @@
     const statusDot = document.getElementById("statusPillDot");
     if (badgeTxt) {
       const srcShort = store.isCustomOverride
-        ? store.customLabel
-        : `SSOT ${meta.version_hash || ""} | Simpang 3 + Underpass OSM`;
-      badgeTxt.textContent = `${srcShort} | Puncak: ${ssot.totals_24h.peak_kend.toLocaleString("id-ID")} kend/j | Merge: ${Number(meta.underpass_merge_m || 170.92).toFixed(2).replace(".", ",")} m`;
+        ? String(store.customLabel || "").replace(/</g, "&lt;")
+        : `${SSOT_ABBR_HTML} ${meta.version_hash || ""} | Simpang 3 + Underpass ${OSM_ABBR_HTML}`;
+      setHtmlCached(
+        "dataStatusText",
+        `${srcShort} | Puncak: ${ssot.totals_24h.peak_kend.toLocaleString("id-ID")} kend/j | Merge: ${Number(meta.underpass_merge_m || 170.92).toFixed(2).replace(".", ",")} m`
+      );
     }
     syncDot?.classList.toggle("custom", store.isCustomOverride);
     if (statusDot) statusDot.style.background = store.isCustomOverride ? "var(--accent-amber)" : "var(--accent-green)";
@@ -853,6 +867,7 @@
         listEl.appendChild(b);
       });
     }
+    window.SIM3D.Glossary?.decorate?.(document.getElementById("hazardLiveBox"));
   }
 
   function setDisasterLayer(on) {
@@ -1770,12 +1785,11 @@
     const card = document.getElementById("scenarioSpotlightCard");
     if (card) card.hidden = Boolean(hidden);
     CFG.showScenarioHotspots = !hidden;
-    CFG.showTcPins = !hidden;
+    CFG.showTcPins = false;
     CFG.showCctvPins = !hidden;
     updateHotspotPins();
     updateTcPins();
     updateCctvPins();
-    updateHotspotPins();
     if (hidden) hideHotspotHovercard(true);
   }
 
@@ -2002,6 +2016,39 @@
     const ws = document.getElementById("mainWorkspace");
     const btnL = document.getElementById("btnToggleLeft");
     const btnR = document.getElementById("btnToggleRight");
+    const btnMobL = document.getElementById("btnMobileLeft");
+    const btnMobR = document.getElementById("btnMobileRight");
+    const backdrop = document.getElementById("drawerBackdrop");
+
+    const setScenarioCardCollapsed = (collapsed) => {
+      const card = document.getElementById("scenarioSpotlightCard");
+      const btnCol = document.getElementById("btnScToggleCollapse");
+      if (!card || !btnCol) return;
+      card.classList.toggle("collapsed", Boolean(collapsed));
+      btnCol.innerHTML = collapsed ? "+" : "&minus;";
+      btnCol.setAttribute("aria-expanded", collapsed ? "false" : "true");
+    };
+
+    const setMobileDrawer = (side) => {
+      const next = side === activeMobileDrawer ? null : side;
+      activeMobileDrawer = next;
+      ws?.classList.toggle("mobile-left-open", next === "left");
+      ws?.classList.toggle("mobile-right-open", next === "right");
+      if (backdrop) backdrop.hidden = !next;
+      btnMobL?.setAttribute("aria-expanded", next === "left" ? "true" : "false");
+      btnMobR?.setAttribute("aria-expanded", next === "right" ? "true" : "false");
+    };
+
+    const applyResponsiveLayout = () => {
+      const vw = window.innerWidth;
+      if (vw > 1024 && activeMobileDrawer) {
+        setMobileDrawer(null);
+      }
+      if (!userToggledScenarioCard) {
+        setScenarioCardCollapsed(vw <= 1480);
+      }
+    };
+
     const triggerResize = () => {
       setTimeout(() => {
         const w = wrap.clientWidth, h = wrap.clientHeight;
@@ -2017,6 +2064,17 @@
     };
     btnL?.addEventListener("click", () => { const col = ws.classList.toggle("left-collapsed"); btnL.innerHTML = col ? "&#9654;" : "&#9664;"; triggerResize(); });
     btnR?.addEventListener("click", () => { const col = ws.classList.toggle("right-collapsed"); btnR.innerHTML = col ? "&#9664;" : "&#9654;"; triggerResize(); });
+    btnMobL?.addEventListener("click", () => setMobileDrawer("left"));
+    btnMobR?.addEventListener("click", () => setMobileDrawer("right"));
+    backdrop?.addEventListener("click", () => setMobileDrawer(null));
+    document.querySelectorAll(".mobile-drawer-close").forEach((b) => b.addEventListener("click", () => setMobileDrawer(null)));
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && activeMobileDrawer) setMobileDrawer(null);
+    });
+    applyResponsiveLayout();
+    window._simApplyResponsive = applyResponsiveLayout;
+    window._simSetMobileDrawer = setMobileDrawer;
+    window._simSetScenarioCollapsed = setScenarioCardCollapsed;
 
     document.getElementById("scenarioSelect").addEventListener("change", (e) => applyScenarioSettings(e.target.value, { autoFly: true, reseed: true }));
     document.getElementById("btnScTabAwam")?.addEventListener("click", () => setScenarioCardTab("awam"));
@@ -2025,11 +2083,11 @@
       const g = buildScenarioGuide(CFG.scenario);
       if (g?.defaultCam) flyCameraTo(g.defaultCam.pos, g.defaultCam.tgt, 760);
     });
-    document.getElementById("btnScToggleCollapse")?.addEventListener("click", (e) => {
+    document.getElementById("btnScToggleCollapse")?.addEventListener("click", () => {
+      userToggledScenarioCard = true;
       const card = document.getElementById("scenarioSpotlightCard");
-      const collapsed = card.classList.toggle("collapsed");
-      e.target.innerHTML = collapsed ? "+" : "&minus;";
-      e.target.setAttribute("aria-expanded", collapsed ? "false" : "true");
+      const nextCollapsed = !card.classList.contains("collapsed");
+      setScenarioCardCollapsed(nextCollapsed);
     });
     const hcEl = document.getElementById("hotspotHovercard");
     hcEl?.addEventListener("pointerenter", () => clearTimeout(hovercardHideTimer));
@@ -2149,21 +2207,14 @@
       });
     });
 
-    document.getElementById("btnExportCsv").addEventListener("click", () => {
-      const cols = ["t", "active", "throughput", "speed", "delay", "qSimpang", "qMerge", "los"];
-      const lines = [cols.join(","), ...telemetryHistory.map((r) => cols.map((c) => r[c]).join(","))];
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" }));
-      a.download = `telemetri_margonda_siliwangi_${CFG.scenario}_${CFG.year}.csv`;
-      a.click();
-    });
-
-    document.getElementById("btnSnapshot").addEventListener("click", () => {
+    document.getElementById("btnSnapshot")?.addEventListener("click", () => {
       renderer.render(scene, camera);
+      const fn = `capture_visual_margonda_siliwangi_${CFG.scenario}_${CFG.year}.png`;
       const a = document.createElement("a");
       a.href = renderer.domElement.toDataURL("image/png");
-      a.download = `sim3d_margonda_siliwangi_${CFG.scenario}_${CFG.year}.png`;
+      a.download = fn;
       a.click();
+      showToast(`Capture visual 3D berhasil disimpan: ${fn}`);
     });
 
     const dataDlg = document.getElementById("dataSyncDialog");
@@ -2277,12 +2328,17 @@
       a.click();
     });
 
-    document.getElementById("btnVissimExport").addEventListener("click", () => window.SIM3D.VissimExporter.openDialog(CFG));
-    document.getElementById("btnDownloadVissimZip").addEventListener("click", () => {
-      const res = window.SIM3D.VissimExporter.exportZipPackage(CFG);
-      showToast(`Paket PTV VISSIM (${res.fileCount} berkas) berhasil diunduh: ${res.zipName}`);
+    document.getElementById("btnVissimExport")?.addEventListener("click", () => window.SIM3D.VissimExporter.openDialog(CFG));
+    document.getElementById("btnDownloadVissimZip")?.addEventListener("click", () => {
+      const res = window.SIM3D.VissimExporter.exportSelectedFormat(CFG, telemetryHistory);
+      const lbl = res.format === "csv" ? "Paket Data CSV" : res.format === "vissim" ? "Paket PTV VISSIM" : "Paket Lengkap CSV + PTV VISSIM";
+      showToast(`${lbl} (${res.fileCount} berkas) berhasil diunduh: ${res.zipName}`);
     });
-    document.getElementById("btnDownloadInpxOnly").addEventListener("click", () => {
+    document.getElementById("btnDownloadCsvOnly")?.addEventListener("click", () => {
+      const res = window.SIM3D.VissimExporter.exportCsvTelemetryOnly(CFG, telemetryHistory);
+      showToast(`Data CSV telemetri simulasi berhasil diunduh: ${res.fileName}`);
+    });
+    document.getElementById("btnDownloadInpxOnly")?.addEventListener("click", () => {
       const fn = window.SIM3D.VissimExporter.exportInpxOnly(CFG);
       showToast(`Berkas jaringan XML PTV VISSIM diunduh: ${fn}`);
     });
@@ -2385,6 +2441,7 @@
     }
 
     window.addEventListener("resize", () => {
+      window._simApplyResponsive?.();
       const w = wrap.clientWidth, h = wrap.clientHeight;
       if (w > 10 && h > 10) {
         cachedWrapW = w;
@@ -2400,6 +2457,13 @@
       getConfig: () => CFG,
       getEngine: () => engine,
       getWorldRefs: () => worldRefs,
+      getTelemetryHistory: () => telemetryHistory,
+      setMobileDrawer: (side) => window._simSetMobileDrawer?.(side),
+      setScenarioCardCollapsed: (c) => {
+        userToggledScenarioCard = true;
+        window._simSetScenarioCollapsed?.(c);
+      },
+      applyResponsiveLayout: () => window._simApplyResponsive?.(),
       getRenderStats: () => ({
         calls: renderer.info.render.calls,
         triangles: renderer.info.render.triangles,

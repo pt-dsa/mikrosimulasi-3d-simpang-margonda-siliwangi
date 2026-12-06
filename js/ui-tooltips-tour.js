@@ -2,7 +2,7 @@
    js/ui-tooltips-tour.js - KAJIAN_1 (Simpang Margonda - Siliwangi)
    - Glosarium Hover Otomatis 95+ Istilah & Singkatan (termasuk PELICAN)
    - Hover Metodologi, Rumus Eksak, Asal Data SSOT & Rujukan Resmi Terverifikasi
-     (Daftar Pustaka No. 1-28 + Laporan Akhir Bab/Tabel/Halaman)
+     (Tautan Sumber Resmi JDIH/Bina Marga/BPS/OJS/DfT)
    - Popover Hint WCAG 1.4.13 (Modern Web Guidance) + Panduan Tur 9 Langkah
    ========================================================================== */
 (() => {
@@ -82,7 +82,21 @@
     "PSV": { full: "Parking / Stopping Vehicles", desc: "Komponen hambatan samping akibat kendaraan parkir atau berhenti/ngetem di badan jalan (bobot 1,0)." },
     "EEV": { full: "Entry / Exit Vehicles", desc: "Komponen hambatan samping akibat kendaraan keluar-masuk akses ruko, KPP, atau gang (bobot 0,7)." },
     "SMV": { full: "Slow Moving Vehicles", desc: "Komponen hambatan samping berupa kendaraan lambat atau tak bermotor di tepi jalan (bobot 0,4)." },
-    "SSOT": { full: "Single Source of Truth", desc: "Satu basis data terpadu dari Model Excel teraudit (Hash 81019d01148b) sehingga laporan, grafik, dan WebApp 100% sinkron." },
+    "SSOT": { full: "Single Source of Truth (Sumber Data Tunggal Terverifikasi)", desc: "Satu basis data acuan resmi yang terkunci (Hash 81019d01148b) sehingga seluruh angka lalu lintas, kinerja simpang, kelayakan ekonomi 20 tahun, dan visualisasi 3D pada aplikasi ini selalu 100% konsisten." },
+    "Pd T-19-2005-B": { full: "Pedoman Studi Kelayakan Proyek Jalan dan Jembatan", desc: "Pedoman resmi Departemen Pekerjaan Umum untuk evaluasi kelayakan ekonomi proyek jalan selama umur rencana 20 tahun (kriteria NPV > 0, BCR > 1,0, IRR > SDR 10%)." },
+    "Pd T-15-2005-B": { full: "Pedoman Perhitungan Biaya Operasi Kendaraan (BOK)", desc: "Pedoman resmi Departemen Pekerjaan Umum untuk menghitung biaya bahan bakar, pelumas, ban, perawatan, dan penyusutan kendaraan sebagai dasar manfaat ekonomi." },
+    "EIRR": { full: "Economic Internal Rate of Return", desc: "Tingkat pengembalian ekonomi internal proyek jalan terhadap masyarakat (%); dinyatakan layak jika melebihi SDR 10%." },
+    "Flyover": { full: "Jalan Layang Non-Sebidang", desc: "Struktur jembatan layang untuk memisahkan arus lalu lintas menerus (Utara-Selatan Margonda-Kartini 550 m pada Alt 4) dari perpotongan sebidang." },
+    "Underpass": { full: "Lintas Bawah (Terowongan Jalan)", desc: "Jalan bawah tanah non-sebidang (Underpass Dewi Sartika, 1 arah 2 lajur) yang melintas di bawah rel ganda KRL menuju Jl. Margonda Raya." },
+    "Bottleneck": { full: "Penyempitan Kapasitas (Leher Botol)", desc: "Titik penyempitan lebar jalan atau pengurangan jumlah lajur (seperti Jl. Siliwangi dari 4/2-T menjadi 2/2-TT) yang memicu antrean balik." },
+    "Delineator": { full: "Tiang Pengarah Lalu Lintas Fleksibel", desc: "Patok pemisah lajur reflektif untuk menjaga kedisiplinan penyatuan lajur (Zipper Merge) agar kendaraan tidak memotong mendadak." },
+    "Parapet": { full: "Dinding Pengaman Samping Struktur", desc: "Dinding beton pembatas tepi jembatan atau mulut terowongan Underpass Dewi Sartika demi keselamatan pengguna jalan." },
+    "BMKG": { full: "Badan Meteorologi, Klimatologi, dan Geofisika", desc: "Lembaga resmi pemerintah penyedia prakiraan cuaca dan peringatan dini curah hujan (wilayah Pancoran Mas, Kota Depok)." },
+    "BNPB": { full: "Badan Nasional Penanggulangan Bencana", desc: "Lembaga nasional penanggulangan bencana penyedia portal kajian risiko bencana InaRISK." },
+    "InaRISK": { full: "Portal Kajian Risiko Bencana Nasional (BNPB)", desc: "Sistem informasi geospasial resmi BNPB untuk indeks bahaya dan risiko banjir/genangan." },
+    "BPBD": { full: "Badan Penanggulangan Bencana Daerah", desc: "Instansi daerah Kota Depok yang menginventarisasi titik rawan genangan, banjir, dan koordinasi evakuasi." },
+    "GloFAS": { full: "Global Flood Awareness System", desc: "Sistem pemodelan hidrologi global (Copernicus/ECMWF) untuk estimasi debit aliran sungai realtime." },
+    "HLS": { full: "HTTP Live Streaming", desc: "Protokol aliran video langsung untuk menayangkan kamera CCTV lalu lintas ATCS Dishub Kota Depok." },
     "NPV": { full: "Net Present Value (Nilai Kini Bersih)", desc: "Selisih nilai sekarang manfaat ekonomi dikurangi nilai sekarang biaya pada SDR 10% (20 tahun); layak jika NPV > 0." },
     "BCR": { full: "Benefit-Cost Ratio (Rasio Manfaat-Biaya)", desc: "Perbandingan PV Manfaat terhadap PV Biaya (Pd T-19-2005-B); layak ekonomi jika BCR > 1,0." },
     "IRR": { full: "Internal Rate of Return", desc: "Tingkat pengembalian ekonomi internal proyek (%); layak jika melebihi SDR 10%." },
@@ -123,169 +137,181 @@
   };
 
   /* ------------------------------------------------------------------------
-     2. Katalog Hover Metodologi, Rumus & Rujukan Resmi Terverifikasi (Task 2)
-        Sumber: Daftar Pustaka [No. 1-28] + Laporan Akhir KAJIAN_1 (Bab/Tabel/Hlm)
+     2. Katalog Hover Metodologi, Rumus & Rujukan Resmi Terverifikasi
+        (Bersih dari rujukan laporan internal; tautan resmi JDIH/Bina Marga/BPS/OJS/DfT)
      ------------------------------------------------------------------------ */
+  const REF_URLS = {
+    pkji2023: "https://binamarga.pu.go.id/index.php/nspk/detail/09pbm2023-pedoman-kapasitas-jalan-indonesia-",
+    pdgj2021: "https://binamarga.pu.go.id/index.php/nspk/detail/surat-edaran-direktur-jenderal-bina-marga-nomor-20sedb2021-tentang-pedoman-desain-geometrik-jalan-pedoman-nomor-13pbm2021",
+    pedomanFs2026: "https://binamarga.pu.go.id/index.php/nspk/detail/02pbm2026-pedoman-studi-kelayakan-proyek-jalan",
+    pdt19: "https://binamarga.pu.go.id/index.php/nspk",
+    pdt15: "https://binamarga.pu.go.id/index.php/nspk/detail/pedoman-perhitungan-biaya-operasi-kendaraan-bagian-i-biaya-tidak-tetap-running-cost",
+    pm96: "https://peraturan.bpk.go.id/Details/103494/permenhub-no-96-tahun-2015",
+    pm49: "https://peraturan.bpk.go.id/Details/103764/permenhub-no-49-tahun-2014",
+    pm34: "https://peraturan.bpk.go.id/Details/103731/permenhub-no-34-tahun-2014",
+    pupr8: "https://peraturan.bpk.go.id/Details/262345/permen-pupr-no-8-tahun-2023",
+    se47: "https://binakonstruksi.pu.go.id/produk/produk-hukum/surat-edaran-direktur-jenderal-bina-konstruksi-nomor-47-se-dk-2026/",
+    se07: "https://binamarga.pu.go.id/index.php/nspk/detail/spesifikasi-umum-2025-untuk-pekerjaan-konstruksi-jalan-dan-jembatan",
+    lkpp3: "https://jdih.lkpp.go.id/regulation/peraturan-lkpp/peraturan-lkpp-nomor-3-tahun-2026",
+    bpsDepok: "https://depokkota.bps.go.id/id/publication/2025/02/28/3afc7179869757450705db62/kota-depok-dalam-angka-2025.html",
+    umkDepok: "https://jdih.jabarprov.go.id/page/info/produk/53541?tentang=keputusan-gubernur-jawa-barat-nomor-561-7-kep-862-kesra-2025-tentang-upah-minimum-kabupaten-kota-tahun-2026",
+    asbDepok: "https://peraturan.bpk.go.id/Details/333783/perwali-kota-depok-no-25-tahun-2025",
+    damayanto: "https://doi.org/10.55893/jt.vol23no2.600",
+    rahmat: "https://doi.org/10.59188/jurnalsostech.v5i9.32443",
+    karlina: "https://digilib.jgu.ac.id/472/",
+    suardika: "https://ktj.pktj.ac.id/index.php/ktj/article/view/665",
+    panjaitan: "https://ojs.sttpu.ac.id/index.php/greenconstruction/article/view/75/76",
+    tagM31: "https://www.gov.uk/government/publications/tag-unit-m3-1-highway-assignment-modelling",
+    ptvVissim: "https://www.ptvgroup.com/en/products/ptv-vissim",
+  };
+
   const METRIC_CATALOG = {
     dj: {
       title: "Derajat Kejenuhan Simpang (DJ)",
       awam: "Menunjukkan seberapa penuh kapasitas simpang terpakai. Nilai <= 0,85 berarti simpang masih sehat dan mengalir; di atas 0,85 berarti mulai jenuh, dan di atas 1,00 berarti volume kendaraan sudah melampaui daya tampung simpang.",
       formula: "DJ = Q / C  |  C = J x (WH / S)  |  J = J0 x FHS x FUK x FG x FP x FBKi x FBKa  (batas ideal <= 0,85)",
-      ssot: "Model Excel SSOT (Hash 81019d01148b), sheet Kinerja_APILL_2026 & Proyeksi_20Thn; FUK = 1,00 (Kota Besar Depok 2,17 juta jiwa), pertumbuhan majemuk +2,8%/thn.",
+      ssot: "Basis Data SSOT (Hash 81019d01148b), Kinerja APILL 2026 & Proyeksi 20 Tahun; FUK = 1,00 (Kota Besar Depok 2,17 juta jiwa), pertumbuhan majemuk +2,8%/thn.",
       refs: [
-        "PKJI 2023 - Pedoman No. 09/P/BM/2023 [Daftar Pustaka No. 17]: Modul Kapasitas Simpang APILL Bab 4 (Subbab 4.2.1-4.2.4 Arus Jenuh, Kapasitas & DJ) & Bab 5 (Formulir SA).",
-        "METODOLOGI PELAKSANAAN PEKERJAAN TRANSPORTASI [Daftar Pustaka No. 2]: Tabel II.21 (EMP) & Formulasi Simpang Bersinyal.",
-        "Laporan Akhir KAJIAN_1: Bab 3.4 (hlm. 25), Tabel 4.5 (hlm. 34), Tabel 5.2 (hlm. 38) & Tabel 5.3 (hlm. 40).",
+        { label: "PKJI 2023 - Pedoman No. 09/P/BM/2023: Modul Kapasitas Simpang APILL Bab 4 (Arus Jenuh, Kapasitas & DJ) & Bab 5", url: REF_URLS.pkji2023 },
+        { label: "Permenhub PM No. 96 Tahun 2015: Pedoman Pelaksanaan Kegiatan MRLL", url: REF_URLS.pm96 },
       ],
     },
     tundaan: {
       title: "Tundaan Rata-Rata Simpang (T) & LOS",
       awam: "Rata-rata waktu tunggu (detik) yang dialami setiap kendaraan saat tertahan lampu merah dan melambat di simpang. Semakin kecil detiknya, semakin cepat perjalanan warga.",
       formula: "T = TLL + TG (det/smp)  |  LOS PM 96/2015: A (<=5d), B (>5-15d), C (>15-25d), D (>25-40d), E (>40-60d), F (>60d)",
-      ssot: "Model Excel SSOT (Hash 81019d01148b), sheet Kinerja_APILL_2026 & Proyeksi_20Thn (t_2026 s.d. t_2046 dihitung per pendekat dan diagregasi berbobot arus).",
+      ssot: "Basis Data SSOT (Hash 81019d01148b), Kinerja APILL 2026 & Proyeksi 20 Tahun (2026-2046 dihitung per pendekat dan diagregasi berbobot arus).",
       refs: [
-        "Permenhub PM No. 96 Tahun 2015 [Daftar Pustaka No. 28]: Pasal 1 & Lampiran I-II (Kriteria Tingkat Pelayanan / LOS Simpang Bersinyal).",
-        "PKJI 2023 - Pedoman No. 09/P/BM/2023 [Daftar Pustaka No. 17]: Modul Kapasitas Simpang APILL Bab 4 (Tundaan Lalu Lintas TLL & Geometrik TG).",
-        "METODOLOGI TRANSPORTASI [Daftar Pustaka No. 2]: Tabel II.23 (Karakteristik LOS Simpang).",
-        "Laporan Akhir KAJIAN_1: Bab 3.4 Tabel 3.2 (hlm. 26), Tabel 4.5 (hlm. 34) & Tabel 5.2-5.3 (hlm. 38-40).",
+        { label: "Permenhub PM No. 96 Tahun 2015: Pasal 1 & Lampiran I-II (Kriteria Tingkat Pelayanan / LOS Simpang Bersinyal)", url: REF_URLS.pm96 },
+        { label: "PKJI 2023 - Pedoman No. 09/P/BM/2023: Modul Kapasitas Simpang APILL Bab 4 (Tundaan Lalu Lintas TLL & Geometrik TG)", url: REF_URLS.pkji2023 },
       ],
     },
     antrean: {
       title: "Panjang Antrean Pendekat Simpang (PA)",
       awam: "Perkiraan panjang deretan kendaraan (meter) yang berhenti menumpuk di belakang garis henti lampu merah saat jam sibuk.",
       formula: "PA = Nq x 20 / Lebar Efektif Pendekat (m), dengan Nq = jumlah smp antre rata-rata sisa + kedatangan fase merah",
-      ssot: "Model Excel SSOT (Hash 81019d01148b), sheet Proyeksi_20Thn (q_len_2026_m = 159,1 m Alt 0 dibanding 75,6 m Alt 2; 2046 = 515,3 m dibanding 218,0 m).",
+      ssot: "Basis Data SSOT (Hash 81019d01148b), Proyeksi 20 Tahun (2026: 159,1 m Alt 0 dibanding 75,6 m Alt 2; 2046: 515,3 m dibanding 218,0 m).",
       refs: [
-        "PKJI 2023 - Pedoman No. 09/P/BM/2023 [Daftar Pustaka No. 17]: Modul Kapasitas Simpang APILL Bab 4 (Perhitungan Panjang Antrean PA) & Bab 5.",
-        "Laporan Akhir KAJIAN_1: Bab 3.4 (hlm. 25), Ringkasan Eksekutif (hlm. 8-9) & Bab 5.2 Tabel 5.3 (hlm. 40).",
+        { label: "PKJI 2023 - Pedoman No. 09/P/BM/2023: Modul Kapasitas Simpang APILL Bab 4 (Perhitungan Panjang Antrean PA) & Bab 5", url: REF_URLS.pkji2023 },
+        { label: "Permenhub PM No. 96 Tahun 2015: Manajemen dan Rekayasa Lalu Lintas", url: REF_URLS.pm96 },
       ],
     },
     merge_vc: {
       title: "Rasio V/C Zona Merge Underpass (INTERAKSI SPACE)",
       awam: "Tingkat kepadatan pada titik pertemuan 2 lajur keluar Underpass Dewi Sartika + 2 lajur Margonda arah Utara yang menyatu menjadi 3 lajur (170,92 m utara simpang).",
       formula: "V/C Merge = Q_merge / C_merge  |  Q_merge 2026 = 2.959,7 smp/jam (1.882,4 UP + 1.077,3 Margonda NB); C_merge = 3.450 (Alt 0) -> 4.350 smp/jam (Alt 2 Taper 60 m)",
-      ssot: "Model Excel SSOT (Hash 81019d01148b), sheet Kinerja_Merge_Underpass & Geometri OSM EPSG:32748 (jarak merge 170,92 m).",
+      ssot: "Basis Data SSOT (Hash 81019d01148b), Kinerja Merge Underpass & Geometri OSM (jarak merge 170,92 m).",
       refs: [
-        "PKJI 2023 - Pedoman No. 09/P/BM/2023 [Daftar Pustaka No. 17]: Modul Kapasitas Bagian Jalinan & Jalan Perkotaan Bab 4.",
-        "PDGJ 2021 - Pedoman No. 13/P/BM/2021 [Daftar Pustaka No. 19]: Bab V-VI (Lajur Transisi / Taper 1:15 & Kanalisasi).",
-        "Damayanto, A. dkk. (2025) [Daftar Pustaka No. 4]: Jurnal Teknik UNJANI Vol. 23 No. 2, hlm. 179-187 (Redistribusi Underpass Dewi Sartika).",
-        "Laporan Akhir KAJIAN_1: Bab 4.2 & 4.4 (hlm. 30-33), Tabel 5.4 (hlm. 40) & Bab 6.1 Tabel 6.1 (hlm. 46).",
+        { label: "PKJI 2023 - Pedoman No. 09/P/BM/2023: Modul Kapasitas Bagian Jalinan & Jalan Perkotaan Bab 4", url: REF_URLS.pkji2023 },
+        { label: "PDGJ 2021 - Pedoman No. 13/P/BM/2021: Bab V-VI (Lajur Transisi / Taper 1:15 & Kanalisasi)", url: REF_URLS.pdgj2021 },
+        { label: "Damayanto, A. dkk. (2025): Jurnal Teknik UNJANI Vol. 23 No. 2, hlm. 179-187 (Redistribusi Underpass Dewi Sartika)", url: REF_URLS.damayanto },
       ],
     },
     volume_lhr: {
       title: "Volume Lalu Lintas & Proyeksi +20 Tahun (2026-2046)",
       awam: "Banyaknya kendaraan yang melintas setiap jam (kend/jam) maupun satuan setara mobil (smp/jam), diproyeksikan tumbuh +2,8% per tahun selama 20 tahun.",
       formula: "Q_t = Q_2026 x (1 + 0,028)^(t - 2026)  |  SMP = 0,20*SM + 1,00*(MP+AU) + 1,80*(Bus+KB)  |  Faktor Ekspansi 3 Sesi = 2,0507",
-      ssot: "Basis Estimasi Sekunder Tervalidasi 2026 (Hash 81019d01148b): LHR Simpang 3 = 74.770 kend/hari, Puncak Sore = 5.460 kend/jam (3.232,0 smp/jam) + Underpass 3.180 kend/jam.",
+      ssot: "Basis Data SSOT (Hash 81019d01148b): LHR Simpang 3 = 74.770 kend/hari, Puncak Sore = 5.460 kend/jam (3.232,0 smp/jam) + Underpass 3.180 kend/jam.",
       refs: [
-        "Pedoman No. 02/P/BM/2026 [Daftar Pustaka No. 18]: Pedoman Studi Kelayakan Proyek Jalan (Survei 7x24 jam & 5 golongan kendaraan).",
-        "KAK DPUPR Kota Depok (6 Okt 2026) [Daftar Pustaka No. 1]: Hal-Hal Lain butir 3.1-3.2 (hlm. 8).",
-        "BPS Kota Depok 2025/2026 [Daftar Pustaka No. 15] & Damayanto dkk. (2025) [Daftar Pustaka No. 4] hlm. 179-187.",
-        "Laporan Akhir KAJIAN_1: Bab 3.2-3.3 (hlm. 23-24) & Bab 4.1-4.2 Tabel 4.1-4.2 (hlm. 28-31).",
+        { label: "Pedoman No. 02/P/BM/2026: Pedoman Studi Kelayakan Proyek Jalan (Survei & 5 Golongan Kendaraan)", url: REF_URLS.pedomanFs2026 },
+        { label: "BPS Kota Depok (2025): Kota Depok Dalam Angka (Pertumbuhan Penduduk & Kendaraan)", url: REF_URLS.bpsDepok },
+        { label: "Damayanto, A. dkk. (2025): Jurnal Teknik UNJANI Vol. 23 No. 2, hlm. 179-187", url: REF_URLS.damayanto },
       ],
     },
     ruas_vc: {
       title: "Kinerja 6 Segmen Ruas Koridor (V/C & VB)",
       awam: "Perbandingan kepadatan terhadap kapasitas di masing-masing jalan pendekat (Margonda, Kartini, mulut & timur Siliwangi 2/2-TT, Underpass, dan Zona Merge).",
       formula: "C = C0 x FCLJ x FCPA x FCHS x FCUK  (C0 = 1.700/lajur terbagi; 2.800 untuk 2/2-TT)  |  VB = (VBD + VBL) x FVBHS x FVBUK",
-      ssot: "Model Excel SSOT (Hash 81019d01148b), sheet Kinerja_Ruas_2026 (6 segmen radius 500 m, FCUK = 1,00).",
+      ssot: "Basis Data SSOT (Hash 81019d01148b), Kinerja 6 Segmen Ruas 2026 (radius 500 m, FCUK = 1,00).",
       refs: [
-        "PKJI 2023 - Pedoman No. 09/P/BM/2023 [Daftar Pustaka No. 17]: Modul Kapasitas Jalan Perkotaan Bab 4 (Tabel 4-1 Kapasitas Dasar & Tabel 4-2 Kondisi Ideal).",
-        "Rahmat & Yuliyanti (2025) [Daftar Pustaka No. 5]: Jurnal SOSTECH Vol. 5 No. 9, hlm. 3850-3868 (Jl. Siliwangi DJ = 0,63).",
-        "Karlina (2024) [Daftar Pustaka No. 6] (Jl. Kartini) & Suardika dkk. (2025) [Daftar Pustaka No. 7]: Jurnal PKTJ Vol. 12 No. 1, hlm. 1-11 (Jl. Margonda).",
-        "Laporan Akhir KAJIAN_1: Bab 3.4 (hlm. 25-26) & Tabel 4.4 (hlm. 33).",
+        { label: "PKJI 2023 - Pedoman No. 09/P/BM/2023: Modul Kapasitas Jalan Perkotaan Bab 4 (Kapasitas Dasar & Kondisi Ideal)", url: REF_URLS.pkji2023 },
+        { label: "Rahmat & Yuliyanti (2025): Jurnal SOSTECH Vol. 5 No. 9, hlm. 3850-3868 (Jl. Siliwangi)", url: REF_URLS.rahmat },
+        { label: "Karlina (2024): Studi Kinerja Lalu Lintas Jl. Raya Kartini Depok", url: REF_URLS.karlina },
+        { label: "Suardika dkk. (2025): Jurnal PKTJ Vol. 12 No. 1, hlm. 1-11 (Jl. Margonda Raya)", url: REF_URLS.suardika },
       ],
     },
     hambatan_samping: {
       title: "Skor & Kelas Hambatan Samping (KHS)",
       awam: "Ukuran seberapa besar gangguan dari tepi jalan (angkot ngetem, parkir badan jalan, kendaraan keluar-masuk ruko/KPP, dan pejalan kaki) yang menyempitkan lajur efektif.",
       formula: "Skor HS = 0,5*PED + 1,0*PSV + 0,7*EEV + 0,4*SMV (kejadian berbobot per 200 m per jam)  |  Tinggi: 500-899; Sedang: 300-499",
-      ssot: "Model Excel SSOT (Hash 81019d01148b), sheet Hambatan_Samping: Eksisting 724,0 (Tinggi) -> Terkelola Alt 2 = 342,0 (Sedang, turun 52,8%).",
+      ssot: "Basis Data SSOT (Hash 81019d01148b), Hambatan Samping: Eksisting 724,0 (Tinggi) -> Terkelola Alt 2 = 342,0 (Sedang, turun 52,8%).",
       refs: [
-        "PKJI 2023 - Pedoman No. 09/P/BM/2023 [Daftar Pustaka No. 17]: Modul Kapasitas Jalan Perkotaan Bab 4 (Kelas Hambatan Samping & Faktor FCHS).",
-        "METODOLOGI TRANSPORTASI [Daftar Pustaka No. 2]: Tabel II.10-II.11 (FCHS Jalan Berbahu & Berkereb).",
-        "Panjaitan (2025) [Daftar Pustaka No. 8]: Jurnal Green Construction Vol. 3 No. 2, hlm. 1-14.",
-        "Laporan Akhir KAJIAN_1: Bab 4.3 Tabel 4.3 & Gambar 4.3 (hlm. 31-32).",
+        { label: "PKJI 2023 - Pedoman No. 09/P/BM/2023: Modul Kapasitas Jalan Perkotaan Bab 4 (Kelas Hambatan Samping & Faktor FCHS)", url: REF_URLS.pkji2023 },
+        { label: "Panjaitan (2025): Jurnal Green Construction Vol. 3 No. 2, hlm. 1-14 (Hambatan Samping Koridor Perkotaan)", url: REF_URLS.panjaitan },
       ],
     },
     ekonomi_npv: {
       title: "Net Present Value (NPV) Horizon 20 Tahun",
       awam: "Selisih bersih manfaat ekonomi yang dinikmati masyarakat (hemat waktu, BBM, & keselamatan) setelah dikurangi seluruh biaya pembangunan dan perawatan selama 20 tahun. Positif (> Rp0) berarti menguntungkan.",
       formula: "NPV = Sum_{t=0..20} [ (Manfaat_t - Biaya_t) / (1 + SDR)^t ]  |  SDR = 10%/thn; Layak jika NPV > 0",
-      ssot: "Model Excel SSOT (Hash 81019d01148b), sheet Kelayakan_Ekonomi (2026-2046): Alt 2 PV Manfaat Rp23,11 M - PV Biaya Rp7,94 M = NPV Rp15,18 M; VOT dari UMK Depok 2026 Rp5.522.662/bln.",
+      ssot: "Basis Data SSOT (Hash 81019d01148b), Kelayakan Ekonomi (2026-2046): Alt 2 PV Manfaat Rp23,11 M - PV Biaya Rp7,94 M = NPV Rp15,18 M; VOT dari UMK Depok 2026 Rp5.522.662/bln.",
       refs: [
-        "Pd T-19-2005-B [Daftar Pustaka No. 20]: Studi Kelayakan Proyek Jalan & Jembatan - Subbab 3.5 (Suku Bunga Diskonto) & Bagian Evaluasi Kelayakan Ekonomi (NPV, BCR, EIRR).",
-        "Pd T-15-2005-B [Daftar Pustaka No. 21]: Perhitungan Biaya Operasi Kendaraan (BOK) Bab 4 (Subbab 4.1 & 4.2.1-4.2.4).",
-        "UMK Kota Depok 2026 & Permen PUPR 8/2023 [Daftar Pustaka No. 16 & 26].",
-        "Laporan Akhir KAJIAN_1: Bab 3.7 (hlm. 27) & Bab 7.2 Tabel 7.2 (hlm. 50-51).",
+        { label: "Pd T-19-2005-B: Studi Kelayakan Proyek Jalan & Jembatan (Suku Bunga Diskonto SDR 10% & Evaluasi NPV/BCR/EIRR)", url: REF_URLS.pdt19 },
+        { label: "Pedoman No. 02/P/BM/2026: Pedoman Studi Kelayakan Proyek Jalan (Kajian Ekonomi & Finansial)", url: REF_URLS.pedomanFs2026 },
+        { label: "Pd T-15-2005-B: Perhitungan Biaya Operasi Kendaraan (BOK) Bab 4", url: REF_URLS.pdt15 },
+        { label: "SK Gubernur Jawa Barat UMK Kota Depok 2026 & Permen PUPR No. 8 Tahun 2023 (AHSP)", url: REF_URLS.umkDepok },
       ],
     },
     ekonomi_bcr: {
       title: "Benefit-Cost Ratio (BCR) & IRR (20 Tahun)",
       awam: "Perbandingan setiap Rp1 biaya yang dikeluarkan terhadap nilai manfaat ekonomi yang kembali ke masyarakat. BCR 2,91 berarti tiap Rp1 anggaran APBD menghasilkan Rp2,91 manfaat ekonomi.",
       formula: "BCR = PV Manfaat / PV Biaya (Layak > 1,0)  |  IRR = r saat NPV(r) = 0 (Layak > SDR 10%)",
-      ssot: "Model Excel SSOT (Hash 81019d01148b), sheet Kelayakan_Ekonomi: Alt 2 BCR = 2,91, IRR = 24,5% (Alt 1: 3,03 / 27,5%; Alt 3: 0,46 / 3,0%; Alt 4: 0,10 / <0%).",
+      ssot: "Basis Data SSOT (Hash 81019d01148b), Kelayakan Ekonomi: Alt 2 BCR = 2,91, IRR = 24,5% (Alt 1: 3,03 / 27,5%; Alt 3: 0,46 / 3,0%; Alt 4: 0,10 / <0%).",
       refs: [
-        "Pd T-19-2005-B [Daftar Pustaka No. 20]: Bagian Evaluasi Kelayakan Ekonomi (Kriteria BCR > 1,0 & EIRR > SDR 10%).",
-        "Pedoman No. 02/P/BM/2026 [Daftar Pustaka No. 18]: Kajian Ekonomi & Finansial Proyek Jalan.",
-        "Laporan Akhir KAJIAN_1: Ringkasan Eksekutif Tabel 0.2 (hlm. 9) & Bab 7.2 Tabel 7.2 (hlm. 50-51).",
+        { label: "Pd T-19-2005-B: Evaluasi Kelayakan Ekonomi (Kriteria BCR > 1,0 & EIRR > SDR 10%)", url: REF_URLS.pdt19 },
+        { label: "Pedoman No. 02/P/BM/2026: Pedoman Studi Kelayakan Proyek Jalan (Kajian Ekonomi & Finansial)", url: REF_URLS.pedomanFs2026 },
       ],
     },
     sensitivitas: {
       title: "Uji Sensitivitas 6 Skenario Ketidakpastian",
       awam: "Uji ketahanan proyek jika di masa depan biaya konstruksi membengkak (+15% hingga +25%) atau manfaat lalu lintas turun (-15% hingga -25%). Alt 2 tetap layak di seluruh 6 skenario (BCR terendah 2,15).",
       formula: "Evaluasi ulang NPV, BCR, & IRR pada 6 skenario: Dasar, Biaya +15%/+25%, Manfaat -15%/-25%, & Kombinasi Pesimis (Biaya +15% & Manfaat -15%)",
-      ssot: "Model Excel SSOT (Hash 81019d01148b), sheet Kelayakan_Ekonomi (blok Sensitivitas 6 skenario Alt 2: 6/6 LAYAK, min BCR 2,15).",
+      ssot: "Basis Data SSOT (Hash 81019d01148b), Uji Sensitivitas 6 skenario Alt 2 (6/6 LAYAK, min BCR 2,15).",
       refs: [
-        "Pd T-19-2005-B [Daftar Pustaka No. 20]: Bagian Analisis Kepekaan (Sensitivity Analysis).",
-        "Pedoman No. 02/P/BM/2026 [Daftar Pustaka No. 18]: Bagian Analisis Risiko & Ketidakpastian.",
-        "Laporan Akhir KAJIAN_1: Bab 7.3 Tabel 7.3 & Gambar 7.2 (hlm. 52).",
+        { label: "Pd T-19-2005-B: Bagian Analisis Kepekaan (Sensitivity Analysis)", url: REF_URLS.pdt19 },
+        { label: "Pedoman No. 02/P/BM/2026: Bagian Analisis Risiko & Ketidakpastian Proyek Jalan", url: REF_URLS.pedomanFs2026 },
       ],
     },
     rab_investasi: {
       title: "Estimasi Investasi Awal (RAB 13 Komponen)",
       awam: "Perkiraan total dana pembangunan awal termasuk pekerjaan fisik jalan/drainase/ATCS, biaya desain-supervisi-kontingensi (10%), PPN (11%), dan pengadaan lahan bila ada.",
       formula: "Investasi = Biaya Fisik (13 Item) + DED/Supervisi/Kontingensi (10%) + PPN (11%) + Lahan CBD (Rp18,5 juta/m2 khusus Alt 3-4); O&M = 2,5%/thn fisik non-lahan",
-      ssot: "Model Excel SSOT (Hash 81019d01148b), sheet RAB_13_Item: Alt 1 Rp1,61 M; Alt 2 Rp6,75 M (0 m2 lahan); Alt 3 Rp52,12 M (2.200 m2); Alt 4 Rp252,54 M (900 m2).",
+      ssot: "Basis Data SSOT (Hash 81019d01148b), RAB 13 Komponen: Alt 1 Rp1,61 M; Alt 2 Rp6,75 M (0 m2 lahan); Alt 3 Rp52,12 M (2.200 m2); Alt 4 Rp252,54 M (900 m2).",
       refs: [
-        "Permen PUPR No. 8/2023 jo. SE Dirjen Bina Konstruksi 47/SE/Dk/2026 & SE Bina Marga 07/SE/Db/2025 [Daftar Pustaka No. 26].",
-        "Peraturan LKPP No. 3 Tahun 2026 [Daftar Pustaka No. 24] & Perwali ASB/SHSB Depok [Daftar Pustaka No. 16].",
-        "Laporan Akhir KAJIAN_1: Bab 7.1 Tabel 7.1 (hlm. 49).",
+        { label: "Permen PUPR No. 8 Tahun 2023 tentang Pedoman Penyusunan Perkiraan Biaya Pekerjaan Konstruksi (AHSP)", url: REF_URLS.pupr8 },
+        { label: "SE Dirjen Bina Konstruksi No. 47/SE/Dk/2026 & SE Dirjen Bina Marga No. 07/SE/Db/2025", url: REF_URLS.se47 },
+        { label: "Peraturan LKPP No. 3 Tahun 2026 tentang Pengadaan Barang/Jasa", url: REF_URLS.lkpp3 },
+        { label: "Perwali Kota Depok No. 25 Tahun 2025 (Analisis Standar Belanja TA 2026)", url: REF_URLS.asbDepok },
       ],
     },
     mca_skor: {
       title: "Skor Evaluasi Multi-Kriteria (MCA 7 Kriteria)",
       awam: "Nilai gabungan menyeluruh (skala 1-5) yang menimbang bukan hanya kemacetan, tetapi juga keselamatan, ekonomi APBD, ruang tanpa gusuran, banjir Kali Baru, dan kemudahan bangun.",
       formula: "Skor MCA = Sum(Bobot_i x Nilai_i): Lalu Lintas 25%, Keselamatan 20%, Ekonomi/APBD 20%, Geometrik 15%, Sosial/Lahan 10%, Drainase/Bencana 5%, Pelaksanaan 5%",
-      ssot: "Model Excel SSOT (Hash 81019d01148b), sheet MCA_7_Kriteria: Alt 2 = 4,58 (#1 Rekomendasi), Alt 1 = 3,60, Alt 3 = 3,50, Alt 4 = 3,10.",
+      ssot: "Basis Data SSOT (Hash 81019d01148b), Evaluasi MCA 7 Kriteria: Alt 2 = 4,58 (#1 Rekomendasi), Alt 1 = 3,60, Alt 3 = 3,50, Alt 4 = 3,10.",
       refs: [
-        "Pedoman No. 02/P/BM/2026 [Daftar Pustaka No. 18]: Kajian Teknis & Penerapan Analisis Multikriteria (MCA) Pemilihan Alternatif.",
-        "KAK DPUPR Kota Depok (6 Okt 2026) [Daftar Pustaka No. 1]: Lingkup 6 Pembandingan Alternatif (hlm. 5).",
-        "Laporan Akhir KAJIAN_1: Bab 3.7 (hlm. 27) & Bab 7.4 Tabel 7.4 & Gambar 7.3 (hlm. 52-53).",
+        { label: "Pedoman No. 02/P/BM/2026: Kajian Teknis & Penerapan Analisis Multikriteria (MCA) Pemilihan Alternatif", url: REF_URLS.pedomanFs2026 },
+        { label: "PDGJ 2021 - Pedoman No. 13/P/BM/2021: Pertimbangan Geometrik, Keselamatan & Drainase", url: REF_URLS.pdgj2021 },
       ],
     },
     vissim_geh: {
       title: "Kalibrasi Mikrosimulasi 3D & PTV VISSIM (GEH < 5)",
       awam: "Standar pengujian internasional agar pergerakan kendaraan di simulasi komputer cocok dengan kondisi nyata lapangan sebelum desain dibangun.",
       formula: "GEH = sqrt( 2 x (M - C)^2 / (M + C) ) < 5,0 (>=85% titik)  |  Wiedemann-74: ax = 2,0 m; bx_add = 2,0; bx_mult = 3,0; 5 random seed",
-      ssot: "Model Excel SSOT (Hash 81019d01148b) & paket ekspor .inpx/.ZIP WebApp 3D (warm-up 600d, evaluasi 3.600d).",
+      ssot: "Basis Data SSOT (Hash 81019d01148b) & paket unduhan .inpx/.ZIP WebApp 3D (warm-up 600d, evaluasi 3.600d).",
       refs: [
-        "UK DMRB Volume 12 / TAG Unit M3.1: Kriteria Kalibrasi Volume GEH < 5 (>=85% screenline/link).",
-        "PTV VISSIM User Manual: Parameter Car-Following Perkotaan Wiedemann-74 (ax, bx_add, bx_mult).",
-        "KAK DPUPR Kota Depok (6 Okt 2026) [Daftar Pustaka No. 1]: Ruang Lingkup 9 Gambar Animasi 1 Ls (hlm. 6-7).",
-        "Laporan Akhir KAJIAN_1: Bab 3.6 (hlm. 26), Bab 5.3 (hlm. 41-43) & Lampiran A Tabel A.1 (hlm. 61-62).",
+        { label: "UK DfT TAG Unit M3.1 (DMRB): Highway Assignment Modelling - Kriteria Kalibrasi Volume GEH < 5 (>=85% titik)", url: REF_URLS.tagM31 },
+        { label: "PTV Group - PTV VISSIM Reference: Parameter Car-Following Perkotaan Wiedemann-74 (ax, bx_add, bx_mult)", url: REF_URLS.ptvVissim },
       ],
     },
     pelican_apill: {
       title: "Pengaturan APILL Overlap 95d & Proteksi Pelican 5d",
       awam: "Lampu merah pintar yang membolehkan arah Utara dan Selatan Lurus jalan bersamaan tanpa tabrakan, lalu memberi jeda 5 detik semua arah merah agar pejalan kaki menyeberang dengan 100% aman.",
       formula: "Alt 2: S = 95d (F1 Utara+Sel.Lurus 35d, F2 Sel.Penuh 15d, F3 Timur 25d, Lost 15d, Pelican All-Red 5d)  |  Kriteria Pelican: PV^2 > 1,7x10^9",
-      ssot: "Meta SSOT (Hash 81019d01148b): signal_alt0 (115d), signal_alt2 (95d Overlap + Pelican 5d), signal_alt4 (75d) + Pelican Midblock 48d di INTERAKSI SPACE.",
+      ssot: "Basis Data SSOT (Hash 81019d01148b): Alt 0 (115d), Alt 2 (95d Overlap + Pelican 5d), Alt 4 (75d) + Pelican Midblock 48d di INTERAKSI SPACE.",
       refs: [
-        "Permenhub PM No. 49 Tahun 2014 [Daftar Pustaka No. 28]: Ketentuan APILL Lampu 3 Warna & Lampu 2 Warna Pejalan Kaki (Pelican).",
-        "Permenhub PM No. 34 Tahun 2014 jo. PM 67/2018 [Daftar Pustaka No. 28]: Standar Marka Melintang, Zebra Cross & Chevron.",
-        "METODOLOGI TRANSPORTASI [Daftar Pustaka No. 2]: Tabel II.37 (Fasilitas Penyeberangan Berdasarkan PV2).",
-        "Laporan Akhir KAJIAN_1: Bab 3.5 (hlm. 26), Bab 6.1 Gambar 6.3 (hlm. 45-46) & Lampiran A Tabel A.1 (hlm. 61-62).",
+        { label: "Permenhub PM No. 49 Tahun 2014: Ketentuan APILL Lampu 3 Warna & Lampu 2 Warna Pejalan Kaki (Pelican)", url: REF_URLS.pm49 },
+        { label: "Permenhub PM No. 34 Tahun 2014 jo. PM No. 67 Tahun 2018: Standar Marka Melintang, Zebra Cross & Chevron", url: REF_URLS.pm34 },
       ],
     },
     telemetri_live: {
@@ -294,9 +320,9 @@
       formula: "Throughput = (Kend_Keluar / Waktu_Simulasi) x 3600  |  Kecepatan = Rerata(v_i) x 3,6 km/j  |  Model Car-Following IDM / Wiedemann-74",
       ssot: "Disuplai langsung oleh profil arus 24 jam & matriks belok SSOT (Hash 81019d01148b) dengan faktor pertumbuhan 20 tahun (+2,8%/thn) dan pre-warm steady-state instan.",
       refs: [
-        "PKJI 2023 [Daftar Pustaka No. 17] & Permenhub PM 96/2015 [Daftar Pustaka No. 28]: Evaluasi Kinerja & Klasifikasi LOS A-F.",
-        "PTV VISSIM / IDM Car-Following: Parameter akselerasi, jarak aman minimum, dan penyeberangan bebas konflik.",
-        "Laporan Akhir KAJIAN_1: Bab 3.6 (hlm. 26), Bab 5.3 (hlm. 41-43) & Lampiran A (hlm. 61-62).",
+        { label: "PKJI 2023 - Pedoman No. 09/P/BM/2023: Evaluasi Kinerja Simpang & Ruas Perkotaan", url: REF_URLS.pkji2023 },
+        { label: "Permenhub PM No. 96 Tahun 2015: Klasifikasi Tingkat Pelayanan (LOS A-F)", url: REF_URLS.pm96 },
+        { label: "PTV Group - PTV VISSIM (Wiedemann-74): Parameter Akselerasi, Jarak Aman & Penyeberangan Bebas Konflik", url: REF_URLS.ptvVissim },
       ],
     },
   };
@@ -382,7 +408,16 @@
     let hideTimer = null;
 
     function buildMetricHtml(meta, ctxNote) {
-      const refLis = (meta.refs || []).map((r) => `<li>${escapeHtml(r)}</li>`).join("");
+      const refLis = (meta.refs || [])
+        .map((r) => {
+          if (typeof r === "string") return `<li>${escapeHtml(r)}</li>`;
+          const labelHtml = escapeHtml(r.label || "");
+          if (r.url) {
+            return `<li><a href="${escapeHtml(r.url)}" target="_blank" rel="noopener noreferrer">${labelHtml} &#8599;</a></li>`;
+          }
+          return `<li>${labelHtml}</li>`;
+        })
+        .join("");
       const ctxHtml = ctxNote ? `<div class="mt-ctx">${escapeHtml(ctxNote)}</div>` : "";
       return `
         ${ctxHtml}
@@ -395,11 +430,11 @@
           <p class="mt-formula">${escapeHtml(meta.formula)}</p>
         </div>
         <div class="mt-block">
-          <span class="mt-lbl">3. Asal Data (SSOT)</span>
+          <span class="mt-lbl">3. Asal Data (SSOT - Single Source of Truth)</span>
           <p>${escapeHtml(meta.ssot)}</p>
         </div>
         <div class="mt-block">
-          <span class="mt-lbl">4. Rujukan Resmi (Daftar Pustaka &amp; Laporan Akhir)</span>
+          <span class="mt-lbl">4. Rujukan Resmi (Daftar Pustaka)</span>
           <ul class="mt-refs">${refLis}</ul>
         </div>
       `;
@@ -480,7 +515,7 @@
       hideTimer = setTimeout(hideImmediate, 210);
     }
 
-    const matchTrigger = (el) => el?.closest?.(".info-btn, abbr.abbr-term, .metric-tip");
+    const matchTrigger = (el) => el?.closest?.(".info-btn, abbr.abbr-term, .metric-tip, .status-tip");
 
     document.addEventListener("pointerenter", (e) => {
       const trig = matchTrigger(e.target);
@@ -505,7 +540,7 @@
         e.stopPropagation();
         if (activeTrigger === btn) hideImmediate();
         else showFor(btn);
-      } else if (!e.target?.closest?.("#appTooltip") && !e.target?.closest?.("abbr.abbr-term") && !e.target?.closest?.(".metric-tip")) {
+      } else if (!e.target?.closest?.("#appTooltip") && !e.target?.closest?.("abbr.abbr-term") && !e.target?.closest?.(".metric-tip") && !e.target?.closest?.(".status-tip")) {
         hideImmediate();
       }
     });
@@ -528,7 +563,7 @@
     {
       target: "#tourTargetHeader",
       title: "Selamat Datang di Mikrosimulasi Lalu Lintas 3D",
-      body: "Visualisasi interaktif Bidang Bina Marga DPUPR Kota Depok untuk Simpang 3 Jl. Margonda Raya - Jl. Siliwangi beserta interaksi Underpass Dewi Sartika, titik merge INTERAKSI SPACE, Kali Baru, rel ganda KRL, 10 pos survei TC, dan CCTV Dishub Depok.",
+      body: "Visualisasi interaktif Bidang Bina Marga DPUPR Kota Depok untuk Simpang 3 Jl. Margonda Raya - Jl. Siliwangi beserta interaksi Underpass Dewi Sartika, titik merge INTERAKSI SPACE, Kali Baru, rel ganda KRL, kebencanaan, dan CCTV Dishub Depok.",
     },
     {
       target: "#tourTargetToolbar",
@@ -567,8 +602,8 @@
     },
     {
       target: "#btnVissimExport",
-      title: "Ekspor Paket Siap-Buka PTV VISSIM (.ZIP)",
-      body: "Unduh paket ZIP siap impor PTV VISSIM (.inpx XML valid 3 kaki + Underpass + Connector Merge + CSV volume + panduan) sesuai skenario aktif Anda.",
+      title: "Menu Download (Data CSV, PTV VISSIM, atau Keduanya)",
+      body: "Unduh Data CSV (telemetri simulasi live, profil arus 24 jam, matriks belok, ringkasan 20 tahun), paket siap-buka PTV VISSIM (.inpx XML + JSON + panduan), atau keduanya sekaligus dalam satu berkas ZIP.",
     },
   ];
 
@@ -631,6 +666,7 @@
       counter.textContent = `Langkah ${idx + 1} / ${TOUR_STEPS.length}`;
       titleEl.textContent = step.title;
       bodyEl.textContent = step.body;
+      decorateAbbreviations(bodyEl);
       dotsEl.innerHTML = TOUR_STEPS.map((_, i) => `<span class="tour-dot ${i === idx ? "active" : ""}"></span>`).join("");
       btnPrev.hidden = idx === 0;
       btnNext.textContent = idx === 0 ? "Lanjutkan" : idx === TOUR_STEPS.length - 1 ? "Selesai" : "Lanjut";
