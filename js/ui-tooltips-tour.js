@@ -438,7 +438,7 @@
       title: "Metodologi Pola Kemacetan 24 Jam & Traffic Counting 7 Hari",
       awam: "Rekap hasil survei pengamatan kondisi lalu lintas koridor Jl. Margonda Raya - Jl. Siliwangi - Jl. Kartini & Underpass Dewi Sartika selama 7 hari x 3 sesi jam sibuk Bina Marga (63 slot) yang dinormalisasi presisi ke basis data SSOT.",
       formula: "Q(hari,jam) = Q_SSOT(jam) x f_Survei(hari,sesi) dengan mean_7hari(f_Survei) = 1,000  |  SMP = 0,20*SM + 1,00*MP + 1,00*AU + 1,80*Bus + 1,80*KB  |  CI = VB / V_aktual",
-      ssot: "Basis Data SSOT (Hash 81019d01148b): LHR Simpang 3 = 74.770 kend/hari (deviasi 7 hari -0,004%); Puncak 17:00 = 5.460 kend/j + Underpass 3.180 kend/j = 8.640 kend/j.",
+      ssot: "Basis Data SSOT KAJIAN_1 (Hash 81019d01148b, Ekspor 2 Desember 2026): LHR Simpang 3 = 74.770 kend/hari (deviasi 7 hari -0,004%); Puncak 17:00 = 5.460 kend/j + Underpass 3.180 kend/j = 8.640 kend/j.",
       refs: [
         { label: "Pedoman No. 02/P/BM/2026: Pedoman Studi Kelayakan Proyek Jalan (Survei Lalu Lintas 7 Hari & 5 Golongan)", url: REF_URLS.pedomanFs2026 },
         { label: "PKJI 2023 - Pedoman No. 09/P/BM/2023: Ekuivalen Mobil Penumpang (EMP) & Kecepatan Arus Bebas", url: REF_URLS.pkji2023 },
@@ -597,11 +597,15 @@
         const refHtml = refKeys ? renderRefLinksHtml(refKeys) : "";
         tipEl.classList.toggle("is-metric-rich", Boolean(refHtml));
         tipTitle.textContent = triggerEl.dataset.tipTitle || "Informasi";
+        const rawTip = String(triggerEl.dataset.tip || "");
+        const tipHtml = rawTip.includes("\n")
+          ? `<div class="tip-lines">${rawTip.split("\n").filter(Boolean).map((ln) => `<p class="tip-justify">${escapeHtml(ln)}</p>`).join("")}</div>`
+          : `<p class="tip-justify">${escapeHtml(rawTip)}</p>`;
         if (refHtml) {
           tipBody.innerHTML = `
             <div class="mt-block">
               <span class="mt-lbl">Penjelasan</span>
-              <p class="tip-justify">${escapeHtml(triggerEl.dataset.tip || "")}</p>
+              ${tipHtml}
             </div>
             <div class="mt-block">
               <span class="mt-lbl">Rujukan Resmi (Daftar Pustaka)</span>
@@ -609,7 +613,7 @@
             </div>
           `;
         } else {
-          tipBody.innerHTML = `<p class="tip-justify">${escapeHtml(triggerEl.dataset.tip || "")}</p>`;
+          tipBody.innerHTML = tipHtml;
         }
       }
 

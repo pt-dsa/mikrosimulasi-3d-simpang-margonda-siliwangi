@@ -39,23 +39,28 @@
     return { ...st, dx, dy };
   });
 
-  // 8 Kamera CCTV Dishub Kota Depok Terdekat (Sumber Terverifikasi: https://dishub.depok.go.id/cctv, 5 Des 2026)
+  // 9 Kamera CCTV Dishub Kota Depok (Audit Live 8 Des 2026: https://dishub.depok.go.id/cctv)
+  // Hanya 2 kamera dalam radius 500 m (showPin: true, koordinat UTM EPSG:32748 presisi tepi jalan);
+  // 7 kamera koridor sekitar (0,57-1,33 km) ditampilkan di daftar sidebar popup CCTV (showPin: false).
   const CCTV_CAMERAS = [
-    { id: "20228065", name: "Terowongan Dewi Sartika 2", portalStatus: "offline", distKm: 0.096, lat: -6.3982527, lng: 106.819981, area: "Keluaran Underpass / Koridor Margonda", streamUrl: "https://dishub.depok.go.id/vi/20228065.m3u8", streamFile: "20228065.m3u8", inCorridor500m: true },
-    { id: "20228064", name: "Terowongan Dewi Sartika", portalStatus: "offline", distKm: 0.176, lat: -6.39973, lng: 106.818343, area: "Portal Barat Underpass Dewi Sartika", streamUrl: "https://dishub.depok.go.id/vi/20228064.m3u8", streamFile: "20228064.m3u8", inCorridor500m: true },
-    { id: "20228056", name: "Lajur Kartini", portalStatus: "offline", distKm: 0.571, lat: -6.404183, lng: 106.81907, area: "Koridor Jl. Raya Kartini Selatan", streamUrl: "https://dishub.depok.go.id/vi/20228056.m3u8", streamFile: "20228056.m3u8", inCorridor500m: true },
-    { id: "20228063", name: "PJU BALAI KOTA", portalStatus: "online", distKm: 0.640, lat: -6.394352, lng: 106.823068, area: "Jl. Margonda Raya (Depan Balai Kota Depok)", streamUrl: "https://dishub.depok.go.id/vi/20228063.m3u8", streamFile: "20228063.m3u8", inCorridor500m: true },
-    { id: "20228016", name: "SP JEMBATAN STINK", portalStatus: "online", distKm: 0.985, lat: -6.3981075, lng: 106.8109412, area: "Koridor Barat Jl. Dewi Sartika / Sawangan", streamUrl: "https://dishub.depok.go.id/vi/20228016.m3u8", streamFile: "20228016.m3u8", inCorridor500m: false },
-    { id: "10109011", name: "JPO Ramayana 1", portalStatus: "online", distKm: 1.006, lat: -6.3917062, lng: 106.8250541, area: "Jl. Margonda Raya (JPO Ramayana / ITC)", streamUrl: "https://dishub.depok.go.id/vi/10109011.m3u8", streamFile: "10109011.m3u8", inCorridor500m: false },
-    { id: "10109034", name: "Simpang GDC 1", portalStatus: "online", distKm: 1.285, lat: -6.4102667, lng: 106.8168142, area: "Simpang Jl. Raya Kartini - Grand Depok City", streamUrl: "https://dishub.depok.go.id/vi/10109034.m3u8", streamFile: "10109034.m3u8", inCorridor500m: false },
-    { id: "10109018", name: "Jembatan Panus", portalStatus: "online", distKm: 1.329, lat: -6.4006347, lng: 106.8317285, area: "Koridor Timur Jl. Siliwangi (Jembatan Panus)", streamUrl: "https://dishub.depok.go.id/vi/10109018.m3u8", streamFile: "10109018.m3u8", inCorridor500m: false },
+    { id: "20228065", ip: "20.22.80.65", name: "Terowongan Dewi Sartika 2", portalStatus: "offline", distKm: 0.095, lat: -6.3982527, lng: 106.819981, pinDx: 25.46, pinDy: 91.93, area: "Keluaran Underpass / Koridor Margonda", streamUrl: "https://dishub.depok.go.id/vi/20228065.m3u8", streamFile: "20228065.m3u8", inCorridor500m: true, showPin: true },
+    { id: "20228064", ip: "20.22.80.64", name: "Terowongan Dewi Sartika", portalStatus: "offline", distKm: 0.173, lat: -6.39973, lng: 106.818343, pinDx: -157.85, pinDy: -70.82, area: "Portal Barat Underpass Dewi Sartika", streamUrl: "https://dishub.depok.go.id/vi/20228064.m3u8", streamFile: "20228064.m3u8", inCorridor500m: true, showPin: true },
+    { id: "10109011", ip: "10.10.90.11", name: "JPO Ramayana 1", portalStatus: "online", distKm: 1.004, lat: -6.3917062, lng: 106.8250541, area: "Jl. Margonda Raya (JPO Ramayana / ITC)", streamUrl: "https://dishub.depok.go.id/vi/10109011.m3u8", streamFile: "10109011.m3u8", inCorridor500m: false, showPin: false },
+    { id: "10109034", ip: "10.10.90.34", name: "Simpang GDC 1", portalStatus: "online", distKm: 1.279, lat: -6.4102667, lng: 106.8168142, area: "Simpang Jl. Raya Kartini - Grand Depok City", streamUrl: "https://dishub.depok.go.id/vi/10109034.m3u8", streamFile: "10109034.m3u8", inCorridor500m: false, showPin: false },
+    { id: "10109035", ip: "10.10.90.35", name: "Simpang GDC 2", portalStatus: "online", distKm: 1.323, lat: -6.4106572, lng: 106.8167474, area: "Simpang Jl. Raya Kartini - GDC Sisi Selatan", streamUrl: "https://dishub.depok.go.id/vi/10109035.m3u8", streamFile: "10109035.m3u8", inCorridor500m: false, showPin: false },
+    { id: "10109018", ip: "10.10.90.18", name: "Jembatan Panus", portalStatus: "online", distKm: 1.335, lat: -6.4006347, lng: 106.8317285, area: "Koridor Timur Jl. Siliwangi (Jembatan Panus)", streamUrl: "https://dishub.depok.go.id/vi/10109018.m3u8", streamFile: "10109018.m3u8", inCorridor500m: false, showPin: false },
+    { id: "20228056", ip: "20.22.80.56", name: "Lajur Kartini", portalStatus: "offline", distKm: 0.569, lat: -6.404183, lng: 106.81907, area: "Koridor Jl. Raya Kartini Selatan", streamUrl: "https://dishub.depok.go.id/vi/20228056.m3u8", streamFile: "20228056.m3u8", inCorridor500m: false, showPin: false },
+    { id: "20228063", ip: "20.22.80.63", name: "PJU BALAI KOTA", portalStatus: "offline", distKm: 0.638, lat: -6.394352, lng: 106.823068, area: "Jl. Margonda Raya (Depan Balai Kota Depok)", streamUrl: "https://dishub.depok.go.id/vi/20228063.m3u8", streamFile: "20228063.m3u8", inCorridor500m: false, showPin: false },
+    { id: "20228016", ip: "20.22.80.16", name: "SP JEMBATAN STINK", portalStatus: "offline", distKm: 0.983, lat: -6.3981075, lng: 106.8109412, area: "Koridor Barat Jl. Dewi Sartika / Sawangan", streamUrl: "https://dishub.depok.go.id/vi/20228016.m3u8", streamFile: "20228016.m3u8", inCorridor500m: false, showPin: false },
   ].map((cam) => {
     const [dx, dy] = wgs84ToLocalXY(cam.lat, cam.lng);
-    // Clamp peripheral cameras to edge of 500m corridor ring so 3D pin stays visible when desired
-    const dist = Math.hypot(dx, dy) || 1;
-    const clampedDx = dist > 455 ? Number(((dx / dist) * 455).toFixed(1)) : dx;
-    const clampedDy = dist > 455 ? Number(((dy / dist) * 455).toFixed(1)) : dy;
-    return { ...cam, dx, dy, pinDx: clampedDx, pinDy: clampedDy };
+    return {
+      ...cam,
+      dx,
+      dy,
+      pinDx: typeof cam.pinDx === "number" ? cam.pinDx : dx,
+      pinDy: typeof cam.pinDy === "number" ? cam.pinDy : dy,
+    };
   });
 
   const store = {

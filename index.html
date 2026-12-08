@@ -246,7 +246,7 @@
           <label class="toggle-row"><input type="checkbox" id="chkBuildings" checked /><span>Bangunan 3D</span></label>
           <label class="toggle-row"><input type="checkbox" id="chkKrl" checked /><span>Kereta KRL Commuter Line</span></label>
           <label class="toggle-row"><input type="checkbox" id="chkHeatmap" checked /><span>Indikator Antrean &amp; Zona Merge</span></label>
-          <label class="toggle-row"><input type="checkbox" id="chkGmapsTraffic" checked /><span>Pola Kemacetan (Hasil Survei)</span></label>
+          <label class="toggle-row"><input type="checkbox" id="chkGmapsTraffic" checked /><span>Pola Kemacetan Koridor (24 Jam)</span></label>
         </div>
 
         <div class="panel-section" id="gmapsTrafficPanel">
@@ -262,8 +262,8 @@
                 <option value="weekend">Akhir Pekan</option>
               </select>
               <select id="selGmapsMode" aria-label="Pilih Mode Tampilan Layer Kemacetan">
-                <option value="scenario" selected>Hasil Analisis ALT</option>
-                <option value="observed">Hasil Survei</option>
+                <option value="scenario" selected>Skenario Aktif (ALT)</option>
+                <option value="observed">Baseline Eksisting (ALT-0)</option>
               </select>
             </div>
             <div class="gmaps-ctrl-row gmaps-tc-row">
@@ -723,7 +723,7 @@
     <div class="dialog-head">
       <div class="dialog-title-wrap">
         <h1 id="cctvDialogTitle">Pemantauan CCTV Dishub Kota Depok (Koridor Margonda - Siliwangi)</h1>
-        <button type="button" class="info-btn" data-tip-title="Sumber CCTV Resmi Dishub Kota Depok" data-tip="Daftar 8 kamera terdekat dari Simpang Margonda - Siliwangi bersumber langsung dari portal https://dishub.depok.go.id/cctv. Mendukung pemutar HLS (via proxy lokal) serta tampilan portal resmi Dishub." data-tip-refs="dishub_depok" aria-label="Info CCTV Dishub">i</button>
+        <button type="button" class="info-btn" data-tip-title="Sumber CCTV Resmi Dishub Kota Depok" data-tip="Daftar 9 kamera koridor Simpang Margonda - Siliwangi (2 pin 3D akurat dalam radius 500 m + 7 kamera referensi koridor sekitar) bersumber langsung dari portal https://dishub.depok.go.id/cctv (audit live 8 Des 2026). Mendukung pemutar HLS live on-demand (server lokal FastAPI) serta tampilan portal resmi Dishub di dalam popup." data-tip-refs="dishub_depok" aria-label="Info CCTV Dishub">i</button>
       </div>
       <form method="dialog">
         <button type="submit" class="btn btn-neu btn-sm" aria-label="Tutup dialog CCTV">&times;</button>
@@ -734,8 +734,8 @@
       <div class="cctv-layout">
         <aside class="cctv-sidebar" aria-label="Daftar Kamera CCTV Terdekat">
           <div class="cctv-side-head">
-            <strong>8 Kamera Terdekat</strong>
-            <span>Sumber: dishub.depok.go.id/cctv</span>
+            <strong>9 Kamera Koridor</strong>
+            <span>2 Pin 500 m + 7 Referensi</span>
           </div>
           <div id="cctvCamList" class="cctv-cam-list"></div>
         </aside>
@@ -765,7 +765,7 @@
                 <p id="cctvOverlayDesc"></p>
                 <div class="cctv-overlay-actions">
                   <button type="button" id="btnCctvRetryHls" class="btn btn-neu btn-sm">Coba Muat Ulang Stream</button>
-                  <button type="button" id="btnCctvSwitchPortal" class="btn btn-primary btn-sm">Buka Tab Portal Resmi Dishub</button>
+                  <button type="button" id="btnCctvSwitchPortal" class="btn btn-primary btn-sm">Tampilkan Portal di Popup</button>
                 </div>
               </div>
             </div>
@@ -774,7 +774,8 @@
 
           <div id="cctvPanePortal" class="cctv-pane" role="tabpanel" hidden>
             <div class="cctv-portal-bar">
-              <span>Portal resmi <strong>dishub.depok.go.id/cctv</strong>: ketik nama kamera (mis. <code id="cctvPortalHint">PJU BALAI KOTA</code>) pada kolom cari kanan atas portal.</span>
+              <span>Portal resmi <strong>dishub.depok.go.id/cctv</strong>: ketik nama kamera (mis. <code id="cctvPortalHint">Jembatan Panus</code>) pada kolom cari kanan atas portal.</span>
+              <button type="button" id="btnCctvCopyName" class="btn btn-neu btn-sm">Salin Nama Kamera</button>
             </div>
             <iframe id="cctvPortalFrame" class="cctv-portal-frame" title="Portal CCTV Dishub Kota Depok" loading="lazy" referrerpolicy="no-referrer"></iframe>
           </div>

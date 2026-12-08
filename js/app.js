@@ -69,8 +69,11 @@
   let activeCctvPins = [];
   let activeDirectionBadges = [];
   let activeHazardPins = [];
-  let activeCctvCamId = "20228063";
+  let activeCctvCamId = "10109018";
   let activeHlsInstance = null;
+  let activeCctvStreamIp = null;
+  let cctvHeartbeatTimer = null;
+  let cctvSelectSeq = 0;
   let hlsScriptPromise = null;
   let lastClassCounts = null;
   let hovercardHideTimer = null;
@@ -1703,14 +1706,27 @@
   }
 
   /* ------------------------------------------------------------------------
-     v5.1: 8 Dishub Depok CCTV Pins & 2-Tab Popup Modal (HLS + Official Portal)
+     v6.7: 9 Kamera CCTV Dishub Depok (2 Pin 3D Akurat 500 m + 7 Referensi Sidebar)
+     Mendukung pemutar live on-demand penuh via proxy lokal FastAPI + Portal Popup
      ------------------------------------------------------------------------ */
+  function getCctvProxyBase() {
+    if (window.SIM3D?.SSOT?.state?.hasFastApiBackend) return "";
+    try {
+      const q = new URLSearchParams(window.location.search).get("cctvProxy");
+      if (q && /^https?:\/\//i.test(q)) return q.replace(/\/+$/, "");
+    } catch (_e) {}
+    if (typeof window.SIM3D_CCTV_PROXY_BASE === "string" && /^https?:\/\//i.test(window.SIM3D_CCTV_PROXY_BASE)) {
+      return window.SIM3D_CCTV_PROXY_BASE.replace(/\/+$/, "");
+    }
+    return null;
+  }
+
   function buildCctvPins() {
     const layer = document.getElementById("cctvPinLayer");
-    const cams = window.SIM3D.SSOT?.getCctvCameras?.() || [];
+    const cams = (window.SIM3D.SSOT?.getCctvCameras?.() || []).filter((c) => c.showPin !== false);
     activeCctvPins = cams.map((c) => ({
       ...c,
-      worldPos: window.SIM3D.World.pt(c.pinDx, c.pinDy, 4.2),
+      worldPos: window.SIM3D.World.pt(c.pinDx, c.pinDy, 4.6),
       camPos: [c.pinDx + 46, 56, -c.pinDy + 68],
       camTgt: [c.pinDx, 0, -c.pinDy],
     }));
@@ -1725,10 +1741,10 @@
       btn.innerHTML = `<span class="cctv-pin-dot"></span><span>&#128249; ${cam.name}</span>`;
       const hsCompat = {
         tag: `CCTV DISHUB DEPOK (${cam.portalStatus === "online" ? "PORTAL ONLINE" : "PORTAL OFFLINE"})`,
-        area: `Jarak ${cam.distKm.toFixed(2).replace(".", ",")} km · ${cam.lat.toFixed(5)}, ${cam.lng.toFixed(5)}`,
+        area: `Pin 3D (500 m) · Jarak ${cam.distKm.toFixed(2).replace(".", ",")} km · ${cam.lat.toFixed(5)}, ${cam.lng.toFixed(5)}`,
         title: cam.name,
-        desc: `Lokasi: ${cam.area}. Kamera pemantauan lalu lintas resmi Dinas Perhubungan Kota Depok.`,
-        impact: "Klik pin kamera untuk membuka pemutar siaran langsung HLS & halaman resmi Dishub Depok.",
+        desc: `Lokasi: ${cam.area}. Kamera pemantauan lalu lintas resmi Dinas Perhubungan Kota Depok (IP ${cam.ip || cam.id}).`,
+        impact: "Klik pin kamera untuk membuka popup pemutar siaran langsung HLS & 7 kamera koridor sekitar.",
         refs: ["dishub_depok"],
         foot: "Klik pin kamera untuk membuka popup siaran CCTV Dishub Depok",
       };
@@ -1762,6 +1778,18 @@
   }
 
   function stopCctvStream() {
+    if (cctvHeartbeatTimer) {
+      clearInterval(cctvHeartbeatTimer);
+      cctvHeartbeatTimer = null;
+    }
+    if (activeCctvStreamIp) {
+      const prevIp = activeCctvStreamIp;
+      activeCctvStreamIp = null;
+      const proxyBase = getCctvProxyBase();
+      if (proxyBase !== null) {
+        fetch(`${proxyBase}/api/cctv-stop/${encodeURIComponent(prevIp)}`, { method: "POST", keepalive: true }).catch(() => {});
+      }
+    }
     if (activeHlsInstance) {
       try { activeHlsInstance.destroy(); } catch (e) {}
       activeHlsInstance = null;
@@ -1772,6 +1800,51 @@
       vid.removeAttribute("src");
       vid.load();
     }
+  }
+
+  function renderCctvSidebarList() {
+    const listEl = document.getElementById("cctvCamList");
+    const cams = window.SIM3D.SSOT?.getCctvCameras?.() || [];
+    if (!listEl) return;
+    listEl.innerHTML = cams
+      .map((c) => `
+        <button type="button" class="cctv-cam-btn${c.id === activeCctvCamId ? " active" : ""}" data-cam-id="${c.id}">
+          <span class="cctv-cam-top">
+            <strong>${c.name}</strong>
+            <span class="cctv-pill ${c.portalStatus}">${c.portalStatus === "online" ? "Online" : "Offline"}</span>
+          </span>
+          <span class="cctv-cam-sub">${c.showPin === false ? "Koridor (Luar 500 m)" : "Pin 3D (500 m)"} &middot; ${c.distKm.toFixed(2).replace(".", ",")} km &middot; ${c.ip || c.id}</span>
+        </button>`)
+      .join("");
+    listEl.querySelectorAll(".cctv-cam-btn").forEach((b) => {
+      b.addEventListener("click", () => selectCctvCamera(b.dataset.camId));
+    });
+  }
+
+  async function refreshLiveCctvStatuses() {
+    const proxyBase = getCctvProxyBase();
+    if (proxyBase === null) return;
+    try {
+      const res = await fetch(`${proxyBase}/api/cctv-statuses`, { cache: "no-store" });
+      if (!res.ok) return;
+      const j = await res.json();
+      if (!j?.ok || !j?.by_ip) return;
+      const cams = window.SIM3D.SSOT?.getCctvCameras?.() || [];
+      let changed = false;
+      cams.forEach((c) => {
+        const live = j.by_ip[c.ip];
+        if (!live) return;
+        const st = Number(live.status_on) === 1 || Number(live.exists) === 1 ? "online" : "offline";
+        if (c.portalStatus !== st) {
+          c.portalStatus = st;
+          changed = true;
+        }
+      });
+      if (changed) {
+        renderCctvSidebarList();
+        buildCctvPins();
+      }
+    } catch (_e) {}
   }
 
   function setCctvTab(tab) {
@@ -1796,6 +1869,7 @@
     const cams = window.SIM3D.SSOT?.getCctvCameras?.() || [];
     const cam = cams.find((c) => c.id === camId) || cams[0];
     if (!cam) return;
+    const reqSeq = ++cctvSelectSeq;
     activeCctvCamId = cam.id;
 
     document.querySelectorAll("#cctvCamList .cctv-cam-btn").forEach((b) => {
@@ -1805,69 +1879,79 @@
     const metaEl = document.getElementById("cctvActiveMeta");
     const hintEl = document.getElementById("cctvPortalHint");
     const noteEl = document.getElementById("cctvStreamNote");
+    const focusBtn = document.getElementById("btnCctvFocus3d");
     const ov = document.getElementById("cctvStreamOverlay");
     const ovTitle = document.getElementById("cctvOverlayTitle");
     const ovDesc = document.getElementById("cctvOverlayDesc");
 
     if (nameEl) nameEl.textContent = cam.name;
-    if (metaEl) metaEl.textContent = `${cam.area} · Jarak ${cam.distKm.toFixed(2).replace(".", ",")} km · WGS84: ${cam.lat.toFixed(5)}, ${cam.lng.toFixed(5)}`;
+    if (metaEl) metaEl.textContent = `${cam.area} · ${cam.showPin === false ? "Referensi Luar 500 m" : "Pin 3D (500 m)"} · Jarak ${cam.distKm.toFixed(2).replace(".", ",")} km · WGS84: ${cam.lat.toFixed(5)}, ${cam.lng.toFixed(5)}`;
     if (hintEl) hintEl.textContent = cam.name;
+    if (focusBtn) focusBtn.hidden = cam.showPin === false;
     if (noteEl) {
-      noteEl.innerHTML = `<strong>Sumber Stream Resmi:</strong> <code>${cam.streamUrl}</code> &middot; Status Portal Dishub: <strong>${cam.portalStatus === "online" ? "Online" : "Offline"}</strong>.`;
+      noteEl.innerHTML = `<strong>Sumber Stream Resmi:</strong> <code>${cam.streamUrl}</code> &middot; IP: <code>${cam.ip || cam.id}</code> &middot; Status Audit 8 Des 2026: <strong>${cam.portalStatus === "online" ? "Online / LIVE" : "Offline"}</strong>.`;
     }
 
     stopCctvStream();
     if (ov) ov.hidden = false;
 
-    if (cam.portalStatus === "offline") {
-      if (ovTitle) ovTitle.textContent = `Kamera "${cam.name}" Berstatus Offline di Portal Dishub Depok`;
-      if (ovDesc) ovDesc.textContent = "Server Dishub Kota Depok belum menayangkan siaran live untuk titik ini. Anda dapat memeriksa status terbaru melalui Tab Portal Resmi Dishub Depok atau memilih kamera koridor terdekat yang berstatus Online (mis. PJU BALAI KOTA / JPO Ramayana 1 / Jembatan Panus).";
+    const proxyBase = getCctvProxyBase();
+    const vid = document.getElementById("cctvVideo");
+
+    if (proxyBase === null) {
+      // Mode Statis GitHub Pages: coba native HLS jika didukung browser (Safari/iOS),
+      // jika diblokir CORS dishub.depok.go.id tampilkan panduan & tombol pindah ke Tab Portal di dalam popup.
+      if (vid && vid.canPlayType("application/vnd.apple.mpegurl") && cam.portalStatus === "online") {
+        vid.src = cam.streamUrl;
+        vid.play().then(() => { if (ov) ov.hidden = true; }).catch(() => {});
+      }
+      if (ovTitle) {
+        ovTitle.textContent = cam.portalStatus === "online"
+          ? `Kamera "${cam.name}" Aktif LIVE di Portal Dishub Depok`
+          : `Kamera "${cam.name}" Terpantau Offline pada Audit 8 Des 2026`;
+      }
+      if (ovDesc) {
+        ovDesc.textContent = cam.portalStatus === "online"
+          ? `Server dishub.depok.go.id mengunci header CORS khusus domain dsw.depok.go.id serta memulai aliran HLS secara on-demand, sehingga mode statis GitHub Pages tidak dapat memutar .m3u8 langsung. Klik "Tampilkan Portal di Popup" di bawah untuk memantau di dalam jendela ini, atau jalankan server lokal FastAPI (localhost:8765) untuk pemutaran video LIVE otomatis.`
+          : `Kamera ini belum merespons RTSP pada audit 8 Des 2026. Anda dapat memilih kamera koridor aktif LIVE di daftar kiri (JPO Ramayana 1, Simpang GDC 1/2, Jembatan Panus) atau memeriksa langsung pada Tab Portal Resmi Dishub di dalam popup ini.`;
+      }
       return;
     }
 
-    const hasProxy = Boolean(window.SIM3D.SSOT?.state?.hasFastApiBackend);
-    const streamSrc = hasProxy ? `/api/cctv-proxy/${cam.streamFile}` : cam.streamUrl;
-
-    if (!hasProxy) {
-      if (ovTitle) ovTitle.textContent = `Pemutaran Langsung HLS Dibatasi Kebijakan CORS Server Dishub Depok`;
-      if (ovDesc) ovDesc.textContent = `Server dishub.depok.go.id mengunci header CORS khusus untuk domain internalnya (dsw.depok.go.id), sehingga pemutaran .m3u8 langsung dari mode statis/GitHub Pages ditolak browser. Gunakan Tab "Portal Resmi Dishub Depok" di sebelah kanan untuk memantau langsung di dalam popup ini, atau jalankan server lokal FastAPI untuk mengaktifkan proxy HLS otomatis.`;
-      return;
-    }
-
-    if (ovTitle) ovTitle.textContent = `Menghubungkan ke stream "${cam.name}" melalui proxy lokal...`;
-    if (ovDesc) ovDesc.textContent = `Memeriksa ketersediaan segmen video dari ${cam.streamUrl}`;
+    // Mode Server Lokal FastAPI (atau custom proxy): picu siklus resmi on-demand Dishub Depok!
+    if (ovTitle) ovTitle.textContent = `Memulai Siaran On-Demand "${cam.name}"...`;
+    if (ovDesc) ovDesc.textContent = `Menghubungi server resmi dishub.depok.go.id untuk mengaktifkan aliran HLS kamera ${cam.ip || cam.id} (maks. ~10 detik).`;
 
     try {
-      const probe = await fetch(streamSrc, { cache: "no-store" });
-      const probeCT = (probe.headers.get("content-type") || "").toLowerCase();
-      if (!probe.ok || probeCT.includes("application/json")) {
-        let errMsg = "Server CCTV Dishub Depok sedang tidak mengirimkan data video valid (segmen HTML/offline).";
-        try {
-          const j = await probe.json();
-          if (j?.error) errMsg = j.error;
-        } catch (e) {}
-        if (ovTitle) ovTitle.textContent = `Aliran Video "${cam.name}" Sedang Tidak Aktif di Server Dishub`;
-        if (ovDesc) ovDesc.textContent = `${errMsg} Silakan pantau melalui Tab Portal Resmi Dishub Depok atau coba lagi beberapa saat.`;
+      const startRes = await fetch(`${proxyBase}/api/cctv-start/${encodeURIComponent(cam.ip || cam.id)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ nama: cam.name }),
+      });
+      if (reqSeq !== cctvSelectSeq) return;
+      const startJson = await startRes.json();
+      if (!startJson?.ok || !startJson?.proxy_url) {
+        if (ovTitle) ovTitle.textContent = `Kamera "${cam.name}" Sedang Tidak Merespons RTSP`;
+        if (ovDesc) ovDesc.textContent = `${startJson?.error || "Server Dishub Depok belum dapat mengaktifkan siaran untuk kamera ini."} Coba kamera aktif LIVE lain di daftar kiri atau klik "Coba Muat Ulang Stream".`;
         return;
       }
-      const m3u8Text = await probe.text();
-      if (m3u8Text.includes("#EXT-X-ENDLIST")) {
-        const firstSeg = m3u8Text.split(/\r?\n/).find((l) => l.trim().endsWith(".ts"));
-        if (firstSeg) {
-          const segCheck = await fetch(`/api/cctv-proxy/${firstSeg.trim()}`, { cache: "no-store" });
-          const segCT = (segCheck.headers.get("content-type") || "").toLowerCase();
-          if (!segCheck.ok || segCT.includes("application/json")) {
-            if (ovTitle) ovTitle.textContent = `Segmen Video "${cam.name}" Sedang Gangguan di Server Dishub`;
-            if (ovDesc) ovDesc.textContent = "Playlist HLS pada server Dishub Depok berstatus usang (#EXT-X-ENDLIST) dan segmen videonya belum tersedia. Gunakan Tab Portal Resmi Dishub untuk memantau status terkini.";
-            return;
-          }
-        }
+
+      activeCctvStreamIp = cam.ip || cam.id;
+      if (cam.portalStatus !== "online") {
+        cam.portalStatus = "online";
+        renderCctvSidebarList();
+        buildCctvPins();
       }
+      const streamSrc = `${proxyBase}${startJson.proxy_url}?t=${Date.now()}`;
+      cctvHeartbeatTimer = setInterval(() => {
+        if (!activeCctvStreamIp) return;
+        fetch(`${proxyBase}/api/cctv-heartbeat/${encodeURIComponent(activeCctvStreamIp)}`, { method: "POST" }).catch(() => {});
+      }, 20000);
 
       const HlsCtor = await ensureHlsLib();
-      const vid = document.getElementById("cctvVideo");
+      if (reqSeq !== cctvSelectSeq) return;
       if (HlsCtor && HlsCtor.isSupported() && vid) {
-        const hls = new HlsCtor({ lowLatencyMode: true, maxBufferLength: 10 });
+        const hls = new HlsCtor({ lowLatencyMode: true, maxBufferLength: 10, liveSyncDurationCount: 2 });
         activeHlsInstance = hls;
         hls.loadSource(streamSrc);
         hls.attachMedia(vid);
@@ -1878,8 +1962,8 @@
         hls.on(HlsCtor.Events.ERROR, (_ev, data) => {
           if (data?.fatal) {
             if (ov) ov.hidden = false;
-            if (ovTitle) ovTitle.textContent = `Gagal Memutar Stream "${cam.name}"`;
-            if (ovDesc) ovDesc.textContent = "Stream HLS tidak dapat didekode dari server Dishub Depok saat ini. Silakan buka Tab Portal Resmi Dishub Depok.";
+            if (ovTitle) ovTitle.textContent = `Gagal Mendekode Stream "${cam.name}"`;
+            if (ovDesc) ovDesc.textContent = "Koneksi segmen video HLS terputus dari server Dishub Depok. Klik Coba Muat Ulang Stream atau buka Tab Portal di popup ini.";
           }
         });
       } else if (vid && vid.canPlayType("application/vnd.apple.mpegurl")) {
@@ -1887,9 +1971,10 @@
         if (ov) ov.hidden = true;
         vid.play().catch(() => {});
       }
-    } catch (err) {
+    } catch (_err) {
+      if (reqSeq !== cctvSelectSeq) return;
       if (ovTitle) ovTitle.textContent = `Tidak Dapat Terhubung ke Stream "${cam.name}"`;
-      if (ovDesc) ovDesc.textContent = "Gunakan Tab Portal Resmi Dishub Depok untuk melihat daftar & peta siaran resmi.";
+      if (ovDesc) ovDesc.textContent = "Gunakan Tab Portal Resmi Dishub Depok di dalam popup ini untuk memantau status terkini.";
     }
   }
 
@@ -1898,27 +1983,16 @@
     const listEl = document.getElementById("cctvCamList");
     const cams = window.SIM3D.SSOT?.getCctvCameras?.() || [];
     if (!dlg || !listEl) return;
-    if (!listEl.childElementCount) {
-      listEl.innerHTML = cams
-        .map((c) => `
-          <button type="button" class="cctv-cam-btn" data-cam-id="${c.id}">
-            <span class="cctv-cam-top">
-              <strong>${c.name}</strong>
-              <span class="cctv-pill ${c.portalStatus}">${c.portalStatus === "online" ? "Online" : "Offline"}</span>
-            </span>
-            <span class="cctv-cam-sub">${c.distKm.toFixed(2).replace(".", ",")} km &middot; ${c.area}</span>
-          </button>`)
-        .join("");
-      listEl.querySelectorAll(".cctv-cam-btn").forEach((b) => {
-        b.addEventListener("click", () => selectCctvCamera(b.dataset.camId));
-      });
-    }
-    const targetId = camId || activeCctvCamId || cams[3]?.id || cams[0]?.id;
+    const firstOnline = cams.find((c) => c.portalStatus === "online");
+    const targetId = camId || activeCctvCamId || firstOnline?.id || cams[0]?.id;
+    activeCctvCamId = targetId;
+    renderCctvSidebarList();
     setCctvTab("hls");
     if (!dlg.open) {
       dlg.showModal();
       dlg.querySelector('button[type="submit"]')?.focus();
     }
+    refreshLiveCctvStatuses();
     selectCctvCamera(targetId);
   }
 
@@ -2859,6 +2933,12 @@
     document.getElementById("btnCctvTabPortal")?.addEventListener("click", () => setCctvTab("portal"));
     document.getElementById("btnCctvSwitchPortal")?.addEventListener("click", () => setCctvTab("portal"));
     document.getElementById("btnCctvRetryHls")?.addEventListener("click", () => selectCctvCamera(activeCctvCamId));
+    document.getElementById("btnCctvCopyName")?.addEventListener("click", () => {
+      const nm = document.getElementById("cctvActiveName")?.textContent || "";
+      if (nm && navigator.clipboard?.writeText) {
+        navigator.clipboard.writeText(nm).then(() => showToast(`Nama kamera "${nm}" disalin ke papan klip.`, 2600)).catch(() => {});
+      }
+    });
     document.getElementById("btnCctvFocus3d")?.addEventListener("click", () => {
       const camPin = activeCctvPins.find((c) => c.id === activeCctvCamId);
       const cams = window.SIM3D.SSOT?.getCctvCameras?.() || [];
