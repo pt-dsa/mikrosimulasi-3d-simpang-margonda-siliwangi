@@ -1,7 +1,7 @@
 /* ==========================================================================
    js/ui-tooltips-tour.js - KAJIAN_1 (Simpang Margonda - Siliwangi)
    - Glosarium Hover Otomatis 95+ Istilah & Singkatan (termasuk PELICAN)
-   - Hover Metodologi, Rumus Eksak, Asal Data SSOT & Rujukan Resmi Terverifikasi
+   - Hover Metodologi, Rumus Eksak, Database SSOT & Rujukan Resmi Terverifikasi
      (Tautan Sumber Resmi JDIH/Bina Marga/BPS/OJS/DfT)
    - Popover Hint WCAG 1.4.13 (Modern Web Guidance) + Panduan Tur 9 Langkah
    ========================================================================== */
@@ -538,7 +538,7 @@
           <p class="mt-formula">${escapeHtml(meta.formula)}</p>
         </div>
         <div class="mt-block">
-          <span class="mt-lbl">3. Asal Data (SSOT - Single Source of Truth)</span>
+          <span class="mt-lbl">3. Database (SSOT - Single Source of Truth)</span>
           <p>${escapeHtml(meta.ssot)}</p>
         </div>
         <div class="mt-block">

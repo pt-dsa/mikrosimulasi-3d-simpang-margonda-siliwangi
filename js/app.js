@@ -10,17 +10,17 @@
   "use strict";
 
   const CFG = {
-    scenario: "alt2",
+    scenario: "alt0",
     year: "2026",
     period: "sore",
     playing: true,
     speedMul: 1.0,
-    cycleLen: 95,
-    greenNorth: 35,
-    pelicanSec: 5,
-    overlapEnabled: true,
+    cycleLen: 115,
+    greenNorth: 40,
+    pelicanSec: 0,
+    overlapEnabled: false,
     volScale: 1.0,
-    frictionPct: 25,
+    frictionPct: 75,
     lighting: "day",
     lightingManualOverride: false,
     weatherMode: "clear",
@@ -47,6 +47,9 @@
   let lastHudUpdate = 0;
   let lastChartDraw = 0;
   let lastMeasuredFps = 60;
+  let lastSigVisualKey = "";
+  let dtSmooth = 0.0167;
+  const frameSamplesMs = [];
   let cachedWrapW = 800;
   let cachedWrapH = 600;
   let cameraDirty = true;
@@ -118,6 +121,9 @@
       const sel = document.getElementById("lightSelect");
       if (sel) sel.value = targetLight;
       window.SIM3D.World.applySceneLighting(targetLight, scene, lights, worldRefs, CFG.weatherMode);
+      if (engine?.setEnvironmentMap && window.SIM3D.VehicleModels?.getProceduralEnvMap) {
+        engine.setEnvironmentMap(window.SIM3D.VehicleModels.getProceduralEnvMap(renderer, targetLight));
+      }
       if (engine?.syncVehicleInstances) engine.syncVehicleInstances(CFG);
     }
     drawLiveChart();
@@ -186,20 +192,26 @@
     window.SIM3D.Glossary?.decorate?.(el);
   }
 
-  function updateSignalVisuals() {
-    const applyGantry = (list, st) => {
-      if (!list || !list.length) return;
-      const idx = { RED: 0, AMBER: 1, GREEN: 2 }[st];
-      const onCols = [0xff2a2a, 0xffb800, 0x22ff66];
-      const offCols = [0x3b0a0a, 0x3b2a00, 0x063b17];
-      list.forEach((bulbs) => bulbs.forEach((b, i) => b.material.color.setHex(i === idx ? onCols[i] : offCols[i])));
-    };
+  const SIG_ON_COLS = [0xff2a2a, 0xffb800, 0x22ff66];
+  const SIG_OFF_COLS = [0x3b0a0a, 0x3b2a00, 0x063b17];
 
+  function updateSignalVisuals(force = false) {
+    if (!engine || !worldRefs) return;
     const sN = engine.getSignalState(CFG, "north");
     const sSL = engine.getSignalState(CFG, "southStraight");
     const sSR = engine.getSignalState(CFG, "southRight");
     const sE = engine.getSignalState(CFG, "east");
     const sM = engine.getSignalState(CFG, "midblock");
+
+    const sigKey = `${sN.state}:${sN.rem}:${sN.pedActive ? Math.ceil(sN.pedRem) : 0}|${sSL.state}:${sSL.rem}|${sSR.state}:${sSR.rem}|${sE.state}:${sE.rem}|${sM.state}:${sM.pedActive ? Math.ceil(sM.pedRem) : 0}|${CFG.overlapEnabled ? 1 : 0}`;
+    if (!force && sigKey === lastSigVisualKey) return;
+    lastSigVisualKey = sigKey;
+
+    const applyGantry = (list, st) => {
+      if (!list || !list.length) return;
+      const idx = { RED: 0, AMBER: 1, GREEN: 2 }[st];
+      list.forEach((bulbs) => bulbs.forEach((b, i) => b.material.color.setHex(i === idx ? SIG_ON_COLS[i] : SIG_OFF_COLS[i])));
+    };
 
     applyGantry(worldRefs.signalBulbs.north, sN.state);
     applyGantry(worldRefs.signalBulbs.southStraight, sSL.state);
@@ -325,6 +337,9 @@
       const sel = document.getElementById("lightSelect");
       if (sel) sel.value = targetLight;
       window.SIM3D.World.applySceneLighting(targetLight, scene, lights, worldRefs, CFG.weatherMode);
+      if (engine?.setEnvironmentMap && window.SIM3D.VehicleModels?.getProceduralEnvMap) {
+        engine.setEnvironmentMap(window.SIM3D.VehicleModels.getProceduralEnvMap(renderer, targetLight));
+      }
       if (engine?.syncVehicleInstances) engine.syncVehicleInstances(CFG);
       renderer.shadowMap.needsUpdate = true;
     }
@@ -2206,6 +2221,9 @@
       CFG.lighting = e.target.value;
       CFG.lightingManualOverride = true;
       window.SIM3D.World.applySceneLighting(CFG.lighting, scene, lights, worldRefs, CFG.weatherMode);
+      if (engine?.setEnvironmentMap && window.SIM3D.VehicleModels?.getProceduralEnvMap) {
+        engine.setEnvironmentMap(window.SIM3D.VehicleModels.getProceduralEnvMap(renderer, CFG.lighting));
+      }
       if (engine?.syncVehicleInstances) engine.syncVehicleInstances(CFG);
       renderer.shadowMap.needsUpdate = true;
       showToast(`Pencahayaan 3D dikunci manual: ${e.target.options[e.target.selectedIndex]?.text || CFG.lighting}.`);
@@ -2507,14 +2525,14 @@
     renderer.shadowMap.autoUpdate = false;
 
     scene = new THREE.Scene();
-    // near=2.5 (minDistance=24) improves 24-bit depth-buffer precision 2.5x to prevent ground/road z-fighting!
-    camera = new THREE.PerspectiveCamera(44, cachedWrapW / cachedWrapH, 2.5, 1850);
+    // near=1.4 (minDistance=10) supports close-up vehicle interior inspection while maintaining clean depth precision
+    camera = new THREE.PerspectiveCamera(44, cachedWrapW / cachedWrapH, 1.4, 1850);
 
     controls = new THREE.OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.dampingFactor = 0.08;
     controls.maxPolarAngle = Math.PI * 0.485;
-    controls.minDistance = 24;
+    controls.minDistance = 10;
     controls.maxDistance = 680;
     controls.screenSpacePanning = false;
     controls.addEventListener("change", () => { cameraDirty = true; });
@@ -2538,6 +2556,9 @@
 
     worldRefs = window.SIM3D.World.buildWorld(scene, window.SIM3D.SSOT.geometry);
     engine = window.SIM3D.Engine.createEngine(worldRefs.vehicleGroup, worldRefs);
+    if (engine?.setEnvironmentMap && window.SIM3D.VehicleModels?.getProceduralEnvMap) {
+      engine.setEnvironmentMap(window.SIM3D.VehicleModels.getProceduralEnvMap(renderer, CFG.lighting));
+    }
 
     worldRefs.heatmapGroup.visible = CFG.showHeatmap;
     worldRefs.krlTrainGroup.visible = CFG.showKrl;
@@ -2608,6 +2629,17 @@
         triangles: renderer.info.render.triangles,
         fps: lastMeasuredFps,
       }),
+      getFrameTiming: () => {
+        if (!frameSamplesMs.length) return { count: 0, avgMs: 0, p95Ms: 0, maxMs: 0 };
+        const sorted = frameSamplesMs.slice().sort((a, b) => a - b);
+        const sum = sorted.reduce((a, b) => a + b, 0);
+        return {
+          count: sorted.length,
+          avgMs: Number((sum / sorted.length).toFixed(2)),
+          p95Ms: Number(sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.95))].toFixed(2)),
+          maxMs: Number(sorted[sorted.length - 1].toFixed(2)),
+        };
+      },
       setScenarioCardTab,
       setCameraPreset,
       flyCameraTo,
@@ -2674,21 +2706,27 @@
 
     function animate(now) {
       requestAnimationFrame(animate);
-      if (CFG.freezeRender) return;
-      const rawDt = Math.min(0.05, (now - lastTime) / 1000);
+      const rawMs = Math.max(1, now - lastTime);
       lastTime = now;
+      if (CFG.freezeRender) return;
+      if (frameSamplesMs.length >= 180) frameSamplesMs.shift();
+      frameSamplesMs.push(rawMs);
+
+      const dtClamped = Math.min(0.05, Math.max(0.001, rawMs / 1000));
+      dtSmooth = CFG.speedMul <= 1.1 ? (dtSmooth * 0.72 + dtClamped * 0.28) : dtClamped;
+      const rawDt = Math.min(0.05, dtSmooth);
 
       if (CFG.playing) {
         const dt = rawDt * CFG.speedMul;
-        const subSteps = Math.max(1, Math.min(3, Math.ceil(dt / 0.05)));
+        const subSteps = dt > 0.045 ? Math.min(12, Math.ceil(dt / 0.038)) : 1;
         let stats;
         for (let s = 0; s < subSteps; s++) {
           stats = engine.step(dt / subSteps, CFG, worldRefs, s < subSteps - 1);
         }
-        updateSignalVisuals();
+        updateSignalVisuals(false);
         if (stats) updateTelemetryUI(stats);
       } else {
-        updateSignalVisuals();
+        updateSignalVisuals(false);
       }
 
       if (activeCamAnim) {
