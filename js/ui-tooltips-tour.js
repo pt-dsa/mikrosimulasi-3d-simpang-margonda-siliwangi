@@ -75,7 +75,8 @@
     "Biskita": { full: "Bus Rapid Transit Biskita Trans Depok", desc: "Layanan bus sedang Koridor 1 (Terminal Depok Baru - LRT Harjamukti) melintasi Margonda-Siliwangi dengan >190.000 penumpang/bulan." },
     "KRL": { full: "Kereta Rel Listrik (Commuter Line)", desc: "Kereta api komuter lintas Jakarta Kota-Bogor melintas di atas terowongan Underpass Dewi Sartika (~481 m dari Stasiun Depok Lama)." },
     "LHR": { full: "Lalu Lintas Harian Rata-Rata", desc: "Total volume kendaraan yang melintasi simpang dalam 24 jam (74.770 kend/hari pada Simpang 3 sebidang tahun 2026)." },
-    "TC": { full: "Traffic Counting (Pencacahan Lalu Lintas)", desc: "Pengukuran volume dan komposisi 5 golongan kendaraan per 15 menit (survei manual atau Computer Vision YOLO)." },
+    "CI": { full: "Congestion Index (Indeks Kemacetan)", desc: "Rasio kecepatan arus bebas terhadap kecepatan operasional aktual (VB / V_aktual): 1,00-1,25 Lancar, 1,26-1,75 Ramai, 1,76-2,60 Padat, >2,60 Macet Parah." },
+    "TC": { full: "Traffic Counting (Pencacahan Lalu Lintas)", desc: "Pengukuran volume dan komposisi 5 golongan kendaraan per jam pada 3 sesi jam sibuk Bina Marga (Pagi 06-09, Siang 11-14, Sore 16-19 WIB) selama 7 hari." },
     "CCTV": { full: "Closed-Circuit Television", desc: "Kamera pemantau lalu lintas ATCS milik Dishub Kota Depok untuk pencacahan dan pemantauan antrean." },
     "NVR": { full: "Network Video Recorder", desc: "Perangkat penyimpanan arsip rekaman video CCTV pada pusat kendali Dishub Kota Depok." },
     "PED": { full: "Pedestrian (Pejalan Kaki)", desc: "Komponen hambatan samping berupa pejalan kaki berjalan/menyeberang (bobot 0,5 menurut PKJI 2023)." },
@@ -431,6 +432,28 @@
         { label: "PKJI 2023 - Pedoman No. 09/P/BM/2023: Evaluasi Kinerja Simpang & Ruas Perkotaan", url: REF_URLS.pkji2023 },
         { label: "Permenhub PM No. 96 Tahun 2015: Klasifikasi Tingkat Pelayanan (LOS A-F)", url: REF_URLS.pm96 },
         { label: "PTV Group - PTV VISSIM (Wiedemann-74): Parameter Akselerasi, Jarak Aman & Penyeberangan Bebas Konflik", url: REF_URLS.ptvVissim },
+      ],
+    },
+    tc_7hari_method: {
+      title: "Metodologi Pola Kemacetan 24 Jam & Traffic Counting 7 Hari",
+      awam: "Rekap hasil survei pengamatan kondisi lalu lintas koridor Jl. Margonda Raya - Jl. Siliwangi - Jl. Kartini & Underpass Dewi Sartika selama 7 hari x 3 sesi jam sibuk Bina Marga (63 slot) yang dinormalisasi presisi ke basis data SSOT.",
+      formula: "Q(hari,jam) = Q_SSOT(jam) x f_Survei(hari,sesi) dengan mean_7hari(f_Survei) = 1,000  |  SMP = 0,20*SM + 1,00*MP + 1,00*AU + 1,80*Bus + 1,80*KB  |  CI = VB / V_aktual",
+      ssot: "Basis Data SSOT (Hash 81019d01148b): LHR Simpang 3 = 74.770 kend/hari (deviasi 7 hari -0,004%); Puncak 17:00 = 5.460 kend/j + Underpass 3.180 kend/j = 8.640 kend/j.",
+      refs: [
+        { label: "Pedoman No. 02/P/BM/2026: Pedoman Studi Kelayakan Proyek Jalan (Survei Lalu Lintas 7 Hari & 5 Golongan)", url: REF_URLS.pedomanFs2026 },
+        { label: "PKJI 2023 - Pedoman No. 09/P/BM/2023: Ekuivalen Mobil Penumpang (EMP) & Kecepatan Arus Bebas", url: REF_URLS.pkji2023 },
+        { label: "Permenhub PM No. 96 Tahun 2015: Pedoman Pelaksanaan Kegiatan Manajemen & Rekayasa Lalu Lintas", url: REF_URLS.pm96 },
+        { label: "Karlina (2024) JGU & Suardika dkk. (2025) PKTJ: Evaluasi Empiris Simpang & Ruas Koridor Depok", url: REF_URLS.karlina },
+      ],
+    },
+    tc_7hari_lhr: {
+      title: "Ekspansi 3 Sesi Jam Sibuk (9 Jam) ke LHR 24 Jam",
+      awam: "Perkiraan total volume kendaraan harian 24 jam yang diturunkan dari penjumlahan 3 sesi pengamatan puncak (Pagi 06-09, Siang 11-14, Sore 16-19 WIB) menggunakan faktor ekspansi terkalibrasi SSOT.",
+      formula: "LHR_24J = Total_9J x 1,81393  |  Faktor Ekspansi 8J SSOT = 2,0507  |  Acuan Simpang 3 Sebidang = 74.770 kend/hari (44.263,6 smp/hari)",
+      ssot: "Basis Data SSOT (Hash 81019d01148b): Total 9 jam = 41.220 kend (24.400,8 smp) -> LHR 24 jam = 74.770 kend/hari (deviasi rekonsiliasi 7 hari -0,004%).",
+      refs: [
+        { label: "Pedoman No. 02/P/BM/2026: Metode Ekspansi Volume Jam Sibuk ke LHR 24 Jam", url: REF_URLS.pedomanFs2026 },
+        { label: "PKJI 2023 - Pedoman No. 09/P/BM/2023: Konversi Satuan Mobil Penumpang (SMP)", url: REF_URLS.pkji2023 },
       ],
     },
   };

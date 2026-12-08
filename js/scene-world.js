@@ -1099,6 +1099,9 @@
       flyoverGroup: new THREE.Group(),
       signalGroup: new THREE.Group(),
       heatmapGroup: new THREE.Group(),
+      gmapsTrafficGroup: new THREE.Group(),
+      gmapsTrafficMesh: null,
+      gmapsTrafficRanges: {},
       vehicleGroup: new THREE.Group(),
       pedestrianGroup: new THREE.Group(),
       krlTrainGroup: new THREE.Group(),
@@ -2009,9 +2012,79 @@
     addBusLayby(helpers.siliwangiEast, 95, -1, "TELUK HALTE BISKITA SILIWANGI");
     refs.laybyGroup.add(mergeStaticPartsToMesh(laybyParts, 0.65, 0.15));
 
-    // 11C. Alt 3 Visual Widening on Jl. Siliwangi East (2/2-TT -> 4/2-T with Land Acquisition, clean y = 0.068)
+    // 11C. Alt 3 Visual Widening on Jl. Siliwangi East (2/2-TT -> 4/2-T + Visible 2.200 m2 CBD Land Acquisition Footprint!)
     const silWideStrip = createTexturedRibbon3D(helpers.siliwangiEast, 14.2, makeFlyover4LaneTexture(), 0.055, -0.004);
     refs.wideningGroup.add(silWideStrip);
+    {
+      // Build 2.200 m2 CBD acquisition bands (North & South outer flanks of Jl. Siliwangi East, s=82..398m) merged into 1 mesh + 1 LineSegments
+      const landPos = [];
+      const landIdx = [];
+      const edgePos = [];
+      let vOff = 0;
+      const addLandBand = (sStart, sEnd, innerLat, outerLat) => {
+        const ptsIn = [];
+        const ptsOut = [];
+        const step = 8.0;
+        for (let s = sStart; s <= sEnd + 0.1; s += step) {
+          const sc = Math.min(s, sEnd);
+          const smp = helpers.siliwangiEast.sampleAtS(sc);
+          const leftV = new THREE.Vector3(smp.dir.z, 0, -smp.dir.x);
+          ptsIn.push(smp.pos.clone().addScaledVector(leftV, innerLat));
+          ptsOut.push(smp.pos.clone().addScaledVector(leftV, outerLat));
+          if (sc >= sEnd) break;
+        }
+        const n = ptsIn.length;
+        if (n < 2) return;
+        for (let i = 0; i < n; i++) {
+          landPos.push(ptsIn[i].x, 0.088, ptsIn[i].z, ptsOut[i].x, 0.088, ptsOut[i].z);
+          if (i < n - 1) {
+            const a = vOff + i * 2;
+            landIdx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+            edgePos.push(
+              ptsIn[i].x, 0.11, ptsIn[i].z, ptsIn[i + 1].x, 0.11, ptsIn[i + 1].z,
+              ptsOut[i].x, 0.11, ptsOut[i].z, ptsOut[i + 1].x, 0.11, ptsOut[i + 1].z
+            );
+          }
+        }
+        // End caps of acquisition corridor
+        edgePos.push(
+          ptsIn[0].x, 0.11, ptsIn[0].z, ptsOut[0].x, 0.11, ptsOut[0].z,
+          ptsIn[n - 1].x, 0.11, ptsIn[n - 1].z, ptsOut[n - 1].x, 0.11, ptsOut[n - 1].z
+        );
+        vOff += n * 2;
+      };
+      const maxSilS = Math.min(helpers.siliwangiEast.totalLen - 8, 398);
+      addLandBand(82, maxSilS, 4.1, 7.6);
+      addLandBand(82, maxSilS, -4.1, -7.6);
+      if (landIdx.length > 0) {
+        const landGeo = new THREE.BufferGeometry();
+        landGeo.setAttribute("position", new THREE.Float32BufferAttribute(landPos, 3));
+        landGeo.setIndex(landIdx);
+        landGeo.computeVertexNormals();
+        const landMat = new THREE.MeshBasicMaterial({
+          color: 0x3b82f6,
+          transparent: true,
+          opacity: 0.28,
+          depthWrite: false,
+          polygonOffset: true,
+          polygonOffsetFactor: -1.6,
+          polygonOffsetUnits: -3.2,
+          side: THREE.DoubleSide,
+        });
+        const landMesh = new THREE.Mesh(landGeo, landMat);
+        landMesh.name = "alt3_land_acquisition_2200m2";
+        landMesh.renderOrder = 3;
+        refs.wideningGroup.add(landMesh);
+
+        const edgeGeo = new THREE.BufferGeometry();
+        edgeGeo.setAttribute("position", new THREE.Float32BufferAttribute(edgePos, 3));
+        const edgeMat = new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.95 });
+        const edgeMesh = new THREE.LineSegments(edgeGeo, edgeMat);
+        edgeMesh.name = "alt3_land_acquisition_border";
+        edgeMesh.renderOrder = 4;
+        refs.wideningGroup.add(edgeMesh);
+      }
+    }
 
     // 11D. ALT 4: FLYOVER UTARA-SELATAN MARGONDA-KARTINI (550m 4/2-T Elevasi +6.8m, Flush Ramp Touchdown & Seamless Markings!)
     const foDeckTex = makeFlyover4LaneTexture();
@@ -2715,6 +2788,87 @@
       hmMerge: heatMerge,
     };
 
+    // 15E. Directional Traffic Congestion Pattern Layer (8 KAJIAN_1 Corridor Segments merged into 1 Vertex-Color Mesh = +1 Draw Call!)
+    {
+      const gmPos = [];
+      const gmCol = [];
+      const gmIdx = [];
+      let vCursor = 0;
+
+      const appendTrafficBand = (segId, helper, s0, s1, latLeft, ribbonW = 1.35) => {
+        if (!helper || helper.totalLen < 10) return;
+        const lo = Math.max(2, Math.min(helper.totalLen - 2, Math.min(s0, s1)));
+        const hi = Math.max(2, Math.min(helper.totalLen - 2, Math.max(s0, s1)));
+        if (hi - lo < 6) return;
+        const pts = [];
+        const step = 4.6;
+        for (let s = lo; s < hi; s += step) {
+          const smp = helper.sampleAtS(s);
+          const leftV = new THREE.Vector3(smp.dir.z, 0, -smp.dir.x);
+          pts.push({ p: smp.pos.clone().addScaledVector(leftV, latLeft), leftV });
+        }
+        const smpEnd = helper.sampleAtS(hi);
+        const leftEnd = new THREE.Vector3(smpEnd.dir.z, 0, -smpEnd.dir.x);
+        pts.push({ p: smpEnd.pos.clone().addScaledVector(leftEnd, latLeft), leftV: leftEnd });
+
+        const n = pts.length;
+        if (n < 2) return;
+        const startVertex = vCursor;
+        const halfW = ribbonW * 0.5;
+        const yBand = 0.091;
+        for (let i = 0; i < n; i++) {
+          const { p, leftV } = pts[i];
+          const pL = p.clone().addScaledVector(leftV, halfW);
+          const pR = p.clone().addScaledVector(leftV, -halfW);
+          gmPos.push(pL.x, yBand, pL.z, pR.x, yBand, pR.z);
+          // Default green (#22c55e)
+          gmCol.push(0.133, 0.773, 0.369, 0.133, 0.773, 0.369);
+          if (i < n - 1) {
+            const a = vCursor + i * 2;
+            gmIdx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+          }
+        }
+        const count = n * 2;
+        vCursor += count;
+        if (!refs.gmapsTrafficRanges[segId]) refs.gmapsTrafficRanges[segId] = [];
+        refs.gmapsTrafficRanges[segId].push({ startVertex, count });
+      };
+
+      // 8 KAJIAN_1 outer-shoulder bands hugging exact curb lines (keep lane markings, RHK & queue indicators crisp!)
+      appendTrafficBand("margonda_utara_sb", helpers.margondaSB, 18, helpers.margondaSB.totalLen - 34, 4.65, 1.40);
+      appendTrafficBand("margonda_utara_nb", helpers.margondaNB, 28, helpers.margondaNB.totalLen - 16, 4.05, 1.40);
+      appendTrafficBand("kartini_selatan_nb", helpers.kartiniNB, 16, helpers.kartiniNB.totalLen - 34, 3.85, 1.35);
+      appendTrafficBand("kartini_selatan_sb", helpers.kartiniSB, 34, helpers.kartiniSB.totalLen - 16, 3.75, 1.35);
+      appendTrafficBand("siliwangi_mulut_wb", helpers.siliwangiEast, 4, 94, -4.45, 1.35);
+      appendTrafficBand("siliwangi_mulut_eb", helpers.siliwangiEast, 4, 94, 4.45, 1.35);
+      appendTrafficBand("siliwangi_timur_2tt", helpers.siliwangiEast, 96, helpers.siliwangiEast.totalLen - 14, 3.65, 1.25);
+      appendTrafficBand("siliwangi_timur_2tt", helpers.siliwangiEast, 96, helpers.siliwangiEast.totalLen - 14, -3.65, 1.25);
+      appendTrafficBand("underpass_merge_nb", helpers.upSurfaceW, 14, helpers.upSurfaceW.totalLen - 8, 3.55, 1.35);
+      appendTrafficBand("underpass_merge_nb", helpers.upRamp, helpers.upRamp.totalLen * 0.70, helpers.upRamp.totalLen - 4, 3.65, 1.35);
+
+      if (gmIdx.length > 0) {
+        const gmGeo = new THREE.BufferGeometry();
+        gmGeo.setAttribute("position", new THREE.Float32BufferAttribute(gmPos, 3));
+        gmGeo.setAttribute("color", new THREE.Float32BufferAttribute(gmCol, 3));
+        gmGeo.setIndex(gmIdx);
+        const gmMat = new THREE.MeshBasicMaterial({
+          vertexColors: true,
+          transparent: true,
+          opacity: 0.80,
+          depthWrite: false,
+          polygonOffset: true,
+          polygonOffsetFactor: -2.2,
+          polygonOffsetUnits: -4.4,
+          side: THREE.DoubleSide,
+        });
+        const gmMesh = new THREE.Mesh(gmGeo, gmMat);
+        gmMesh.name = "gmaps_traffic_merged_kajian1";
+        gmMesh.renderOrder = 5;
+        refs.gmapsTrafficGroup.add(gmMesh);
+        refs.gmapsTrafficMesh = gmMesh;
+      }
+    }
+
     scene.add(
       refs.waterBarrierGroup,
       refs.permanentMedianGroup,
@@ -2724,6 +2878,7 @@
       refs.flyoverGroup,
       refs.signalGroup,
       refs.heatmapGroup,
+      refs.gmapsTrafficGroup,
       refs.vehicleGroup,
       refs.pedestrianGroup,
       refs.krlTrainGroup,
@@ -3249,12 +3404,51 @@
     }
   }
 
+  const GMAPS_LEVEL_RGB = {
+    1: [0.133, 0.773, 0.369], // Lancar (#22c55e)
+    2: [0.961, 0.620, 0.043], // Ramai / Tersendat (#f59e0b)
+    3: [0.863, 0.149, 0.149], // Padat / Macet (#dc2626)
+    4: [0.498, 0.114, 0.114], // Macet Parah (#7f1d1d)
+  };
+
+  function updateGmapsTrafficLayer(refs, segmentStates, visible = true) {
+    if (!refs || !refs.gmapsTrafficGroup) return;
+    refs.gmapsTrafficGroup.visible = Boolean(visible);
+    if (!segmentStates || !refs.gmapsTrafficMesh || !refs.gmapsTrafficRanges) return;
+    const colAttr = refs.gmapsTrafficMesh.geometry?.attributes?.color;
+    if (!colAttr) return;
+    const arr = colAttr.array;
+    let maxLvl = 1;
+    Object.keys(refs.gmapsTrafficRanges).forEach((segId) => {
+      const st = segmentStates[segId];
+      if (!st) return;
+      const lvl = Math.max(1, Math.min(4, Number(st.lvl || 1)));
+      if (lvl > maxLvl) maxLvl = lvl;
+      const rgb = GMAPS_LEVEL_RGB[lvl] || GMAPS_LEVEL_RGB[1];
+      const ranges = refs.gmapsTrafficRanges[segId];
+      for (let r = 0; r < ranges.length; r++) {
+        const { startVertex, count } = ranges[r];
+        for (let v = startVertex; v < startVertex + count; v++) {
+          const i3 = v * 3;
+          arr[i3] = rgb[0];
+          arr[i3 + 1] = rgb[1];
+          arr[i3 + 2] = rgb[2];
+        }
+      }
+    });
+    colAttr.needsUpdate = true;
+    if (refs.gmapsTrafficMesh.material) {
+      refs.gmapsTrafficMesh.material.opacity = maxLvl >= 4 ? 0.86 : maxLvl === 3 ? 0.82 : 0.76;
+    }
+  }
+
   window.SIM3D.World = {
     pt,
     buildWorld,
     buildHazardLayer,
     updateWeatherVisuals,
     updateRoadMarkingStyle,
+    updateGmapsTrafficLayer,
     setSatelliteVisible,
     applySceneLighting,
   };

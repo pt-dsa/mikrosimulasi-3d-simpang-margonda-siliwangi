@@ -36,6 +36,14 @@
     showBuildings: true,
     showKrl: true,
     showHeatmap: true,
+    showGmapsTraffic: true,
+    gmapsProfile: "peak_observed",
+    gmapsMode: "scenario",
+    gmapsDay: "all",
+    gmapsSession: "all",
+    gmapsHour: 17,
+    tcDashDay: "avg7",
+    tcDashNode: "simpang3",
     camPreset: "iso",
     navMode: "orbit",
     ssotMiniTab: "apill",
@@ -80,6 +88,10 @@
     }
   }
   let activeHoverTrigger = null;
+  let gmapsTrafficData = null;
+  let gmapsSweepTimer = null;
+  let primaryTc7dOverride = null;
+  const TC7D_STORAGE_KEY = "sim3d-ms-tc7d-primary-v1";
   const _projVec = new THREE.Vector3();
   const _projVec2 = new THREE.Vector3();
   const _tmpCamDir = new THREE.Vector3();
@@ -363,6 +375,7 @@
     const snap = updateTimeContextBadges();
     renderSSOTBox();
     if (worldRefs) renderScenarioSpotlight(CFG.scenario);
+    updateGmapsTrafficOverlay();
     window.SIM3D.Dashboard.refresh();
 
     if (opts.announce && snap) {
@@ -1922,6 +1935,348 @@
   }
 
   /* ------------------------------------------------------------------------
+     v6.6: Pola Kemacetan 24 Jam (Hasil Survei) & TC 7 Hari x 3 Sesi Bina Marga
+     ------------------------------------------------------------------------ */
+  function loadPrimaryTc7dFromStorage() {
+    try {
+      const raw = localStorage.getItem(TC7D_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.slots && Object.keys(parsed.slots).length > 0) {
+          primaryTc7dOverride = parsed;
+        }
+      }
+    } catch (_e) {
+      primaryTc7dOverride = null;
+    }
+  }
+
+  async function loadGmapsTrafficData() {
+    loadPrimaryTc7dFromStorage();
+    try {
+      const res = await fetch(`data/gmaps_traffic_timeseries.json?t=${Date.now()}`, { cache: "no-store" });
+      if (res.ok) gmapsTrafficData = await res.json();
+    } catch (_e) {
+      gmapsTrafficData = null;
+    }
+    return gmapsTrafficData;
+  }
+
+  function getActiveWeeklyTc7d() {
+    const base = gmapsTrafficData?.weekly_tc_7d;
+    if (!base || !base.days) return null;
+    if (!primaryTc7dOverride || !primaryTc7dOverride.slots) {
+      return { ...base, isPrimary: false, primaryFileName: null, primaryCount: 0 };
+    }
+    const emp = base.meta?.emp_pkji_2023 || { sm: 0.2, mp: 1.0, au: 1.0, bus: 1.8, kb: 1.8 };
+    const shares = base.meta?.rasio_lokasi || {
+      simpang3: 1.0,
+      koridor_terpadu: 1.58242,
+      utara: 0.47619,
+      selatan: 0.28571,
+      timur: 0.23810,
+      underpass: 0.58242,
+    };
+    const ratio24 = Number(base.meta?.rasio_24j_ke_9j ?? 1.81393);
+    const base9h = Number(base.meta?.baseline_ssot?.total_9h_kend ?? 41220);
+    const ovSlots = primaryTc7dOverride.slots;
+
+    const mergedDays = {};
+    for (const dk of base.day_order || Object.keys(base.days)) {
+      const origDay = base.days[dk];
+      const newSessions = {};
+      let day9hK = 0;
+      let day9hS = 0;
+      let peakK = 0;
+      let peakH = 17;
+
+      for (const sMeta of base.sessions_meta || []) {
+        const sid = sMeta.id;
+        const origSes = origDay.sessions[sid];
+        let sSm = 0, sMp = 0, sAu = 0, sBus = 0, sKb = 0, sK = 0, sSmp = 0, spdSum = 0, ciSum = 0;
+        const newSlots = origSes.slots.map((sl) => {
+          const ov = ovSlots[`${dk}_${sl.hour}`];
+          const sm = ov ? ov.sm : sl.sm;
+          const mp = ov ? ov.mp : sl.mp;
+          const au = ov ? ov.au : sl.au;
+          const bus = ov ? ov.bus : sl.bus;
+          const kb = ov ? ov.kb : sl.kb;
+          const totK = sm + mp + au + bus + kb;
+          const totS = Number((sm * emp.sm + mp * emp.mp + au * emp.au + bus * emp.bus + kb * emp.kb).toFixed(1));
+          sSm += sm; sMp += mp; sAu += au; sBus += bus; sKb += kb;
+          sK += totK; sSmp += totS;
+          spdSum += sl.avg_speed_kmj; ciSum += sl.avg_ci;
+          if (totK > peakK) { peakK = totK; peakH = sl.hour; }
+          return {
+            ...sl,
+            sm, mp, au, bus, kb,
+            total_kend: totK,
+            total_smp: totS,
+            koridor_terpadu_kend: Math.round(totK * shares.koridor_terpadu),
+            koridor_terpadu_smp: Number((totS * shares.koridor_terpadu).toFixed(1)),
+            utara_kend: Math.round(totK * shares.utara),
+            utara_smp: Number((totS * shares.utara).toFixed(1)),
+            selatan_kend: Math.round(totK * shares.selatan),
+            selatan_smp: Number((totS * shares.selatan).toFixed(1)),
+            timur_kend: Math.round(totK * shares.timur),
+            timur_smp: Number((totS * shares.timur).toFixed(1)),
+            underpass_kend: Math.round(totK * shares.underpass),
+            underpass_smp: Number((totS * shares.underpass).toFixed(1)),
+            isPrimarySlot: Boolean(ov),
+          };
+        });
+        const sSmpR = Number(sSmp.toFixed(1));
+        newSessions[sid] = {
+          ...origSes,
+          subtotal: {
+            sm: sSm, mp: sMp, au: sAu, bus: sBus, kb: sKb,
+            total_kend: sK,
+            total_smp: sSmpR,
+            koridor_terpadu_kend: Math.round(sK * shares.koridor_terpadu),
+            koridor_terpadu_smp: Number((sSmpR * shares.koridor_terpadu).toFixed(1)),
+            utara_kend: Math.round(sK * shares.utara),
+            utara_smp: Number((sSmpR * shares.utara).toFixed(1)),
+            selatan_kend: Math.round(sK * shares.selatan),
+            selatan_smp: Number((sSmpR * shares.selatan).toFixed(1)),
+            timur_kend: Math.round(sK * shares.timur),
+            timur_smp: Number((sSmpR * shares.timur).toFixed(1)),
+            underpass_kend: Math.round(sK * shares.underpass),
+            underpass_smp: Number((sSmpR * shares.underpass).toFixed(1)),
+            avg_speed_kmj: Number((spdSum / Math.max(1, newSlots.length)).toFixed(1)),
+            avg_ci: Number((ciSum / Math.max(1, newSlots.length)).toFixed(2)),
+          },
+          slots: newSlots,
+        };
+        day9hK += sK;
+        day9hS += sSmp;
+      }
+      mergedDays[dk] = {
+        ...origDay,
+        dayFactor: Number((day9hK / Math.max(1, base9h)).toFixed(4)),
+        total_9h_kend: day9hK,
+        total_9h_smp: Number(day9hS.toFixed(1)),
+        lhr_est_kend: Math.round(day9hK * ratio24),
+        lhr_est_smp: Number((day9hS * ratio24).toFixed(1)),
+        peak_hour: peakH,
+        peak_kend: peakK,
+        sessions: newSessions,
+      };
+    }
+
+    return {
+      ...base,
+      days: mergedDays,
+      isPrimary: true,
+      primaryFileName: primaryTc7dOverride.fileName || "CSV Primer 7 Hari",
+      primaryCount: Object.keys(ovSlots).length,
+      primaryImportedAt: primaryTc7dOverride.importedAt || "",
+    };
+  }
+
+  function importPrimaryTc7dCsv(csvText, fileName = "tc_primer_7hari.csv") {
+    const lines = String(csvText || "").replace(/\r\n/g, "\n").split("\n").map((l) => l.trim()).filter(Boolean);
+    if (lines.length < 2) return { ok: false, count: 0, message: "Berkas CSV kosong atau hanya berisi header." };
+    const delim = lines[0].includes(";") && !lines[0].includes(",") ? ";" : ",";
+    const hdr = lines[0].split(delim).map((h) => h.trim().toLowerCase().replace(/[^a-z0-9_]/g, ""));
+    const idxHari = hdr.findIndex((h) => h === "hari" || h === "day");
+    const idxJam = hdr.findIndex((h) => h === "jam" || h === "hour" || h === "waktu");
+    const idxSm = hdr.findIndex((h) => h === "sm" || h === "motor" || h === "sepeda_motor");
+    const idxMp = hdr.findIndex((h) => h === "mp" || h === "mobil" || h === "mpv");
+    const idxAu = hdr.findIndex((h) => h === "au" || h === "angkot");
+    const idxBus = hdr.findIndex((h) => h === "bus" || h === "biskita");
+    const idxKb = hdr.findIndex((h) => h === "kb" || h === "truk" || h === "kend_berat");
+    if (idxHari < 0 || idxJam < 0 || idxSm < 0 || idxMp < 0) {
+      return { ok: false, count: 0, message: "Header wajib minimal: hari, jam, sm, mp (opsional: au, bus, kb)." };
+    }
+    const dayAlias = {
+      senin: "senin", sen: "senin", mon: "senin", monday: "senin",
+      selasa: "selasa", sel: "selasa", tue: "selasa", tuesday: "selasa",
+      rabu: "rabu", rab: "rabu", wed: "rabu", wednesday: "rabu",
+      kamis: "kamis", kam: "kamis", thu: "kamis", thursday: "kamis",
+      jumat: "jumat", jum: "jumat", fri: "jumat", friday: "jumat",
+      sabtu: "sabtu", sab: "sabtu", sat: "sabtu", saturday: "sabtu",
+      minggu: "minggu", min: "minggu", sun: "minggu", sunday: "minggu",
+    };
+    const validHours = new Set([6, 7, 8, 11, 12, 13, 16, 17, 18]);
+    const parsedSlots = {};
+    for (let i = 1; i < lines.length; i++) {
+      const cols = lines[i].split(delim).map((c) => c.trim());
+      const dk = dayAlias[String(cols[idxHari] || "").toLowerCase()];
+      const hrMatch = String(cols[idxJam] || "").match(/^(\d{1,2})/);
+      const hr = hrMatch ? Number(hrMatch[1]) : -1;
+      if (!dk || !validHours.has(hr)) continue;
+      const sm = Math.max(0, Math.round(Number(cols[idxSm]) || 0));
+      const mp = Math.max(0, Math.round(Number(cols[idxMp]) || 0));
+      const au = idxAu >= 0 ? Math.max(0, Math.round(Number(cols[idxAu]) || 0)) : 0;
+      const bus = idxBus >= 0 ? Math.max(0, Math.round(Number(cols[idxBus]) || 0)) : 0;
+      const kb = idxKb >= 0 ? Math.max(0, Math.round(Number(cols[idxKb]) || 0)) : 0;
+      if (sm + mp + au + bus + kb <= 0) continue;
+      parsedSlots[`${dk}_${hr}`] = { sm, mp, au, bus, kb };
+    }
+    const cnt = Object.keys(parsedSlots).length;
+    if (cnt === 0) {
+      return { ok: false, count: 0, message: "Tidak ditemukan baris slot jam sibuk valid (Pagi 06-08, Siang 11-13, Sore 16-18)." };
+    }
+    primaryTc7dOverride = {
+      fileName,
+      importedAt: new Date().toISOString().slice(0, 19).replace("T", " "),
+      slots: parsedSlots,
+    };
+    try { localStorage.setItem(TC7D_STORAGE_KEY, JSON.stringify(primaryTc7dOverride)); } catch (_e) {}
+    updateGmapsTrafficOverlay();
+    window.SIM3D.Dashboard?.refresh?.();
+    showToast(`Berhasil memuat ${cnt} slot jam sibuk Data Survei Primer (${fileName}).`, 3800);
+    return { ok: true, count: cnt, message: `Berhasil memuat ${cnt} slot jam sibuk Data Survei Primer (${fileName}).` };
+  }
+
+  function resetPrimaryTc7d() {
+    primaryTc7dOverride = null;
+    try { localStorage.removeItem(TC7D_STORAGE_KEY); } catch (_e) {}
+    updateGmapsTrafficOverlay();
+    window.SIM3D.Dashboard?.refresh?.();
+    showToast("Rekap TC 7 Hari dikembalikan ke Hasil Analisis Terkalibrasi SSOT.", 3200);
+  }
+
+  function computeGmapsSnapshot(hourArg = null, scenarioOverride = null, modeOverride = null, dayOverride = null) {
+    if (!gmapsTrafficData || !gmapsTrafficData.profiles) return null;
+    const hr = Math.max(0, Math.min(23, Math.round(hourArg !== null ? hourArg : CFG.gmapsHour)));
+    const dayKey = dayOverride !== null ? dayOverride : (CFG.gmapsDay || "all");
+    const wk7 = getActiveWeeklyTc7d();
+    const dayObj = dayKey !== "all" && wk7?.days?.[dayKey] ? wk7.days[dayKey] : null;
+
+    const profKey = dayObj
+      ? (dayKey === "sabtu" || dayKey === "minggu" ? "weekend" : "weekday")
+      : (gmapsTrafficData.profiles[CFG.gmapsProfile] ? CFG.gmapsProfile : "peak_observed");
+    const prof = gmapsTrafficData.profiles[profKey];
+    const row = prof.hourly?.[hr] || prof.hourly?.[17];
+    if (!row) return null;
+
+    let daySlot = null;
+    if (dayObj) {
+      for (const sKey of ["pagi", "siang", "sore"]) {
+        const found = dayObj.sessions?.[sKey]?.slots?.find((sl) => sl.hour === hr);
+        if (found) { daySlot = found; break; }
+      }
+    }
+
+    const sc = scenarioOverride || CFG.scenario || "alt0";
+    const mode = modeOverride || CFG.gmapsMode || "scenario";
+    const scFactor = mode === "observed"
+      ? 1.0
+      : Number(gmapsTrafficData.scenario_improvement_factors?.[sc]?.sevMul ?? 1.0);
+    const yrMul = mode === "observed"
+      ? 1.0
+      : Math.pow(window.SIM3D.SSOT?.getYearGrowthFactor?.(CFG.year || "2026") || 1.0, 0.55);
+    const volMul = mode === "observed" ? 1.0 : Math.max(0.75, Math.min(1.35, Number(CFG.volScale || 1.0)));
+
+    const segMap = {};
+    let spdSum = 0, ciSum = 0, cnt = 0, maxLvl = 1;
+    const segDefs = gmapsTrafficData.segments || [];
+    for (const sd of segDefs) {
+      const raw = (daySlot?.segments?.[sd.id]) || row.segments?.[sd.id] || { lvl: 1, sev: 1.0, spdKmh: sd.freeFlowKmh || 44, ci: 1.0 };
+      const dayScale = dayObj && !daySlot ? Number(dayObj.dayFactor || 1.0) : 1.0;
+      const baseSev = 1.0 + (raw.sev - 1.0) * dayScale;
+      const adjSev = Math.max(1.0, Math.min(4.2, 1.0 + (baseSev - 1.0) * scFactor * yrMul * volMul));
+      const lvl = adjSev >= 3.35 ? 4 : adjSev >= 2.50 ? 3 : adjSev >= 1.62 ? 2 : 1;
+      const spdRatio = Math.max(0.18, Math.min(0.96, 1.14 - adjSev * 0.24));
+      const spdKmh = Number(((sd.freeFlowKmh || 44) * spdRatio).toFixed(1));
+      const ci = Number(Math.max(1.0, (sd.freeFlowKmh || 44) / Math.max(5.0, spdKmh)).toFixed(2));
+      segMap[sd.id] = { lvl, sev: Number(adjSev.toFixed(2)), spdKmh, ci, obsTypicalLvl: raw.obsTypicalLvl ?? null };
+      spdSum += spdKmh;
+      ciSum += ci;
+      if (lvl > maxLvl) maxLvl = lvl;
+      cnt++;
+    }
+
+    const ssotHrRow = window.SIM3D.SSOT?.ssot?.hourly_24h?.[hr];
+    const tcKend = daySlot
+      ? daySlot.total_kend
+      : Math.round((row.ssotKend || ssotHrRow?.total_kend || 0) * (dayObj ? dayObj.dayFactor : 1.0));
+    const tcSmp = daySlot
+      ? daySlot.total_smp
+      : Number(((ssotHrRow?.total_smp ?? tcKend * 0.592) * (dayObj ? dayObj.dayFactor : 1.0)).toFixed(1));
+
+    return {
+      profileKey: profKey,
+      profileLabel: dayObj ? `${dayObj.label} (${dayObj.kind})` : prof.label,
+      dayKey,
+      dayLabel: dayObj ? dayObj.label : "Rata-rata 7 Hari",
+      isPrimaryTc: Boolean(daySlot?.isPrimarySlot || wk7?.isPrimary),
+      mode,
+      scenario: sc,
+      hour: hr,
+      label: `${String(hr).padStart(2, "0")}:00`,
+      periode: row.periode || "Normal",
+      ssotKend: tcKend,
+      tcKend,
+      tcSmp,
+      avgSpeedKmh: cnt ? Number((spdSum / cnt).toFixed(1)) : 32.0,
+      avgCi: cnt ? Number((ciSum / cnt).toFixed(2)) : 1.0,
+      maxLvl,
+      segments: segMap,
+    };
+  }
+
+  function updateGmapsTrafficOverlay() {
+    const snap = computeGmapsSnapshot();
+    const rng = document.getElementById("rngTrafficHour");
+    const lblH = document.getElementById("lblGmapsHour");
+    const lblS = document.getElementById("lblGmapsAvgSpd");
+    const lblC = document.getElementById("lblGmapsAvgCi");
+    const lblTc = document.getElementById("lblGmapsTcVol");
+    const lblSrc = document.getElementById("lblGmapsTcStatus");
+    const selDay = document.getElementById("selGmapsDay");
+    const selSes = document.getElementById("selGmapsSession");
+    if (selDay && selDay.value !== CFG.gmapsDay) selDay.value = CFG.gmapsDay;
+    if (selSes && selSes.value !== CFG.gmapsSession) selSes.value = CFG.gmapsSession;
+    const hrStr = `${String(CFG.gmapsHour).padStart(2, "0")}:00 WIB`;
+    if (rng) {
+      rng.value = String(CFG.gmapsHour);
+      rng.setAttribute("aria-valuetext", hrStr);
+      rng.style.setProperty("--attr-min", rng.min || "0");
+      rng.style.setProperty("--attr-max", rng.max || "23");
+      rng.style.setProperty("--control-value", String(CFG.gmapsHour));
+    }
+    if (lblH) lblH.textContent = hrStr;
+    if (snap) {
+      if (lblS) lblS.textContent = `Kecepatan: ${snap.avgSpeedKmh.toFixed(1).replace(".", ",")} km/j`;
+      if (lblC) lblC.textContent = `Indeks CI: ${snap.avgCi.toFixed(2).replace(".", ",")}`;
+      if (lblTc) lblTc.textContent = `TC (${snap.dayKey === "all" ? "Rata2 7H" : snap.dayLabel}): ${snap.tcKend.toLocaleString("id-ID")} kend/j (${Math.round(snap.tcSmp).toLocaleString("id-ID")} smp/j)`;
+      if (lblSrc) {
+        lblSrc.textContent = snap.isPrimaryTc ? "Primer CSV" : "Terkalibrasi SSOT";
+        lblSrc.classList.toggle("is-primary", Boolean(snap.isPrimaryTc));
+      }
+      if (worldRefs && window.SIM3D.World?.updateGmapsTrafficLayer) {
+        window.SIM3D.World.updateGmapsTrafficLayer(worldRefs, snap.segments, CFG.showGmapsTraffic);
+      }
+    } else if (worldRefs?.gmapsTrafficGroup) {
+      worldRefs.gmapsTrafficGroup.visible = Boolean(CFG.showGmapsTraffic);
+    }
+  }
+
+  function stopGmapsSweep() {
+    if (gmapsSweepTimer) {
+      clearInterval(gmapsSweepTimer);
+      gmapsSweepTimer = null;
+    }
+    const btn = document.getElementById("btnGmapsSweep");
+    if (btn) btn.textContent = "Putar 24J";
+  }
+
+  function startGmapsSweep() {
+    stopGmapsSweep();
+    const btn = document.getElementById("btnGmapsSweep");
+    if (btn) btn.textContent = "Hentikan";
+    if (CFG.gmapsHour < 6 || CFG.gmapsHour >= 22) CFG.gmapsHour = 6;
+    updateGmapsTrafficOverlay();
+    gmapsSweepTimer = setInterval(() => {
+      CFG.gmapsHour = CFG.gmapsHour >= 22 ? 6 : CFG.gmapsHour + 1;
+      updateGmapsTrafficOverlay();
+      window.SIM3D.Dashboard?.refresh?.();
+    }, 850);
+  }
+
+  /* ------------------------------------------------------------------------
      Scenario & Camera Presets (5 Scenarios + 6 Unobstructed Camera Presets)
      ------------------------------------------------------------------------ */
   function applyScenarioSettings(sc, opts = {}) {
@@ -2001,6 +2356,8 @@
 
     const guide = renderScenarioSpotlight(sc);
     renderHazardPanel();
+    updateGmapsTrafficOverlay();
+    window.SIM3D.Dashboard?.refresh?.();
     if (opts.autoFly && CFG.autoZoomScenario && guide?.defaultCam) {
       flyCameraTo(guide.defaultCam.pos, guide.defaultCam.tgt, 860);
       showToast(`Skenario aktif: ${guide.title} - arahkan kursor pada angka atau pin untuk detail.`, 4200);
@@ -2347,6 +2704,59 @@
       CFG.showHeatmap = e.target.checked;
       worldRefs.heatmapGroup.visible = CFG.showHeatmap;
     });
+    document.getElementById("chkGmapsTraffic")?.addEventListener("change", (e) => {
+      CFG.showGmapsTraffic = e.target.checked;
+      updateGmapsTrafficOverlay();
+    });
+    document.getElementById("selGmapsProfile")?.addEventListener("change", (e) => {
+      CFG.gmapsProfile = e.target.value;
+      if (CFG.gmapsDay !== "all") {
+        CFG.gmapsDay = "all";
+        CFG.tcDashDay = "avg7";
+      }
+      updateGmapsTrafficOverlay();
+      window.SIM3D.Dashboard?.refresh?.();
+    });
+    document.getElementById("selGmapsMode")?.addEventListener("change", (e) => {
+      CFG.gmapsMode = e.target.value;
+      updateGmapsTrafficOverlay();
+      window.SIM3D.Dashboard?.refresh?.();
+    });
+    document.getElementById("selGmapsDay")?.addEventListener("change", (e) => {
+      CFG.gmapsDay = e.target.value || "all";
+      CFG.tcDashDay = CFG.gmapsDay === "all" ? "avg7" : CFG.gmapsDay;
+      updateGmapsTrafficOverlay();
+      window.SIM3D.Dashboard?.refresh?.();
+    });
+    document.getElementById("selGmapsSession")?.addEventListener("change", (e) => {
+      CFG.gmapsSession = e.target.value || "all";
+      if (CFG.gmapsSession === "pagi") CFG.gmapsHour = 7;
+      else if (CFG.gmapsSession === "siang") CFG.gmapsHour = 12;
+      else if (CFG.gmapsSession === "sore") CFG.gmapsHour = 17;
+      updateGmapsTrafficOverlay();
+      window.SIM3D.Dashboard?.refresh?.();
+    });
+    document.getElementById("rngTrafficHour")?.addEventListener("input", (e) => {
+      stopGmapsSweep();
+      CFG.gmapsHour = parseInt(e.target.value, 10);
+      updateGmapsTrafficOverlay();
+      window.SIM3D.Dashboard?.refresh?.();
+    });
+    document.getElementById("btnGmapsSweep")?.addEventListener("click", () => {
+      if (gmapsSweepTimer) stopGmapsSweep();
+      else {
+        if (!CFG.showGmapsTraffic) {
+          CFG.showGmapsTraffic = true;
+          const chk = document.getElementById("chkGmapsTraffic");
+          if (chk) chk.checked = true;
+        }
+        startGmapsSweep();
+      }
+    });
+    document.getElementById("btnOpenTimeseriesTab")?.addEventListener("click", () => {
+      window.SIM3D.Dashboard?.open?.();
+      window.SIM3D.Dashboard?.setTab?.("kemacetan", true);
+    });
 
     document.querySelectorAll(".mini-tab").forEach((tab) => {
       tab.addEventListener("click", () => {
@@ -2505,6 +2915,7 @@
       await Promise.all([
         window.SIM3D.SSOT.loadInitial(),
         window.SIM3D.HazardWeather ? window.SIM3D.HazardWeather.loadDisasterData() : Promise.resolve(null),
+        loadGmapsTrafficData(),
       ]);
     } catch (err) {
       console.error("SSOT initial load error:", err);
@@ -2561,9 +2972,11 @@
     }
 
     worldRefs.heatmapGroup.visible = CFG.showHeatmap;
+    worldRefs.gmapsTrafficGroup.visible = CFG.showGmapsTraffic;
     worldRefs.krlTrainGroup.visible = CFG.showKrl;
     window.SIM3D.World.setSatelliteVisible(worldRefs, CFG.showSatellite);
     applyScenarioSettings(CFG.scenario);
+    updateGmapsTrafficOverlay();
     applyTheme(getActiveTheme(), true);
     setNavMode("orbit");
     setCameraPreset("iso");
@@ -2668,6 +3081,30 @@
           hornCount: st.hornCount || 0,
           clackCount: st.clackCount || 0,
         } : null;
+      },
+      getGmapsTrafficData: () => gmapsTrafficData,
+      getWeeklyTc7d: getActiveWeeklyTc7d,
+      getGmapsSnapshot: computeGmapsSnapshot,
+      importPrimaryTc7dCsv,
+      resetPrimaryTc7d,
+      updateGmapsTrafficOverlay,
+      setGmapsHour: (hr) => {
+        stopGmapsSweep();
+        CFG.gmapsHour = Math.max(0, Math.min(23, Math.round(Number(hr) || 0)));
+        updateGmapsTrafficOverlay();
+        window.SIM3D.Dashboard?.refresh?.();
+      },
+      setGmapsDay: (dk) => {
+        CFG.gmapsDay = dk || "all";
+        CFG.tcDashDay = CFG.gmapsDay === "all" ? "avg7" : CFG.gmapsDay;
+        updateGmapsTrafficOverlay();
+        window.SIM3D.Dashboard?.refresh?.();
+      },
+      setGmapsTrafficVisible: (on) => {
+        CFG.showGmapsTraffic = Boolean(on);
+        const chk = document.getElementById("chkGmapsTraffic");
+        if (chk) chk.checked = CFG.showGmapsTraffic;
+        updateGmapsTrafficOverlay();
       },
       setCustomCamera: (pos, tgt) => {
         cancelCamAnim();

@@ -1112,6 +1112,7 @@
       passedCount: 0,
       simpangDelayAccum: 0,
       simpangPassedCount: 0,
+      maxJuncStallSec: 0,
       followVehicle: null,
       variantCounts: {},
       perVariantCounts: {},
@@ -1278,6 +1279,7 @@
       state.passedCount = 0;
       state.simpangDelayAccum = 0;
       state.simpangPassedCount = 0;
+      state.maxJuncStallSec = 0;
       state.followVehicle = null;
       state.pedestrians.forEach((ped, idx) => {
         const startAtA = idx % 5 < 3;
@@ -1286,6 +1288,7 @@
         ped.crossing = false;
         ped.waitTimer = 0;
         ped.onAsphalt = false;
+        ped.asphaltSec = 0;
       });
     }
 
@@ -1566,6 +1569,7 @@
 
         if (!ped.crossing) {
           ped.waitTimer += dt;
+          ped.asphaltSec = 0;
           const timeNeeded = totalSpan / Math.max(1.2, ped.speedMs);
           const hasEnoughTime = zg.rem >= Math.min(timeNeeded * 0.65, 3.2);
           if (zg.green && hasEnoughTime && ped.waitTimer >= ped.staggerDelay && isZebraClearOfVehicles(zm)) {
@@ -1574,17 +1578,36 @@
         }
 
         if (ped.crossing) {
-          const briskMul = zg.green ? 1.0 : 1.45;
+          const briskMul = zg.green ? 1.0 : 1.50;
           const du = (ped.speedMs * briskMul * dt) / totalSpan;
           const nextU = ped.u + ped.dirSign * du;
           if (!wouldPedStepHitVehicle(ped, Math.max(0, Math.min(1, nextU)))) {
             ped.u = nextU;
             ped.walkPhase += dt * 9.5 * briskMul;
+            ped.asphaltSec = ped.onAsphalt ? (ped.asphaltSec || 0) + dt * 0.25 : 0;
+          } else if (ped.onAsphalt) {
+            ped.asphaltSec = (ped.asphaltSec || 0) + dt;
+            // Anti-freeze pedestrian retreat: if blocked > 6.5s on asphalt, turn safely to nearest curb
+            if (ped.asphaltSec > 6.5) {
+              const altDir = ped.u < 0.5 ? -1 : 1;
+              const altU = Math.max(0, Math.min(1, ped.u + altDir * du * 1.45));
+              if (!wouldPedStepHitVehicle(ped, altU)) {
+                ped.dirSign = altDir;
+                ped.u = altU;
+                ped.walkPhase += dt * 11.0;
+              } else if (ped.asphaltSec > 10.5) {
+                ped.u = altDir === -1 ? 0.0 : 1.0;
+                ped.dirSign = altDir === -1 ? 1 : -1;
+                ped.crossing = false;
+                ped.waitTimer = -1.5;
+                ped.asphaltSec = 0;
+              }
+            }
           }
           if (ped.dirSign === 1 && ped.u >= 1.0) {
-            ped.u = 1.0; ped.dirSign = -1; ped.crossing = false; ped.waitTimer = -1.5;
+            ped.u = 1.0; ped.dirSign = -1; ped.crossing = false; ped.waitTimer = -1.5; ped.asphaltSec = 0;
           } else if (ped.dirSign === -1 && ped.u <= 0.0) {
-            ped.u = 0.0; ped.dirSign = 1; ped.crossing = false; ped.waitTimer = -1.5;
+            ped.u = 0.0; ped.dirSign = 1; ped.crossing = false; ped.waitTimer = -1.5; ped.asphaltSec = 0;
           }
         }
 
@@ -2420,7 +2443,26 @@
           }
           speedSum += v.v;
 
-          if (v.s >= v.route.poly.totalLen) {
+          // Anti-deadlock stall watchdog (VISSIM-style junction knot diffusion for 90-min 8x endurance)
+          const inStrictJuncBox = Boolean(v.route.juncBox && v.s >= v.route.juncBox[0] && v.s <= v.route.juncBox[1]);
+          let forceDissolve = false;
+          if (v.v < 0.4) {
+            if (inStrictJuncBox) {
+              v.juncTotalStallSec = (v.juncTotalStallSec || 0) + dt;
+              if (v.juncTotalStallSec > state.maxJuncStallSec) state.maxJuncStallSec = v.juncTotalStallSec;
+              if (v.juncTotalStallSec >= 12.0) forceDissolve = true;
+            } else {
+              v.juncTotalStallSec = 0;
+              v.stopStallSec = (v.stopStallSec || 0) + dt;
+              // Exceeds longest possible APILL red phase (ALT-0 ~85s) so normal red queues stay authentic
+              if (v.stopStallSec >= 115.0) forceDissolve = true;
+            }
+          } else {
+            v.juncTotalStallSec = 0;
+            v.stopStallSec = 0;
+          }
+
+          if (v.s >= v.route.poly.totalLen || forceDissolve) {
             toRemove.push(v);
             state.throughputCount++;
             state.totalDelayAccum += v.waitTime;

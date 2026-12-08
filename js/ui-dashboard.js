@@ -1,8 +1,8 @@
 /* ==========================================================================
    js/ui-dashboard.js - KAJIAN_1 (Simpang Jl. Margonda Raya - Jl. Siliwangi)
-   Mini Dashboard Analitik 5 Tab Dinamis 100% dari ssot_sim_data.json:
+   Mini Dashboard Analitik 6 Tab Dinamis 100% dari ssot_sim_data.json & gmaps_traffic_timeseries.json:
    1. Kinerja APILL & Merge   2. Proyeksi 2026-2046   3. Hambatan & Ruas
-   4. Ekonomi & Sensitivitas  5. MCA & PTV Vissim
+   4. Ekonomi & Sensitivitas  5. MCA & PTV Vissim     6. Pola Kemacetan & TC 7 Hari
    ========================================================================== */
 (() => {
   "use strict";
@@ -13,6 +13,18 @@
   let isOpen = false;
   let isDockSide = false;
   let isExpanded = false;
+  let matrixViewMode = "sessions";
+  let tsAnimRaf = 0;
+  let tcAnimRaf = 0;
+
+  const prefersReducedMotion = () =>
+    Boolean(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+
+  const fmtCompactK = (v) => {
+    const n = Number(v || 0);
+    if (n >= 1000) return `${(n / 1000).toFixed(1).replace(".", ",")}k`;
+    return String(Math.round(n));
+  };
 
   const fmtId = (n, dec = 0) =>
     Number(n || 0).toLocaleString("id-ID", {
@@ -251,6 +263,412 @@
     ctx.fillText("■ Kend/Jam (Arsir = 3 Sesi Survei)", pad.l, 14);
     ctx.fillStyle = "#f97316";
     ctx.fillText("- SMP/Jam (PKJI 2023)", pad.l + 195, 14);
+  }
+
+  function drawTrafficTimeseriesChart(canvas, tipEl, alt0Series, alt2Series, activeHour = 17, onPickHour = null) {
+    if (!canvas || !alt0Series?.length) return;
+    if (tsAnimRaf) { cancelAnimationFrame(tsAnimRaf); tsAnimRaf = 0; }
+    const { ctx, w, h, tc } = prepCanvas(canvas, 256);
+    const pad = { l: 46, r: 18, t: 28, b: 30 };
+    const pw = w - pad.l - pad.r;
+    const ph = h - pad.t - pad.b;
+    const yMax = 54;
+
+    const keyNodeMeta = {
+      6: "Titik Divergensi Awal Sibuk",
+      7: "Puncak Komuter Pagi",
+      12: "Periode Sibuk Siang",
+      17: "Puncak Kemacetan Sore",
+      21: "Titik Temu Kembali Landai",
+    };
+    const keyHours = [6, 7, 12, 17, 21];
+
+    const xOf = (hr) => pad.l + (hr / 23) * pw;
+    const yOf = (spd) => pad.t + ph - (Math.min(yMax, Math.max(0, spd)) / yMax) * ph;
+
+    let hoverHr = -1;
+    let currentProg = prefersReducedMotion() ? 1 : 0;
+
+    function renderFrame(prog) {
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = tc.bg;
+      ctx.fillRect(0, 0, w, h);
+
+      const ax = xOf(activeHour);
+      ctx.fillStyle = tc.isDark ? "rgba(45,212,191,0.14)" : "rgba(13,148,136,0.10)";
+      ctx.fillRect(ax - 9, pad.t, 18, ph);
+
+      ctx.font = "600 10px Calibri, sans-serif";
+      for (let i = 0; i <= 3; i++) {
+        const val = (yMax / 3) * i;
+        const y = pad.t + ph - (val / yMax) * ph;
+        ctx.strokeStyle = tc.grid;
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(w - pad.r, y); ctx.stroke();
+        ctx.fillStyle = tc.muted;
+        ctx.textAlign = "right";
+        ctx.fillText(`${Math.round(val)} km/j`, pad.l - 6, y + 3);
+      }
+
+      ctx.save();
+      const clipW = pad.l + pw * prog + 12;
+      ctx.beginPath();
+      ctx.rect(0, 0, clipW, h);
+      ctx.clip();
+
+      if (alt2Series?.length === alt0Series.length) {
+        ctx.fillStyle = tc.isDark ? "rgba(45,212,191,0.15)" : "rgba(13,148,136,0.11)";
+        ctx.beginPath();
+        alt2Series.forEach((pt, i) => {
+          const x = xOf(i), y = yOf(pt.avgSpeedKmh);
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        for (let i = alt0Series.length - 1; i >= 0; i--) {
+          ctx.lineTo(xOf(i), yOf(alt0Series[i].avgSpeedKmh));
+        }
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      const drawCurve = (series, color, lineW) => {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = lineW;
+        ctx.lineJoin = "round";
+        ctx.beginPath();
+        series.forEach((pt, i) => {
+          const x = xOf(i), y = yOf(pt.avgSpeedKmh);
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+      };
+
+      drawCurve(alt0Series, "#dc2626", 2.4);
+      if (alt2Series?.length) drawCurve(alt2Series, "#0d9488", 2.7);
+
+      keyHours.forEach((kh) => {
+        const p0 = alt0Series[kh];
+        const p2 = alt2Series?.[kh];
+        const x = xOf(kh);
+        if (p0 && p2) {
+          const y0 = yOf(p0.avgSpeedKmh);
+          const y2 = yOf(p2.avgSpeedKmh);
+          ctx.save();
+          ctx.setLineDash([2, 2]);
+          ctx.strokeStyle = tc.isDark ? "rgba(148,163,184,0.45)" : "rgba(15,23,42,0.22)";
+          ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.moveTo(x, y2); ctx.lineTo(x, y0); ctx.stroke();
+          ctx.restore();
+
+          for (const [yy, col] of [[y0, "#dc2626"], [y2, "#0d9488"]]) {
+            ctx.fillStyle = "#ffffff";
+            ctx.beginPath(); ctx.arc(x, yy, 4.3, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = col;
+            ctx.lineWidth = 2.0;
+            ctx.stroke();
+          }
+        }
+      });
+
+      const ap0 = alt0Series[activeHour];
+      const ap2 = alt2Series?.[activeHour];
+      if (ap0) {
+        ctx.fillStyle = "#dc2626";
+        ctx.beginPath(); ctx.arc(ax, yOf(ap0.avgSpeedKmh), 4.8, 0, Math.PI * 2); ctx.fill();
+      }
+      if (ap2) {
+        ctx.fillStyle = "#0d9488";
+        ctx.beginPath(); ctx.arc(ax, yOf(ap2.avgSpeedKmh), 5.0, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+
+      if (hoverHr >= 0 && hoverHr < 24) {
+        const hx = xOf(hoverHr);
+        ctx.save();
+        ctx.setLineDash([4, 3]);
+        ctx.strokeStyle = tc.isDark ? "rgba(56,189,248,0.75)" : "rgba(2,132,199,0.65)";
+        ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.moveTo(hx, pad.t); ctx.lineTo(hx, pad.t + ph); ctx.stroke();
+        ctx.restore();
+        const hp0 = alt0Series[hoverHr];
+        const hp2 = alt2Series?.[hoverHr];
+        if (hp0) {
+          ctx.fillStyle = "#dc2626";
+          ctx.beginPath(); ctx.arc(hx, yOf(hp0.avgSpeedKmh), 6.2, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 2; ctx.stroke();
+        }
+        if (hp2) {
+          ctx.fillStyle = "#0d9488";
+          ctx.beginPath(); ctx.arc(hx, yOf(hp2.avgSpeedKmh), 6.5, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 2; ctx.stroke();
+        }
+      }
+
+      for (let hr = 0; hr < 24; hr += 3) {
+        const x = xOf(hr);
+        const hi = hr === activeHour || hr === hoverHr;
+        ctx.fillStyle = hi ? "#0d9488" : tc.muted;
+        ctx.font = hi ? "800 10px Calibri, sans-serif" : "600 10px Calibri, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(`${String(hr).padStart(2, "0")}:00`, x, h - 10);
+      }
+
+      ctx.textAlign = "left";
+      ctx.font = "700 10px Calibri, sans-serif";
+      ctx.fillStyle = "#dc2626";
+      ctx.fillText("- ALT-0 (Hasil Survei)", pad.l, 15);
+      ctx.fillStyle = "#0d9488";
+      ctx.fillText("- ALT-2 (Hasil Analisis)", pad.l + 128, 15);
+      ctx.fillStyle = tc.muted;
+      ctx.fillText("○ Node Jam Sibuk (Arahkan Kursor)", pad.l + 260, 15);
+    }
+
+    function updateHoverTip(hr, clientX, clientY) {
+      if (!tipEl) return;
+      if (hr < 0 || hr >= 24) { tipEl.hidden = true; return; }
+      const p0 = alt0Series[hr] || { avgSpeedKmh: 30, avgCi: 1.1 };
+      const p2 = alt2Series?.[hr] || { avgSpeedKmh: 36, avgCi: 1.0 };
+      const diff = Number((p2.avgSpeedKmh - p0.avgSpeedKmh).toFixed(1));
+      const pct = p0.avgSpeedKmh > 0 ? Math.round((diff / p0.avgSpeedKmh) * 100) : 0;
+      const tag = keyNodeMeta[hr] || (hr >= 6 && hr <= 19 ? "Periode Operasional" : "Periode Lengang");
+      tipEl.innerHTML = `
+        <div class="cht-head"><span>Pukul ${String(hr).padStart(2, "0")}:00 WIB</span><span class="cht-tag">${tag}</span></div>
+        <div class="cht-row"><span style="color:#dc2626;font-weight:700">ALT-0 (Hasil Survei)</span><strong>${fmtId(p0.avgSpeedKmh, 1)} km/j (CI ${fmtId(p0.avgCi, 2)})</strong></div>
+        <div class="cht-row"><span style="color:#0d9488;font-weight:700">ALT-2 (Hasil Analisis)</span><strong>${fmtId(p2.avgSpeedKmh, 1)} km/j (CI ${fmtId(p2.avgCi, 2)})</strong></div>
+        <div class="cht-row"><span>Kenaikan Kecepatan</span><strong style="color:var(--accent-green)">${diff >= 0 ? "+" : ""}${fmtId(diff, 1)} km/j (${diff >= 0 ? "+" : ""}${pct}%)</strong></div>
+        <div class="cht-foot">Klik node jam untuk sinkronisasi langsung ke peta 3D</div>`;
+      tipEl.hidden = false;
+      const stageRect = canvas.getBoundingClientRect();
+      const relX = clientX - stageRect.left;
+      const relY = clientY - stageRect.top;
+      const tipW = tipEl.offsetWidth || 225;
+      const tipH = tipEl.offsetHeight || 96;
+      const left = relX + 14 + tipW > stageRect.width ? Math.max(6, relX - tipW - 12) : Math.min(stageRect.width - tipW - 6, relX + 14);
+      const top = Math.max(6, Math.min(stageRect.height - tipH - 6, relY - tipH * 0.45));
+      tipEl.style.left = `${Math.round(left)}px`;
+      tipEl.style.top = `${Math.round(top)}px`;
+    }
+
+    if (currentProg >= 1) {
+      renderFrame(1);
+    } else {
+      const t0 = performance.now();
+      const dur = 620;
+      const tick = (now) => {
+        const raw = Math.min(1, (now - t0) / dur);
+        currentProg = 1 - Math.pow(1 - raw, 3);
+        renderFrame(currentProg);
+        if (raw < 1) tsAnimRaf = requestAnimationFrame(tick);
+        else tsAnimRaf = 0;
+      };
+      tsAnimRaf = requestAnimationFrame(tick);
+    }
+
+    canvas.onpointermove = (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const rx = ((e.clientX - rect.left) / Math.max(1, rect.width)) * w;
+      const hr = Math.max(0, Math.min(23, Math.round(((rx - pad.l) / Math.max(1, pw)) * 23)));
+      if (hr !== hoverHr) {
+        hoverHr = hr;
+        renderFrame(currentProg);
+      }
+      updateHoverTip(hr, e.clientX, e.clientY);
+    };
+    canvas.onpointerleave = () => {
+      hoverHr = -1;
+      if (tipEl) tipEl.hidden = true;
+      renderFrame(currentProg);
+    };
+    canvas.onclick = () => {
+      if (hoverHr >= 0 && typeof onPickHour === "function") onPickHour(hoverHr);
+    };
+  }
+
+  function drawTc7DaysChart(canvas, tipEl, wk7, activeDay = "avg7", nodeKey = "simpang3", onPickDay = null) {
+    if (!canvas || !wk7?.days) return;
+    if (tcAnimRaf) { cancelAnimationFrame(tcAnimRaf); tcAnimRaf = 0; }
+    const { ctx, w, h, tc } = prepCanvas(canvas, 236);
+    const pad = { l: 52, r: 16, t: 32, b: 28 };
+    const pw = w - pad.l - pad.r;
+    const ph = h - pad.t - pad.b;
+    const dayKeys = wk7.day_order || Object.keys(wk7.days);
+    const fieldMap = {
+      simpang3: ["total_kend", "total_smp"],
+      koridor_terpadu: ["koridor_terpadu_kend", "koridor_terpadu_smp"],
+      utara: ["utara_kend", "utara_smp"],
+      selatan: ["selatan_kend", "selatan_smp"],
+      timur: ["timur_kend", "timur_smp"],
+      underpass: ["underpass_kend", "underpass_smp"],
+    };
+    const [kField, sField] = fieldMap[nodeKey] || fieldMap.simpang3;
+
+    let maxVal = 1000;
+    const series = dayKeys.map((dk) => {
+      const d = wk7.days[dk];
+      const pagi = Number(d?.sessions?.pagi?.subtotal?.[kField] || 0);
+      const siang = Number(d?.sessions?.siang?.subtotal?.[kField] || 0);
+      const sore = Number(d?.sessions?.sore?.subtotal?.[kField] || 0);
+      const pagiSmp = Number(d?.sessions?.pagi?.subtotal?.[sField] || 0);
+      const siangSmp = Number(d?.sessions?.siang?.subtotal?.[sField] || 0);
+      const soreSmp = Number(d?.sessions?.sore?.subtotal?.[sField] || 0);
+      maxVal = Math.max(maxVal, pagi, siang, sore);
+      return { id: dk, label: d?.label || dk, short: d?.short || dk, vals: [pagi, siang, sore], smps: [pagiSmp, siangSmp, soreSmp] };
+    });
+    const yMax = Math.ceil((maxVal * 1.24) / 1000) * 1000;
+    const avgBySes = [0, 1, 2].map((k) => series.reduce((a, b) => a + b.vals[k], 0) / Math.max(1, series.length));
+
+    const slotW = pw / Math.max(1, series.length);
+    const bw = Math.max(8, Math.min(20, (slotW - 14) / 3));
+    const cols = ["#0284c7", "#f59e0b", "#0d9488"];
+    const sesNames = ["Pagi (06:00-09:00)", "Siang (11:00-14:00)", "Sore (16:00-19:00)"];
+
+    const barRects = [];
+    let hoverHit = null;
+    let currentElapsed = prefersReducedMotion() ? 1000 : 0;
+
+    function renderFrame(elapsedMs) {
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = tc.bg;
+      ctx.fillRect(0, 0, w, h);
+
+      ctx.font = "600 10px Calibri, sans-serif";
+      for (let i = 0; i <= 4; i++) {
+        const v = (yMax / 4) * i;
+        const y = pad.t + ph - (i / 4) * ph;
+        ctx.strokeStyle = tc.grid;
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(w - pad.r, y); ctx.stroke();
+        ctx.fillStyle = tc.muted;
+        ctx.textAlign = "right";
+        ctx.fillText(Math.round(v).toLocaleString("id-ID"), pad.l - 6, y + 3);
+      }
+
+      barRects.length = 0;
+      series.forEach((it, idx) => {
+        const gx = pad.l + idx * slotW + slotW * 0.5;
+        if (activeDay === it.id) {
+          ctx.fillStyle = tc.isDark ? "rgba(45,212,191,0.14)" : "rgba(13,148,136,0.10)";
+          ctx.fillRect(pad.l + idx * slotW + 2, pad.t, slotW - 4, ph);
+        }
+        const localT = Math.max(0, Math.min(1, (elapsedMs - idx * 38) / 520));
+        const ease = 1 - Math.pow(1 - localT, 3);
+
+        it.vals.forEach((v, k) => {
+          const fullBh = (v / yMax) * ph;
+          const bh = fullBh * ease;
+          const bx = gx - (bw * 1.5 + 2) + k * (bw + 2);
+          const by = pad.t + ph - bh;
+          const isHov = hoverHit && hoverHit.dayIdx === idx && hoverHit.sesIdx === k;
+
+          ctx.fillStyle = cols[k];
+          ctx.beginPath(); ctx.roundRect(bx, by, bw, Math.max(1, bh), [3, 3, 0, 0]); ctx.fill();
+          if (isHov) {
+            ctx.strokeStyle = tc.isDark ? "#ffffff" : "#0f172a";
+            ctx.lineWidth = 1.8;
+            ctx.stroke();
+          }
+
+          barRects.push({
+            x: bx, y: pad.t + ph - fullBh, w: bw, h: fullBh,
+            dayIdx: idx, sesIdx: k, item: it, val: v, smp: it.smps[k],
+          });
+
+          if (ease > 0.6) {
+            ctx.save();
+            ctx.globalAlpha = Math.min(1, (ease - 0.6) / 0.4);
+            ctx.font = isHov ? "800 9px Calibri, sans-serif" : "700 8.2px Calibri, sans-serif";
+            ctx.fillStyle = isHov ? (tc.isDark ? "#ffffff" : "#0f172a") : tc.text;
+            ctx.textAlign = "center";
+            ctx.fillText(fmtCompactK(v), bx + bw * 0.5, by - 4);
+            ctx.restore();
+          }
+        });
+
+        ctx.fillStyle = activeDay === it.id ? "#0d9488" : tc.text;
+        ctx.font = activeDay === it.id ? "800 10px Calibri, sans-serif" : "600 10px Calibri, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(it.short, gx, h - 9);
+      });
+
+      const avgSore = avgBySes[2];
+      const avgY = pad.t + ph - (avgSore / yMax) * ph;
+      ctx.save();
+      ctx.setLineDash([4, 3]);
+      ctx.strokeStyle = "#dc2626";
+      ctx.lineWidth = 1.3;
+      ctx.beginPath(); ctx.moveTo(pad.l, avgY); ctx.lineTo(w - pad.r, avgY); ctx.stroke();
+      ctx.restore();
+
+      ctx.font = "700 10px Calibri, sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillStyle = cols[0]; ctx.fillText("■ Pagi (06-09)", pad.l, 15);
+      ctx.fillStyle = cols[1]; ctx.fillText("■ Siang (11-14)", pad.l + 92, 15);
+      ctx.fillStyle = cols[2]; ctx.fillText("■ Sore (16-19)", pad.l + 190, 15);
+      ctx.fillStyle = "#dc2626"; ctx.fillText(`-- Rerata Sore (${Math.round(avgSore).toLocaleString("id-ID")})`, pad.l + 286, 15);
+    }
+
+    function showBarTip(hit, clientX, clientY) {
+      if (!tipEl) return;
+      if (!hit) { tipEl.hidden = true; return; }
+      const avg = avgBySes[hit.sesIdx] || 1;
+      const pctDiff = ((hit.val - avg) / avg) * 100;
+      const pctStr = `${pctDiff >= 0 ? "+" : ""}${pctDiff.toFixed(1).replace(".", ",")}% dibanding rerata 7H`;
+      tipEl.innerHTML = `
+        <div class="cht-head"><span>${hit.item.label}</span><span class="cht-tag">${sesNames[hit.sesIdx]}</span></div>
+        <div class="cht-row"><span>Volume 3 Jam</span><strong>${Math.round(hit.val).toLocaleString("id-ID")} kend</strong></div>
+        <div class="cht-row"><span>Konversi PKJI 2023</span><strong>${fmtId(hit.smp, 1)} smp</strong></div>
+        <div class="cht-row"><span>Variasi Harian</span><strong style="color:${pctDiff >= 0 ? "var(--accent-amber)" : "var(--accent-green)"}">${pctStr}</strong></div>
+        <div class="cht-foot">Klik batang untuk menampilkan rincian hari ${hit.item.label}</div>`;
+      tipEl.hidden = false;
+      const stageRect = canvas.getBoundingClientRect();
+      const relX = clientX - stageRect.left;
+      const relY = clientY - stageRect.top;
+      const tipW = tipEl.offsetWidth || 215;
+      const tipH = tipEl.offsetHeight || 96;
+      const left = relX + 14 + tipW > stageRect.width ? Math.max(6, relX - tipW - 12) : Math.min(stageRect.width - tipW - 6, relX + 14);
+      const top = Math.max(6, Math.min(stageRect.height - tipH - 6, relY - tipH * 0.45));
+      tipEl.style.left = `${Math.round(left)}px`;
+      tipEl.style.top = `${Math.round(top)}px`;
+    }
+
+    if (currentElapsed >= 1000) {
+      renderFrame(1000);
+    } else {
+      const t0 = performance.now();
+      const totalDur = 760;
+      const tick = (now) => {
+        currentElapsed = now - t0;
+        renderFrame(currentElapsed);
+        if (currentElapsed < totalDur) tcAnimRaf = requestAnimationFrame(tick);
+        else { currentElapsed = 1000; renderFrame(1000); tcAnimRaf = 0; }
+      };
+      tcAnimRaf = requestAnimationFrame(tick);
+    }
+
+    canvas.onpointermove = (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const mx = ((e.clientX - rect.left) / Math.max(1, rect.width)) * w;
+      const my = ((e.clientY - rect.top) / Math.max(1, rect.height)) * h;
+      let hit = null;
+      for (const b of barRects) {
+        if (mx >= b.x - 2 && mx <= b.x + b.w + 2 && my >= Math.max(pad.t, b.y - 16) && my <= pad.t + ph + 4) {
+          hit = b;
+          break;
+        }
+      }
+      if (hit !== hoverHit) {
+        hoverHit = hit;
+        renderFrame(currentElapsed);
+      }
+      showBarTip(hit, e.clientX, e.clientY);
+    };
+    canvas.onpointerleave = () => {
+      hoverHit = null;
+      if (tipEl) tipEl.hidden = true;
+      renderFrame(currentElapsed);
+    };
+    canvas.onclick = () => {
+      if (hoverHit && typeof onPickDay === "function") onPickDay(hoverHit.item.id);
+    };
   }
 
   /* ------------------------------------------------------------------------
@@ -640,13 +1058,443 @@
       document.getElementById("btnDashOpenVissim")?.addEventListener("click", () => {
         document.getElementById("btnVissimExport")?.click();
       });
+    } else if (activeTab === "kemacetan") {
+      const gmData = window.SIM3D.App?.getGmapsTrafficData?.();
+      const wk7 = window.SIM3D.App?.getWeeklyTc7d?.();
+      const gmSnap = window.SIM3D.App?.getGmapsSnapshot?.();
+      const gmBase = window.SIM3D.App?.getGmapsSnapshot?.(appCfg.gmapsHour ?? 17, "alt0", "scenario");
+      const gmAlt2 = window.SIM3D.App?.getGmapsSnapshot?.(appCfg.gmapsHour ?? 17, "alt2", "scenario");
+      const profKey = appCfg.gmapsProfile || "peak_observed";
+      const prof = gmData?.profiles?.[profKey];
+      const segs = gmData?.segments || [];
+      const curHr = Number(appCfg.gmapsHour ?? 17);
+      const keyHours = [6, 7, 8, 9, 10, 12, 14, 16, 17, 18, 20, 22];
+
+      const alt0Series = [];
+      const alt2Series = [];
+      for (let h = 0; h < 24; h++) {
+        alt0Series.push(window.SIM3D.App?.getGmapsSnapshot?.(h, "alt0", "scenario") || { avgSpeedKmh: 34, avgCi: 1.1 });
+        alt2Series.push(window.SIM3D.App?.getGmapsSnapshot?.(h, "alt2", "scenario") || { avgSpeedKmh: 40, avgCi: 1.0 });
+      }
+
+      const lvlWord = (l) => (l >= 4 ? "Macet" : l === 3 ? "Padat" : l === 2 ? "Ramai" : "Lancar");
+      const sesDefs = [
+        { id: "pagi", label: "Pagi (06-09)", hours: [6, 7, 8], jump: 7 },
+        { id: "siang", label: "Siang (11-14)", hours: [11, 12, 13], jump: 12 },
+        { id: "sore", label: "Sore (16-19)", hours: [16, 17, 18], jump: 17 },
+        { id: "malam", label: "Malam (19-22)", hours: [19, 20, 21, 22], jump: 20 },
+      ];
+
+      let matrixHeadHtml = "";
+      let matrixBodyHtml = "";
+      if (matrixViewMode === "sessions") {
+        matrixHeadHtml = `<tr><th>Ruas &amp; Arah Koridor</th>${sesDefs.map((s) => `<th class="${s.hours.includes(curHr) ? "col-active-year" : ""}">${s.label}</th>`).join("")}</tr>`;
+        matrixBodyHtml = segs.map((sd) => {
+          const cells = sesDefs.map((s) => {
+            let spdSum = 0, ciSum = 0, maxL = 1, spd0Sum = 0;
+            for (const h of s.hours) {
+              const sn = window.SIM3D.App?.getGmapsSnapshot?.(h, appCfg.scenario || "alt0", appCfg.gmapsMode || "scenario");
+              const sn0 = window.SIM3D.App?.getGmapsSnapshot?.(h, "alt0", "scenario");
+              const c = sn?.segments?.[sd.id] || { lvl: 1, spdKmh: 40, ci: 1.0 };
+              const c0 = sn0?.segments?.[sd.id] || c;
+              spdSum += c.spdKmh; ciSum += c.ci; spd0Sum += c0.spdKmh;
+              if (c.lvl > maxL) maxL = c.lvl;
+            }
+            const avgSpd = Math.round(spdSum / s.hours.length);
+            const avgSpd0 = Math.round(spd0Sum / s.hours.length);
+            const avgCi = (ciSum / s.hours.length).toFixed(2).replace(".", ",");
+            const isNow = s.hours.includes(curHr) ? " is-now" : "";
+            const tip = `${sd.friendlyName || sd.nama} | ${s.label}: ${lvlWord(maxL)} (${avgSpd} km/j, CI ${avgCi} dibanding Eksisting ${avgSpd0} km/j). Klik untuk sinkron peta 3D.`;
+            return `<td><button type="button" class="gm-ses-pill lvl${maxL}${isNow}" data-jump-hour="${s.jump}" title="${tip}"><span>${lvlWord(maxL)}</span>&middot;<strong>${avgSpd}</strong></button></td>`;
+          }).join("");
+          return `<tr><td><div class="gm-seg-title"><strong>${sd.friendlyName || sd.short}</strong><small>${sd.dirLabel || ""}</small></div></td>${cells}</tr>`;
+        }).join("");
+      } else {
+        matrixHeadHtml = `<tr><th>Ruas Koridor</th>${keyHours.map((h) => `<th class="${h === curHr ? "col-active-year" : ""}">${String(h).padStart(2, "0")}</th>`).join("")}</tr>`;
+        matrixBodyHtml = segs.map((sd) => {
+          const cells = keyHours.map((h) => {
+            const sn = window.SIM3D.App?.getGmapsSnapshot?.(h, appCfg.scenario || "alt0", appCfg.gmapsMode || "scenario");
+            const cell = sn?.segments?.[sd.id] || { lvl: 1, spdKmh: 40, ci: 1.0 };
+            const nowCls = h === curHr ? " is-now" : "";
+            return `<td><button type="button" class="gm-matrix-cell lvl${cell.lvl}${nowCls}" data-jump-hour="${h}" title="${sd.friendlyName || sd.nama} (${String(h).padStart(2, "0")}:00 WIB): ${lvlWord(cell.lvl)} ${cell.spdKmh} km/j, CI ${cell.ci}">${Math.round(cell.spdKmh)}</button></td>`;
+          }).join("");
+          return `<tr><td><strong>${sd.friendlyName || sd.short}</strong></td>${cells}</tr>`;
+        }).join("");
+      }
+
+      const p0Pagi = alt0Series[7]?.avgSpeedKmh ?? 24;
+      const p2Pagi = alt2Series[7]?.avgSpeedKmh ?? 33;
+      const p0Sore = alt0Series[17]?.avgSpeedKmh ?? 20;
+      const p2Sore = alt2Series[17]?.avgSpeedKmh ?? 30;
+      let maxGain = 0, maxGainHr = 17;
+      for (let h = 0; h < 24; h++) {
+        const g = (alt2Series[h]?.avgSpeedKmh ?? 0) - (alt0Series[h]?.avgSpeedKmh ?? 0);
+        if (g > maxGain) { maxGain = g; maxGainHr = h; }
+      }
+
+      const selDay = appCfg.tcDashDay || "avg7";
+      const selNode = appCfg.tcDashNode || "simpang3";
+      const dayKeys = wk7?.day_order || ["senin", "selasa", "rabu", "kamis", "jumat", "sabtu", "minggu"];
+      const shares = wk7?.meta?.rasio_lokasi || {
+        simpang3: 1.0,
+        koridor_terpadu: 1.58242,
+        utara: 0.47619,
+        selatan: 0.28571,
+        timur: 0.23810,
+        underpass: 0.58242,
+      };
+      const nodeShare = Number(shares[selNode] ?? 1.0);
+      const nodeLabels = {
+        simpang3: "Simpang 3 Sebidang (Jl. Margonda - Jl. Siliwangi)",
+        koridor_terpadu: "Koridor Terpadu (Simpang 3 + Underpass Dewi Sartika)",
+        utara: "Pendekat Utara (Jl. Margonda Raya)",
+        selatan: "Pendekat Selatan (Jl. Raya Kartini)",
+        timur: "Pendekat Timur (Jl. Siliwangi)",
+        underpass: "Underpass Dewi Sartika (1-Arah Barat -> Utara)",
+      };
+      const nodeLabel = nodeLabels[selNode] || nodeLabels.simpang3;
+      const ratio24 = Number(wk7?.meta?.rasio_24j_ke_9j ?? 1.81393);
+      const devPct = Number(wk7?.meta?.rekonsiliasi_7hari?.deviasi_lhr_pct ?? -0.004);
+      const devStr = `${devPct >= 0 ? "+" : ""}${devPct.toFixed(3).replace(".", ",")}%`;
+
+      function buildDayView(dk) {
+        if (!wk7?.days) return null;
+        if (dk !== "avg7" && wk7.days[dk]) return wk7.days[dk];
+        const sessionsAvg = {};
+        let tot9k = 0, tot9s = 0;
+        for (const sMeta of wk7.sessions_meta || []) {
+          const sid = sMeta.id;
+          const slotCount = wk7.days[dayKeys[0]]?.sessions?.[sid]?.slots?.length || 3;
+          const slots = [];
+          let sSm = 0, sMp = 0, sAu = 0, sBus = 0, sKb = 0, sK = 0, sS = 0, spdSum = 0, ciSum = 0;
+          for (let i = 0; i < slotCount; i++) {
+            let sm = 0, mp = 0, au = 0, bus = 0, kb = 0, spd = 0, ci = 0;
+            const refSlot = wk7.days[dayKeys[0]].sessions[sid].slots[i];
+            for (const d of dayKeys) {
+              const sl = wk7.days[d].sessions[sid].slots[i];
+              sm += sl.sm; mp += sl.mp; au += sl.au; bus += sl.bus; kb += sl.kb;
+              spd += sl.avg_speed_kmj; ci += sl.avg_ci;
+            }
+            sm = Math.round(sm / 7); mp = Math.round(mp / 7); au = Math.round(au / 7);
+            bus = Math.round(bus / 7); kb = Math.round(kb / 7);
+            const tk = sm + mp + au + bus + kb;
+            const ts = Number((sm * 0.2 + mp + au + bus * 1.8 + kb * 1.8).toFixed(1));
+            const aSpd = Number((spd / 7).toFixed(1));
+            const aCi = Number((ci / 7).toFixed(2));
+            slots.push({ hour: refSlot.hour, jam: refSlot.jam, sm, mp, au, bus, kb, total_kend: tk, total_smp: ts, avg_speed_kmj: aSpd, avg_ci: aCi });
+            sSm += sm; sMp += mp; sAu += au; sBus += bus; sKb += kb; sK += tk; sS += ts; spdSum += aSpd; ciSum += aCi;
+          }
+          sessionsAvg[sid] = {
+            id: sid, label: sMeta.label, short: sMeta.short,
+            subtotal: { sm: sSm, mp: sMp, au: sAu, bus: sBus, kb: sKb, total_kend: sK, total_smp: Number(sS.toFixed(1)), avg_speed_kmj: Number((spdSum / slotCount).toFixed(1)), avg_ci: Number((ciSum / slotCount).toFixed(2)) },
+            slots,
+          };
+          tot9k += sK; tot9s += sS;
+        }
+        return {
+          id: "avg7", label: "Rata-rata 7 Hari (Senin-Minggu)", kind: "Rekonsiliasi Basis Data SSOT",
+          auditNote: `Rata-rata 7 hari (21 sesi hasil survei koridor Margonda - Siliwangi) terekonsiliasi presisi pada Basis Data SSOT (Puncak 17:00 = 5.460 kend/j Simpang 3 + 3.180 kend/j Underpass = 8.640 kend/j; LHR Simpang 3 = 74.770 kend/hari, deviasi ${devStr}).`,
+          total_9h_kend: tot9k, total_9h_smp: Number(tot9s.toFixed(1)),
+          lhr_est_kend: Math.round(tot9k * ratio24), lhr_est_smp: Number((tot9s * ratio24).toFixed(1)),
+          sessions: sessionsAvg,
+        };
+      }
+
+      const dayView = buildDayView(selDay);
+      const tcRowsHtml = [];
+      if (dayView && wk7?.sessions_meta) {
+        const scaleCls = (val) => Math.round(val * nodeShare);
+        const scaleSmp = (val) => Number((val * nodeShare).toFixed(1));
+        for (const sMeta of wk7.sessions_meta) {
+          const ses = dayView.sessions?.[sMeta.id];
+          if (!ses) continue;
+          for (const sl of ses.slots || []) {
+            const sm = scaleCls(sl.sm), mp = scaleCls(sl.mp), au = scaleCls(sl.au), bus = scaleCls(sl.bus), kb = scaleCls(sl.kb);
+            const tk = selNode === "simpang3" ? sl.total_kend : scaleCls(sl.total_kend);
+            const ts = selNode === "simpang3" ? sl.total_smp : scaleSmp(sl.total_smp);
+            const jumpDay = selDay === "avg7" ? "all" : selDay;
+            tcRowsHtml.push(`
+              <tr class="tc7d-row-btn" data-tc-jump-day="${jumpDay}" data-tc-jump-hour="${sl.hour}" title="Klik untuk sinkronisasi peta 3D ke ${dayView.label} pukul ${sl.jam}">
+                <td><strong>${sl.jam}</strong> <span style="font-size:0.64rem;color:var(--text-muted)">(${sMeta.short.split(" ")[0]})</span></td>
+                <td>${sm.toLocaleString("id-ID")}</td>
+                <td>${mp.toLocaleString("id-ID")}</td>
+                <td>${au.toLocaleString("id-ID")}</td>
+                <td>${bus.toLocaleString("id-ID")}</td>
+                <td>${kb.toLocaleString("id-ID")}</td>
+                <td><strong>${tk.toLocaleString("id-ID")}</strong></td>
+                <td><strong>${fmtId(ts, 1)}</strong></td>
+                <td>${fmtId(sl.avg_speed_kmj, 1)}</td>
+                <td>${fmtId(sl.avg_ci, 2)}</td>
+              </tr>`);
+          }
+          const sub = ses.subtotal;
+          const subK = selNode === "simpang3" ? sub.total_kend : scaleCls(sub.total_kend);
+          const subS = selNode === "simpang3" ? sub.total_smp : scaleSmp(sub.total_smp);
+          tcRowsHtml.push(`
+            <tr class="tc7d-row-sub">
+              <td>Subtotal ${sMeta.short}</td>
+              <td>${scaleCls(sub.sm).toLocaleString("id-ID")}</td>
+              <td>${scaleCls(sub.mp).toLocaleString("id-ID")}</td>
+              <td>${scaleCls(sub.au).toLocaleString("id-ID")}</td>
+              <td>${scaleCls(sub.bus).toLocaleString("id-ID")}</td>
+              <td>${scaleCls(sub.kb).toLocaleString("id-ID")}</td>
+              <td>${subK.toLocaleString("id-ID")}</td>
+              <td>${fmtId(subS, 1)}</td>
+              <td>${fmtId(sub.avg_speed_kmj, 1)}</td>
+              <td>${fmtId(sub.avg_ci, 2)}</td>
+            </tr>`);
+        }
+        const tot9K = selNode === "simpang3" ? dayView.total_9h_kend : Math.round(dayView.total_9h_kend * nodeShare);
+        const tot9S = selNode === "simpang3" ? dayView.total_9h_smp : Number((dayView.total_9h_smp * nodeShare).toFixed(1));
+        const lhrK = selNode === "simpang3" ? dayView.lhr_est_kend : Math.round(dayView.lhr_est_kend * nodeShare);
+        const lhrS = selNode === "simpang3" ? dayView.lhr_est_smp : Number((dayView.lhr_est_smp * nodeShare).toFixed(1));
+        tcRowsHtml.push(`
+          <tr class="tc7d-row-sub">
+            <td colspan="6">Total 3 Sesi Jam Sibuk (9 Jam) - ${nodeLabel}</td>
+            <td>${tot9K.toLocaleString("id-ID")}</td>
+            <td>${fmtId(tot9S, 1)}</td>
+            <td colspan="2">Faktor 24J/9J: ${fmtId(ratio24, 3)}</td>
+          </tr>
+          <tr class="tc7d-row-lhr">
+            <td colspan="6">${mTip("tc_7hari_lhr", `Estimasi LHR 24 Jam (${dayView.label})`)}</td>
+            <td>${mTip("tc_7hari_lhr", `${lhrK.toLocaleString("id-ID")} kend/hr`)}</td>
+            <td>${mTip("tc_7hari_lhr", `${fmtId(lhrS, 1)} smp/hr`)}</td>
+            <td colspan="2">SSOT: 74.770/hr</td>
+          </tr>`);
+      }
+
+      const isPrimaryTc = Boolean(wk7?.isPrimary);
+      const tcStatusBadge = isPrimaryTc
+        ? `<span class="tc7d-badge is-primary metric-tip" tabindex="0" data-metric-key="tc_7hari_method" id="tc7dStatusBadge">Data Hasil Survei Primer (${wk7.primaryCount} slot)</span>`
+        : `<span class="tc7d-badge metric-tip" tabindex="0" data-metric-key="tc_7hari_method" id="tc7dStatusBadge">Hasil Analisis Terkalibrasi (Survei 7 Hari &amp; SSOT)</span>`;
+
+      const scCode = String(appCfg.scenario || "alt0").toUpperCase().replace(/^ALT/, "ALT-");
+      body.innerHTML = `
+        <div class="dash-pane">
+          <div class="dash-kpi-strip">
+            <div class="dash-kpi"><span>Profil Hasil Survei &amp; Analisis</span><strong>${prof?.short || "Puncak Aktual"} (${String(curHr).padStart(2, "0")}:00 WIB)</strong></div>
+            <div class="dash-kpi"><span>Kecepatan Koridor (${scCode})</span><strong style="color:var(--accent-green)">${fmtId(gmSnap?.avgSpeedKmh ?? 24, 1)} km/j (Eksisting ${fmtId(gmBase?.avgSpeedKmh ?? 18, 1)})</strong></div>
+            <div class="dash-kpi"><span>Indeks Kemacetan (CI) Aktif</span><strong style="color:${(gmSnap?.avgCi ?? 1.5) > 1.8 ? "var(--accent-red)" : "var(--accent-green)"}">${fmtId(gmSnap?.avgCi ?? 1.5, 2)} (ALT-2: ${fmtId(gmAlt2?.avgCi ?? 1.2, 2)})</strong></div>
+            <div class="dash-kpi"><span>Validasi Hasil Survei &amp; SSOT</span><strong>${mTip("tc_7hari_method", `21 Sesi 7 Hari | Deviasi ${devStr}`)}</strong></div>
+          </div>
+          <div class="dash-grid-2">
+            <div class="dash-card dash-card-flex">
+              <div class="dash-card-head-row">
+                <h3>Kurva Kecepatan Timeseries 24 Jam (ALT-0 Hasil Survei dibanding ALT-2 Hasil Analisis)</h3>
+                <button type="button" id="btnExportGmapsCsv" class="btn btn-teal btn-sm">Unduh CSV Timeseries</button>
+              </div>
+              <div class="chart-stage" id="stageGmapsTs">
+                <canvas id="chartGmapsTs" class="dash-canvas"></canvas>
+                <div class="chart-hover-tip" id="tipGmapsTs" hidden></div>
+              </div>
+              <div class="gm-curve-summary">
+                <div class="gm-cs-pill"><span>Puncak Pagi (07:00)</span><strong>${fmtId(p0Pagi, 1)} &rarr; ${fmtId(p2Pagi, 1)} km/j</strong></div>
+                <div class="gm-cs-pill"><span>Puncak Sore (17:00)</span><strong>${fmtId(p0Sore, 1)} &rarr; ${fmtId(p2Sore, 1)} km/j</strong></div>
+                <div class="gm-cs-pill"><span>Kenaikan Maks. (${String(maxGainHr).padStart(2, "0")}:00)</span><strong style="color:var(--accent-green)">+${fmtId(maxGain, 1)} km/j</strong></div>
+              </div>
+              <div class="gm-curve-foot">
+                <span>${prof?.note || ""}</span>
+                <a href="${gmData?.meta?.gmaps_live_url || "https://www.google.com/maps/@-6.3991,106.8198,17z/data=!5m1!1e1"}" target="_blank" rel="noopener noreferrer" style="font-weight:700;color:var(--accent-blue);white-space:nowrap">Peta Kondisi Lalu Lintas Eksisting &#8599;</a>
+              </div>
+            </div>
+            <div class="dash-card dash-card-flex">
+              <div class="dash-card-head-row">
+                <h3>Pola Kemacetan per Ruas (${matrixViewMode === "sessions" ? "Ringkasan 4 Sesi" : "Rinci 12 Jam"} &middot; km/j)</h3>
+                <div class="gm-mode-switch" role="group" aria-label="Mode Tampilan Tabel Pola Kemacetan">
+                  <button type="button" class="gm-mode-btn${matrixViewMode === "sessions" ? " active" : ""}" data-matrix-mode="sessions">Ringkas 4 Sesi</button>
+                  <button type="button" class="gm-mode-btn${matrixViewMode === "hourly" ? " active" : ""}" data-matrix-mode="hourly">Rinci 12 Jam</button>
+                </div>
+              </div>
+              <div class="table-wrapper is-full-fit" tabindex="0" role="region" aria-label="Tabel Pola Kemacetan Koridor">
+                <table class="dash-table" id="tblCongestionMatrix">
+                  <thead>${matrixHeadHtml}</thead>
+                  <tbody>${matrixBodyHtml}</tbody>
+                </table>
+              </div>
+              <div class="gmaps-legend-bar" style="margin-top:0.25rem;max-width:360px">
+                <span>Status:</span>
+                <i class="gm-sw lvl1"></i><span style="font-size:0.64rem">Lancar</span>
+                <i class="gm-sw lvl2"></i><span style="font-size:0.64rem">Ramai</span>
+                <i class="gm-sw lvl3"></i><span style="font-size:0.64rem">Padat</span>
+                <i class="gm-sw lvl4"></i><span style="font-size:0.64rem">Macet</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="dash-card" id="tc7dSectionCard" style="margin-top:0.75rem">
+            <div class="tc7d-toolbar">
+              <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap">
+                <h3 style="margin:0">Rekap Hasil Survei &amp; Analisis Traffic Counting 7 Hari (3 Sesi Jam Sibuk Bina Marga)</h3>
+                <button type="button" class="info-btn" data-metric-key="tc_7hari_method" data-tip-refs="pkji2023,pedomanFs2026,pm96,karlina,suardika" aria-label="Detail Metodologi Perhitungan Traffic Counting 7 Hari">i</button>
+                ${tcStatusBadge}
+              </div>
+              <div class="tc7d-controls">
+                <select id="selDashTcDay" aria-label="Pilih Hari Rekap Traffic Counting 7 Hari">
+                  <option value="avg7"${selDay === "avg7" ? " selected" : ""}>Rata-rata 7 Hari (SSOT)</option>
+                  ${dayKeys.map((dk) => `<option value="${dk}"${selDay === dk ? " selected" : ""}>${wk7?.days?.[dk]?.label || dk}</option>`).join("")}
+                </select>
+                <select id="selDashTcNode" aria-label="Pilih Lokasi Rekap Traffic Counting 7 Hari">
+                  <option value="simpang3"${selNode === "simpang3" ? " selected" : ""}>Simpang 3 Sebidang (74.770/hr)</option>
+                  <option value="koridor_terpadu"${selNode === "koridor_terpadu" ? " selected" : ""}>Koridor Terpadu (+Underpass 8.640/j)</option>
+                  <option value="utara"${selNode === "utara" ? " selected" : ""}>Utara Margonda (47,6%)</option>
+                  <option value="selatan"${selNode === "selatan" ? " selected" : ""}>Selatan Kartini (28,6%)</option>
+                  <option value="timur"${selNode === "timur" ? " selected" : ""}>Timur Siliwangi (23,8%)</option>
+                  <option value="underpass"${selNode === "underpass" ? " selected" : ""}>Underpass Dewi Sartika (3.180/j)</option>
+                </select>
+                <button type="button" id="btnExportTc7dCsv" class="btn btn-teal btn-sm">Unduh CSV 7 Hari</button>
+                <button type="button" id="btnImportTc7dCsv" class="btn btn-neu btn-sm" title="Unggah CSV pencacahan survei lapangan (kolom: hari,jam,sm,mp,au,bus,kb)">Impor CSV Survei</button>
+                <input type="file" id="inpImportTc7dCsv" accept=".csv,text/csv" hidden />
+                ${isPrimaryTc ? `<button type="button" id="btnResetTc7d" class="btn btn-neu btn-sm" style="color:var(--accent-red)">Reset Analisis</button>` : ""}
+              </div>
+            </div>
+            <div class="dash-grid-2">
+              <div class="dash-card-flex" style="gap:0.45rem">
+                <div class="chart-stage" id="stageTc7d">
+                  <canvas id="chartTc7d" class="dash-canvas"></canvas>
+                  <div class="chart-hover-tip" id="tipTc7d" hidden></div>
+                </div>
+                <div class="tc7d-audit-box">
+                  <strong>Ringkasan Hasil Survei &amp; Analisis (${dayView?.label || "7 Hari"}):</strong> ${dayView?.auditNote || ""}<br/>
+                  <span style="font-size:0.67rem;color:var(--text-muted)">Arahkan kursor pada batang grafik untuk melihat angka presisi, atau pada ikon <strong>(i)</strong> untuk rincian rumus kalibrasi PKJI 2023 dan rujukan resmi.</span>
+                </div>
+              </div>
+              <div class="table-wrapper" tabindex="0" role="region" aria-label="Tabel 5 Golongan Traffic Counting 7 Hari">
+                <table class="dash-table" id="tblTc7d">
+                  <thead>
+                    <tr>
+                      <th>Jam (Sesi)</th>
+                      <th>SM</th>
+                      <th>MP</th>
+                      <th>AU</th>
+                      <th>Bus</th>
+                      <th>KB</th>
+                      <th>${mTip("tc_7hari_method", "Total (kend)")}</th>
+                      <th>${mTip("tc_7hari_method", "Total (SMP)")}</th>
+                      <th>V (km/j)</th>
+                      <th>CI</th>
+                    </tr>
+                  </thead>
+                  <tbody>${tcRowsHtml.join("")}</tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>`;
+
+      drawTrafficTimeseriesChart(
+        document.getElementById("chartGmapsTs"),
+        document.getElementById("tipGmapsTs"),
+        alt0Series,
+        alt2Series,
+        curHr,
+        (hr) => window.SIM3D.App?.setGmapsHour?.(hr)
+      );
+      drawTc7DaysChart(
+        document.getElementById("chartTc7d"),
+        document.getElementById("tipTc7d"),
+        wk7,
+        selDay,
+        selNode,
+        (dk) => {
+          appCfg.tcDashDay = dk;
+          appCfg.gmapsDay = dk;
+          window.SIM3D.App?.updateGmapsTrafficOverlay?.();
+          renderTabContent();
+        }
+      );
+
+      body.querySelectorAll("[data-matrix-mode]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          matrixViewMode = btn.dataset.matrixMode === "hourly" ? "hourly" : "sessions";
+          renderTabContent();
+        });
+      });
+      body.querySelectorAll("[data-jump-hour]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          window.SIM3D.App?.setGmapsHour?.(Number(btn.dataset.jumpHour));
+        });
+      });
+      body.querySelectorAll("[data-tc-jump-hour]").forEach((tr) => {
+        tr.addEventListener("click", () => {
+          const d = tr.dataset.tcJumpDay || "all";
+          const h = Number(tr.dataset.tcJumpHour || 17);
+          window.SIM3D.App?.setGmapsDay?.(d);
+          window.SIM3D.App?.setGmapsHour?.(h);
+        });
+      });
+      document.getElementById("selDashTcDay")?.addEventListener("change", (e) => {
+        appCfg.tcDashDay = e.target.value || "avg7";
+        appCfg.gmapsDay = appCfg.tcDashDay === "avg7" ? "all" : appCfg.tcDashDay;
+        window.SIM3D.App?.updateGmapsTrafficOverlay?.();
+        renderTabContent();
+      });
+      document.getElementById("selDashTcNode")?.addEventListener("change", (e) => {
+        appCfg.tcDashNode = e.target.value || "simpang3";
+        renderTabContent();
+      });
+      document.getElementById("btnExportGmapsCsv")?.addEventListener("click", () => {
+        const lines = ["jam,profil,skenario,segmen,level_kemacetan,kecepatan_kmj,indeks_ci,volume_ssot_kend"];
+        for (let h = 0; h < 24; h++) {
+          const sn = window.SIM3D.App?.getGmapsSnapshot?.(h, appCfg.scenario || "alt0", appCfg.gmapsMode || "scenario");
+          if (!sn) continue;
+          for (const sd of segs) {
+            const st = sn.segments?.[sd.id];
+            if (!st) continue;
+            lines.push(`${sn.label},${sn.profileKey},${sn.scenario},${sd.id},${st.lvl},${st.spdKmh},${st.ci},${sn.ssotKend}`);
+          }
+        }
+        const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `Rekap_Pola_Kemacetan_Margonda_Siliwangi_${profKey}_${appCfg.scenario || "alt0"}.csv`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      });
+      document.getElementById("btnExportTc7dCsv")?.addEventListener("click", () => {
+        if (!wk7?.days) return;
+        const lines = ["hari,sesi,jam,sm,mp,au,bus,kb,total_kend,total_smp,koridor_terpadu_kend,utara_kend,selatan_kend,timur_kend,underpass_kend,kecepatan_kmj,indeks_ci,status_sumber"];
+        const srcTag = isPrimaryTc ? "DATA_HASIL_SURVEI_PRIMER" : "HASIL_ANALISIS_TERKALIBRASI_SSOT";
+        for (const dk of dayKeys) {
+          const dObj = wk7.days[dk];
+          if (!dObj) continue;
+          for (const sMeta of wk7.sessions_meta || []) {
+            const ses = dObj.sessions?.[sMeta.id];
+            for (const sl of ses?.slots || []) {
+              lines.push(`${dk},${sMeta.id},${sl.jam},${sl.sm},${sl.mp},${sl.au},${sl.bus},${sl.kb},${sl.total_kend},${sl.total_smp},${sl.koridor_terpadu_kend},${sl.utara_kend},${sl.selatan_kend},${sl.timur_kend},${sl.underpass_kend},${sl.avg_speed_kmj},${sl.avg_ci},${sl.isPrimarySlot ? "DATA_HASIL_SURVEI_PRIMER" : srcTag}`);
+            }
+          }
+        }
+        const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `Traffic_Counting_7Hari_3Sesi_Margonda_Siliwangi_${isPrimaryTc ? "Survei_Primer" : "Hasil_Analisis_SSOT"}.csv`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      });
+      document.getElementById("btnImportTc7dCsv")?.addEventListener("click", () => {
+        document.getElementById("inpImportTc7dCsv")?.click();
+      });
+      document.getElementById("inpImportTc7dCsv")?.addEventListener("change", async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const txt = await file.text();
+        const res = window.SIM3D.App?.importPrimaryTc7dCsv?.(txt, file.name);
+        if (res && !res.ok) alert(res.message);
+        renderTabContent();
+      });
+      document.getElementById("btnResetTc7d")?.addEventListener("click", () => {
+        window.SIM3D.App?.resetPrimaryTc7d?.();
+        renderTabContent();
+      });
     }
     window.SIM3D.Glossary?.decorate?.(body);
   }
 
   function setActiveTab(tabId, focusTab = false) {
     activeTab = tabId;
-    const tabs = Array.from(document.querySelectorAll(".dash-tab"));
+    const tabs = Array.from(document.querySelectorAll(".drawer-tabs .dash-tab"));
     tabs.forEach((btn) => {
       const on = btn.dataset.tab === tabId;
       btn.classList.toggle("active", on);
@@ -689,7 +1537,7 @@
       setTimeout(renderTabContent, 320);
     });
 
-    const tabs = Array.from(document.querySelectorAll(".dash-tab"));
+    const tabs = Array.from(document.querySelectorAll(".drawer-tabs .dash-tab"));
     tabs.forEach((tab, idx) => {
       tab.addEventListener("click", () => setActiveTab(tab.dataset.tab));
       // Accessible keyboard navigation (ArrowLeft / ArrowRight / Home / End)

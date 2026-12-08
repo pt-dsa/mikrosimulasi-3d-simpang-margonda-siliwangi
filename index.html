@@ -246,6 +246,70 @@
           <label class="toggle-row"><input type="checkbox" id="chkBuildings" checked /><span>Bangunan 3D</span></label>
           <label class="toggle-row"><input type="checkbox" id="chkKrl" checked /><span>Kereta KRL Commuter Line</span></label>
           <label class="toggle-row"><input type="checkbox" id="chkHeatmap" checked /><span>Indikator Antrean &amp; Zona Merge</span></label>
+          <label class="toggle-row"><input type="checkbox" id="chkGmapsTraffic" checked /><span>Pola Kemacetan (Hasil Survei)</span></label>
+        </div>
+
+        <div class="panel-section" id="gmapsTrafficPanel">
+          <div class="sec-head">
+            <h2>Pola Kemacetan &amp; TC 7 Hari</h2>
+            <button type="button" class="info-btn" data-metric-key="tc_7hari_method" data-tip-refs="pkji2023,pedomanFs2026,pm96,karlina,suardika" aria-label="Metodologi Pola Kemacetan dan Traffic Counting 7 Hari">i</button>
+          </div>
+          <div class="gmaps-card" id="gmapsTrafficCard">
+            <div class="gmaps-ctrl-row">
+              <select id="selGmapsProfile" aria-label="Pilih Profil Hasil Survei Lalu Lintas">
+                <option value="peak_observed" selected>Puncak Aktual</option>
+                <option value="weekday">Hari Kerja</option>
+                <option value="weekend">Akhir Pekan</option>
+              </select>
+              <select id="selGmapsMode" aria-label="Pilih Mode Tampilan Layer Kemacetan">
+                <option value="scenario" selected>Hasil Analisis ALT</option>
+                <option value="observed">Hasil Survei</option>
+              </select>
+            </div>
+            <div class="gmaps-ctrl-row gmaps-tc-row">
+              <select id="selGmapsDay" aria-label="Pilih Hari Traffic Counting 7 Hari">
+                <option value="all" selected>7 Hari (Rata2)</option>
+                <option value="senin">Senin</option>
+                <option value="selasa">Selasa</option>
+                <option value="rabu">Rabu</option>
+                <option value="kamis">Kamis</option>
+                <option value="jumat">Jumat</option>
+                <option value="sabtu">Sabtu</option>
+                <option value="minggu">Minggu</option>
+              </select>
+              <select id="selGmapsSession" aria-label="Pilih Sesi Jam Sibuk Traffic Counting">
+                <option value="all" selected>Semua 24J</option>
+                <option value="pagi">Pagi 06-09</option>
+                <option value="siang">Siang 11-14</option>
+                <option value="sore">Sore 16-19</option>
+              </select>
+            </div>
+            <div class="gmaps-hour-head">
+              <span>Jam Timeseries: <strong id="lblGmapsHour">17:00 WIB</strong></span>
+              <button type="button" id="btnGmapsSweep" class="btn-mini-link" title="Putar animasi timeseries 06:00-22:00">Putar 24J</button>
+            </div>
+            <input type="range" id="rngTrafficHour" class="gmaps-hour-slider" min="0" max="23" step="1" value="17" aria-label="Pilih Jam Timeseries Pola Kemacetan" aria-valuetext="17:00 WIB" />
+            <div class="gmaps-kpi-line">
+              <span id="lblGmapsAvgSpd">Kecepatan: -</span>
+              <span id="lblGmapsAvgCi">Indeks CI: -</span>
+            </div>
+            <div class="gmaps-tc-vol-line">
+              <span class="metric-tip" tabindex="0" data-metric-key="tc_7hari_method" id="lblGmapsTcVol">TC: -</span>
+              <span class="tc-src-mini" id="lblGmapsTcStatus">Terkalibrasi SSOT</span>
+            </div>
+            <div class="gmaps-legend-bar" aria-label="Legenda Warna Tingkat Kemacetan Koridor">
+              <span>Cepat</span>
+              <i class="gm-sw lvl1" title="Lancar (Hijau)"></i>
+              <i class="gm-sw lvl2" title="Ramai (Kuning-Oranye)"></i>
+              <i class="gm-sw lvl3" title="Padat (Merah)"></i>
+              <i class="gm-sw lvl4" title="Macet Parah (Merah Tua)"></i>
+              <span>Pelan</span>
+            </div>
+            <div class="gmaps-foot-actions">
+              <button type="button" id="btnOpenTimeseriesTab" class="btn-mini-link">Rekap 24J &amp; TC 7H</button>
+              <a href="https://www.google.com/maps/@-6.3991,106.8198,17z/data=!5m1!1e1" target="_blank" rel="noopener noreferrer" class="gmaps-ext-link" title="Buka peta referensi kondisi lalu lintas eksisting koridor">Peta Kondisi Lalu Lintas Eksisting &#8599;</a>
+            </div>
+          </div>
         </div>
 
         <div class="panel-section" id="disasterPanel">
@@ -522,7 +586,7 @@
     </main>
   </div>
 
-  <!-- Animated Slide-Up / Slide-Right Mini Dashboard Drawer (5 Tabs) -->
+  <!-- Animated Slide-Up / Slide-Right Mini Dashboard Drawer (6 Tabs) -->
   <section
     id="dashboardDrawer"
     class="dashboard-drawer"
@@ -533,7 +597,7 @@
       <div class="drawer-title-group">
         <div class="drawer-grip" aria-hidden="true"></div>
         <h2>Mini Dashboard Analitik: Simpang Jl. Margonda Raya - Jl. Siliwangi (2026-2046 / +20 Thn)</h2>
-        <button type="button" class="info-btn" data-tip-title="Mini Dashboard Terintegrasi" data-tip="Menyajikan kinerja APILL 3 kaki & titik merge Underpass, proyeksi 20 tahun (2026-2046), 6 ruas & hambatan samping, ekonomi 20 tahun & uji sensitivitas, serta MCA & spesifikasi PTV VISSIM secara dinamis dari SSOT." data-tip-refs="pedomanFs2026,pkji2023,pdt19,ptvVissim" aria-label="Info Mini Dashboard">i</button>
+        <button type="button" class="info-btn" data-tip-title="Mini Dashboard Terintegrasi" data-tip="Menyajikan kinerja APILL 3 kaki & titik merge Underpass, proyeksi 20 tahun (2026-2046), 6 ruas & hambatan samping, ekonomi 20 tahun & uji sensitivitas, MCA & spesifikasi PTV VISSIM, serta pola kemacetan 24 jam & rekap Traffic Counting 7 hari secara dinamis dari SSOT." data-tip-refs="pedomanFs2026,pkji2023,pdt19,ptvVissim" aria-label="Info Mini Dashboard">i</button>
       </div>
       <div class="drawer-controls">
         <button type="button" id="btnDrawerDock" class="btn btn-neu btn-sm" title="Ubah posisi drawer (Bawah / Kanan)">Mode Samping</button>
@@ -548,6 +612,7 @@
       <button type="button" class="dash-tab" data-tab="hambatan_ruas" role="tab" aria-selected="false">Hambatan &amp; Ruas</button>
       <button type="button" class="dash-tab" data-tab="ekonomi" role="tab" aria-selected="false">Ekonomi &amp; Sensitivitas</button>
       <button type="button" class="dash-tab" data-tab="mca_vissim" role="tab" aria-selected="false">MCA &amp; PTV Vissim</button>
+      <button type="button" class="dash-tab" data-tab="kemacetan" role="tab" aria-selected="false">Pola Kemacetan</button>
     </div>
 
     <div class="drawer-body" id="dashboardBody" role="tabpanel" tabindex="0"></div>
