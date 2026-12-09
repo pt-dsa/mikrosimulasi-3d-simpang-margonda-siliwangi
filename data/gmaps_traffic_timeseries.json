@@ -2,8 +2,8 @@
   "meta": {
     "judul": "Rekap Hasil Survei & Analisis Pola Kemacetan Timeseries 24 Jam Koridor",
     "koridor": "Jl. Margonda Raya - Jl. Siliwangi - Jl. Raya Kartini & Underpass Dewi Sartika, Kota Depok",
-    "tanggal_audit": "2026-12-08",
-    "metode": "Hasil survei pengamatan kondisi lalu lintas koridor (puncak aktual & 21 sesi pengamatan 7 hari Senin-Minggu pada 3 sesi jam sibuk Pagi/Siang/Sore) yang dikalibrasi 100% terhadap Basis Data SSOT (Hash 81019d01148b. LHR Simpang 3 74.770 kend/hari. Puncak 5.460 + 3.180 Underpass = 8.640 kend/jam).",
+    "tanggal_audit": "2026-12-09",
+    "metode": "Bagian 1: Observasi Typical Traffic & Direction (9 Des 2026) 7 hari x 3 sesi (07:30, 12:35, 17:25 WIB) dan pengukuran 6 rute A->B (1,1-1,6 km). Bagian 2: Estimasi profil volume 5 golongan dari Analisis Database Kajian (Hash 81019d01148b).",
     "gmaps_live_url": "https://www.google.com/maps/@-6.3991,106.8198,17z/data=!5m1!1e1",
     "legend": [
       {
@@ -30,7 +30,8 @@
         "color": "#7f1d1d",
         "ciRange": "> 2,60"
       }
-    ]
+    ],
+    "tanggal_observasi_label": "9 Des 2026"
   },
   "scenario_improvement_factors": {
     "alt0": {
@@ -162,9 +163,9 @@
   ],
   "profiles": {
     "peak_observed": {
-      "label": "Puncak Aktual (Hasil Survei & Kalibrasi SSOT 2026)",
+      "label": "Puncak Aktual (Observasi Typical Traffic & Direction · 9 Des 2026)",
       "short": "Puncak Aktual",
-      "note": "Hasil survei pengamatan kondisi lalu lintas koridor Jl. Margonda Raya - Jl. Siliwangi - Jl. Kartini & Underpass Dewi Sartika terkalibrasi penuh terhadap Basis Data SSOT (Puncak Sore 17:00 = 5.460 kend/j Simpang 3 + 3.180 kend/j Underpass = 8.640 kend/j; LHR Simpang 3 = 74.770 kend/hari).",
+      "note": "Berbasis Observasi Typical Traffic & Direction (9 Des 2026); simulasi ALT-2 menggunakan faktor peningkatan kapasitas Database Kajian.",
       "hourly": [
         {
           "hour": 0,
@@ -525,57 +526,57 @@
           "label": "06:00",
           "periode": "Puncak Pagi",
           "ssotKend": 3920,
-          "avgSpeedKmh": 27.1,
-          "avgCi": 1.78,
-          "maxLvl": 3,
+          "avgSpeedKmh": 20.9,
+          "avgCi": 1.24,
+          "maxLvl": 2,
           "segments": {
             "margonda_utara_sb": {
               "lvl": 2,
-              "sev": 2.49,
-              "spdKmh": 26.3,
-              "ci": 1.84
+              "sev": 1.31,
+              "spdKmh": 24.5,
+              "ci": 1.31
             },
             "margonda_utara_nb": {
-              "lvl": 3,
-              "sev": 2.6,
-              "spdKmh": 25.0,
-              "ci": 1.94
+              "lvl": 1,
+              "sev": 1.21,
+              "spdKmh": 15.9,
+              "ci": 1.21
             },
             "kartini_selatan_nb": {
-              "lvl": 3,
-              "sev": 2.71,
-              "spdKmh": 24.3,
-              "ci": 2.05
+              "lvl": 1,
+              "sev": 1.22,
+              "spdKmh": 15.8,
+              "ci": 1.22
             },
             "kartini_selatan_sb": {
-              "lvl": 1,
-              "sev": 1.41,
-              "spdKmh": 39.8,
-              "ci": 1.25
+              "lvl": 2,
+              "sev": 1.32,
+              "spdKmh": 24.2,
+              "ci": 1.32
             },
             "siliwangi_mulut_wb": {
-              "lvl": 3,
-              "sev": 2.8,
-              "spdKmh": 20.8,
-              "ci": 2.14
+              "lvl": 2,
+              "sev": 1.36,
+              "spdKmh": 19.1,
+              "ci": 1.36
             },
             "siliwangi_mulut_eb": {
               "lvl": 1,
-              "sev": 1.61,
-              "spdKmh": 33.5,
-              "ci": 1.33
+              "sev": 1.24,
+              "spdKmh": 21.0,
+              "ci": 1.24
             },
             "siliwangi_timur_2tt": {
-              "lvl": 2,
-              "sev": 2.24,
-              "spdKmh": 21.5,
-              "ci": 1.66
+              "lvl": 1,
+              "sev": 1.25,
+              "spdKmh": 20.8,
+              "ci": 1.25
             },
             "underpass_merge_nb": {
-              "lvl": 3,
-              "sev": 2.71,
-              "spdKmh": 25.9,
-              "ci": 2.04
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 26.0,
+              "ci": 1.0
             }
           }
         },
@@ -584,57 +585,57 @@
           "label": "07:00",
           "periode": "Puncak Pagi",
           "ssotKend": 5080,
-          "avgSpeedKmh": 17.7,
-          "avgCi": 3.12,
-          "maxLvl": 4,
+          "avgSpeedKmh": 19.6,
+          "avgCi": 1.33,
+          "maxLvl": 2,
           "segments": {
             "margonda_utara_sb": {
-              "lvl": 4,
-              "sev": 3.41,
-              "spdKmh": 15.6,
-              "ci": 3.1
+              "lvl": 2,
+              "sev": 1.43,
+              "spdKmh": 22.5,
+              "ci": 1.43
             },
             "margonda_utara_nb": {
-              "lvl": 4,
-              "sev": 3.57,
-              "spdKmh": 13.7,
-              "ci": 3.53
+              "lvl": 2,
+              "sev": 1.29,
+              "spdKmh": 14.9,
+              "ci": 1.29
             },
             "kartini_selatan_nb": {
-              "lvl": 4,
-              "sev": 3.73,
-              "spdKmh": 12.2,
-              "ci": 4.07
+              "lvl": 2,
+              "sev": 1.3,
+              "spdKmh": 14.8,
+              "ci": 1.3
             },
             "kartini_selatan_sb": {
               "lvl": 2,
-              "sev": 1.81,
-              "spdKmh": 35.1,
-              "ci": 1.42
+              "sev": 1.45,
+              "spdKmh": 22.1,
+              "ci": 1.45
             },
             "siliwangi_mulut_wb": {
-              "lvl": 4,
-              "sev": 3.86,
-              "spdKmh": 9.5,
-              "ci": 4.68
+              "lvl": 2,
+              "sev": 1.5,
+              "spdKmh": 17.3,
+              "ci": 1.5
             },
             "siliwangi_mulut_eb": {
               "lvl": 2,
-              "sev": 2.11,
-              "spdKmh": 28.2,
-              "ci": 1.58
+              "sev": 1.33,
+              "spdKmh": 19.5,
+              "ci": 1.33
             },
             "siliwangi_timur_2tt": {
-              "lvl": 3,
-              "sev": 3.05,
-              "spdKmh": 14.6,
-              "ci": 2.45
+              "lvl": 2,
+              "sev": 1.35,
+              "spdKmh": 19.3,
+              "ci": 1.35
             },
             "underpass_merge_nb": {
-              "lvl": 4,
-              "sev": 3.74,
-              "spdKmh": 12.8,
-              "ci": 4.12
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 26.0,
+              "ci": 1.0
             }
           }
         },
@@ -643,57 +644,57 @@
           "label": "08:00",
           "periode": "Puncak Pagi",
           "ssotKend": 4760,
-          "avgSpeedKmh": 20.4,
-          "avgCi": 2.54,
-          "maxLvl": 4,
+          "avgSpeedKmh": 20.9,
+          "avgCi": 1.24,
+          "maxLvl": 2,
           "segments": {
             "margonda_utara_sb": {
-              "lvl": 3,
-              "sev": 3.15,
-              "spdKmh": 18.6,
-              "ci": 2.6
+              "lvl": 2,
+              "sev": 1.31,
+              "spdKmh": 24.5,
+              "ci": 1.31
             },
             "margonda_utara_nb": {
-              "lvl": 3,
-              "sev": 3.29,
-              "spdKmh": 17.0,
-              "ci": 2.85
+              "lvl": 1,
+              "sev": 1.21,
+              "spdKmh": 15.9,
+              "ci": 1.21
             },
             "kartini_selatan_nb": {
-              "lvl": 4,
-              "sev": 3.44,
-              "spdKmh": 15.6,
-              "ci": 3.19
+              "lvl": 1,
+              "sev": 1.22,
+              "spdKmh": 15.8,
+              "ci": 1.22
             },
             "kartini_selatan_sb": {
               "lvl": 2,
-              "sev": 1.69,
-              "spdKmh": 36.5,
-              "ci": 1.36
+              "sev": 1.32,
+              "spdKmh": 24.2,
+              "ci": 1.32
             },
             "siliwangi_mulut_wb": {
-              "lvl": 4,
-              "sev": 3.56,
-              "spdKmh": 12.7,
-              "ci": 3.5
+              "lvl": 2,
+              "sev": 1.36,
+              "spdKmh": 19.1,
+              "ci": 1.36
             },
             "siliwangi_mulut_eb": {
-              "lvl": 2,
-              "sev": 1.97,
-              "spdKmh": 29.7,
-              "ci": 1.5
+              "lvl": 1,
+              "sev": 1.24,
+              "spdKmh": 21.0,
+              "ci": 1.24
             },
             "siliwangi_timur_2tt": {
-              "lvl": 3,
-              "sev": 2.81,
-              "spdKmh": 16.6,
-              "ci": 2.15
+              "lvl": 1,
+              "sev": 1.25,
+              "spdKmh": 20.8,
+              "ci": 1.25
             },
             "underpass_merge_nb": {
-              "lvl": 4,
-              "sev": 3.44,
-              "spdKmh": 16.6,
-              "ci": 3.18
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 26.0,
+              "ci": 1.0
             }
           }
         },
@@ -820,57 +821,57 @@
           "label": "11:00",
           "periode": "Siang",
           "ssotKend": 3760,
-          "avgSpeedKmh": 31.7,
-          "avgCi": 1.48,
+          "avgSpeedKmh": 20.1,
+          "avgCi": 1.28,
           "maxLvl": 2,
           "segments": {
             "margonda_utara_sb": {
               "lvl": 2,
-              "sev": 2.12,
-              "spdKmh": 30.6,
-              "ci": 1.58
+              "sev": 1.31,
+              "spdKmh": 24.5,
+              "ci": 1.31
             },
             "margonda_utara_nb": {
-              "lvl": 2,
-              "sev": 1.99,
-              "spdKmh": 32.1,
-              "ci": 1.51
+              "lvl": 1,
+              "sev": 1.14,
+              "spdKmh": 16.9,
+              "ci": 1.14
             },
             "kartini_selatan_nb": {
-              "lvl": 2,
-              "sev": 2.03,
-              "spdKmh": 32.4,
-              "ci": 1.53
+              "lvl": 1,
+              "sev": 1.14,
+              "spdKmh": 16.8,
+              "ci": 1.14
             },
             "kartini_selatan_sb": {
-              "lvl": 1,
-              "sev": 1.44,
-              "spdKmh": 39.5,
-              "ci": 1.26
+              "lvl": 2,
+              "sev": 1.32,
+              "spdKmh": 24.2,
+              "ci": 1.32
             },
             "siliwangi_mulut_wb": {
               "lvl": 2,
-              "sev": 2.16,
-              "spdKmh": 27.7,
-              "ci": 1.61
+              "sev": 1.36,
+              "spdKmh": 19.1,
+              "ci": 1.36
             },
             "siliwangi_mulut_eb": {
-              "lvl": 1,
-              "sev": 1.61,
-              "spdKmh": 33.5,
-              "ci": 1.33
+              "lvl": 2,
+              "sev": 1.36,
+              "spdKmh": 19.1,
+              "ci": 1.36
             },
             "siliwangi_timur_2tt": {
               "lvl": 2,
-              "sev": 1.95,
-              "spdKmh": 24.0,
-              "ci": 1.49
+              "sev": 1.38,
+              "spdKmh": 18.9,
+              "ci": 1.38
             },
             "underpass_merge_nb": {
-              "lvl": 2,
-              "sev": 2.07,
-              "spdKmh": 34.0,
-              "ci": 1.55
+              "lvl": 1,
+              "sev": 1.24,
+              "spdKmh": 21.0,
+              "ci": 1.24
             }
           }
         },
@@ -879,57 +880,57 @@
           "label": "12:00",
           "periode": "Siang",
           "ssotKend": 4020,
-          "avgSpeedKmh": 30.1,
-          "avgCi": 1.57,
+          "avgSpeedKmh": 18.5,
+          "avgCi": 1.38,
           "maxLvl": 2,
           "segments": {
             "margonda_utara_sb": {
               "lvl": 2,
-              "sev": 2.28,
-              "spdKmh": 28.7,
-              "ci": 1.69
+              "sev": 1.48,
+              "spdKmh": 21.7,
+              "ci": 1.48
             },
             "margonda_utara_nb": {
-              "lvl": 2,
-              "sev": 2.15,
-              "spdKmh": 30.2,
-              "ci": 1.6
+              "lvl": 1,
+              "sev": 1.19,
+              "spdKmh": 16.1,
+              "ci": 1.19
             },
             "kartini_selatan_nb": {
-              "lvl": 2,
-              "sev": 2.19,
-              "spdKmh": 30.5,
-              "ci": 1.63
+              "lvl": 1,
+              "sev": 1.19,
+              "spdKmh": 16.1,
+              "ci": 1.19
             },
             "kartini_selatan_sb": {
-              "lvl": 1,
-              "sev": 1.53,
-              "spdKmh": 38.4,
-              "ci": 1.29
+              "lvl": 2,
+              "sev": 1.48,
+              "spdKmh": 21.7,
+              "ci": 1.48
             },
             "siliwangi_mulut_wb": {
               "lvl": 2,
-              "sev": 2.33,
-              "spdKmh": 25.8,
-              "ci": 1.72
+              "sev": 1.48,
+              "spdKmh": 17.6,
+              "ci": 1.48
             },
             "siliwangi_mulut_eb": {
               "lvl": 2,
-              "sev": 1.72,
-              "spdKmh": 32.4,
-              "ci": 1.37
+              "sev": 1.48,
+              "spdKmh": 17.6,
+              "ci": 1.48
             },
             "siliwangi_timur_2tt": {
               "lvl": 2,
-              "sev": 2.1,
-              "spdKmh": 22.7,
-              "ci": 1.57
+              "sev": 1.48,
+              "spdKmh": 17.6,
+              "ci": 1.48
             },
             "underpass_merge_nb": {
               "lvl": 2,
-              "sev": 2.24,
-              "spdKmh": 31.8,
-              "ci": 1.66
+              "sev": 1.31,
+              "spdKmh": 19.8,
+              "ci": 1.31
             }
           }
         },
@@ -938,57 +939,57 @@
           "label": "13:00",
           "periode": "Siang",
           "ssotKend": 3890,
-          "avgSpeedKmh": 30.9,
-          "avgCi": 1.52,
+          "avgSpeedKmh": 20.1,
+          "avgCi": 1.28,
           "maxLvl": 2,
           "segments": {
             "margonda_utara_sb": {
               "lvl": 2,
-              "sev": 2.2,
-              "spdKmh": 29.6,
-              "ci": 1.64
+              "sev": 1.34,
+              "spdKmh": 23.8,
+              "ci": 1.34
             },
             "margonda_utara_nb": {
-              "lvl": 2,
-              "sev": 2.07,
-              "spdKmh": 31.1,
-              "ci": 1.56
+              "lvl": 1,
+              "sev": 1.14,
+              "spdKmh": 16.9,
+              "ci": 1.14
             },
             "kartini_selatan_nb": {
-              "lvl": 2,
-              "sev": 2.11,
-              "spdKmh": 31.5,
-              "ci": 1.58
+              "lvl": 1,
+              "sev": 1.14,
+              "spdKmh": 16.9,
+              "ci": 1.14
             },
             "kartini_selatan_sb": {
-              "lvl": 1,
-              "sev": 1.48,
-              "spdKmh": 39.0,
-              "ci": 1.27
+              "lvl": 2,
+              "sev": 1.34,
+              "spdKmh": 23.8,
+              "ci": 1.34
             },
             "siliwangi_mulut_wb": {
               "lvl": 2,
-              "sev": 2.24,
-              "spdKmh": 26.8,
-              "ci": 1.66
+              "sev": 1.34,
+              "spdKmh": 19.4,
+              "ci": 1.34
             },
             "siliwangi_mulut_eb": {
               "lvl": 2,
-              "sev": 1.66,
-              "spdKmh": 33.0,
-              "ci": 1.35
+              "sev": 1.34,
+              "spdKmh": 19.4,
+              "ci": 1.34
             },
             "siliwangi_timur_2tt": {
               "lvl": 2,
-              "sev": 2.03,
-              "spdKmh": 23.3,
-              "ci": 1.53
+              "sev": 1.34,
+              "spdKmh": 19.4,
+              "ci": 1.34
             },
             "underpass_merge_nb": {
-              "lvl": 2,
-              "sev": 2.15,
-              "spdKmh": 32.9,
-              "ci": 1.6
+              "lvl": 1,
+              "sev": 1.23,
+              "spdKmh": 21.2,
+              "ci": 1.23
             }
           }
         },
@@ -1115,57 +1116,57 @@
           "label": "16:00",
           "periode": "Puncak Sore",
           "ssotKend": 5140,
-          "avgSpeedKmh": 16.0,
-          "avgCi": 3.34,
+          "avgSpeedKmh": 16.7,
+          "avgCi": 1.61,
           "maxLvl": 4,
           "segments": {
             "margonda_utara_sb": {
-              "lvl": 4,
-              "sev": 3.95,
-              "spdKmh": 9.3,
-              "ci": 5.2
+              "lvl": 3,
+              "sev": 2.0,
+              "spdKmh": 16.0,
+              "ci": 2.0
             },
             "margonda_utara_nb": {
-              "lvl": 3,
-              "sev": 3.31,
-              "spdKmh": 16.7,
-              "ci": 2.9
+              "lvl": 1,
+              "sev": 1.21,
+              "spdKmh": 15.9,
+              "ci": 1.21
             },
             "kartini_selatan_nb": {
-              "lvl": 3,
-              "sev": 3.23,
-              "spdKmh": 18.1,
-              "ci": 2.75
+              "lvl": 1,
+              "sev": 1.22,
+              "spdKmh": 15.8,
+              "ci": 1.22
             },
             "kartini_selatan_sb": {
-              "lvl": 2,
-              "sev": 2.34,
-              "spdKmh": 28.7,
-              "ci": 1.73
+              "lvl": 4,
+              "sev": 2.81,
+              "spdKmh": 11.4,
+              "ci": 2.81
             },
             "siliwangi_mulut_wb": {
-              "lvl": 4,
-              "sev": 3.88,
-              "spdKmh": 9.3,
-              "ci": 4.78
+              "lvl": 2,
+              "sev": 1.36,
+              "spdKmh": 19.1,
+              "ci": 1.36
             },
             "siliwangi_mulut_eb": {
-              "lvl": 3,
-              "sev": 2.7,
-              "spdKmh": 21.9,
-              "ci": 2.03
+              "lvl": 2,
+              "sev": 1.48,
+              "spdKmh": 17.5,
+              "ci": 1.48
             },
             "siliwangi_timur_2tt": {
-              "lvl": 4,
-              "sev": 3.5,
-              "spdKmh": 10.7,
-              "ci": 3.34
+              "lvl": 2,
+              "sev": 1.55,
+              "spdKmh": 16.7,
+              "ci": 1.55
             },
             "underpass_merge_nb": {
-              "lvl": 4,
-              "sev": 3.71,
-              "spdKmh": 13.2,
-              "ci": 4.0
+              "lvl": 1,
+              "sev": 1.24,
+              "spdKmh": 21.0,
+              "ci": 1.24
             }
           }
         },
@@ -1174,57 +1175,57 @@
           "label": "17:00",
           "periode": "Puncak Sore",
           "ssotKend": 5460,
-          "avgSpeedKmh": 13.9,
-          "avgCi": 3.87,
+          "avgSpeedKmh": 14.9,
+          "avgCi": 1.85,
           "maxLvl": 4,
           "segments": {
             "margonda_utara_sb": {
-              "lvl": 4,
-              "sev": 3.95,
-              "spdKmh": 9.3,
-              "ci": 5.2
+              "lvl": 3,
+              "sev": 2.39,
+              "spdKmh": 13.4,
+              "ci": 2.39
             },
             "margonda_utara_nb": {
-              "lvl": 4,
-              "sev": 3.57,
-              "spdKmh": 13.7,
-              "ci": 3.53
+              "lvl": 2,
+              "sev": 1.29,
+              "spdKmh": 14.9,
+              "ci": 1.29
             },
             "kartini_selatan_nb": {
-              "lvl": 4,
-              "sev": 3.49,
-              "spdKmh": 15.0,
-              "ci": 3.31
+              "lvl": 2,
+              "sev": 1.3,
+              "spdKmh": 14.8,
+              "ci": 1.3
             },
             "kartini_selatan_sb": {
-              "lvl": 3,
-              "sev": 2.51,
-              "spdKmh": 26.7,
-              "ci": 1.86
+              "lvl": 4,
+              "sev": 3.52,
+              "spdKmh": 9.1,
+              "ci": 3.52
             },
             "siliwangi_mulut_wb": {
-              "lvl": 4,
-              "sev": 3.95,
-              "spdKmh": 8.5,
-              "ci": 5.24
+              "lvl": 2,
+              "sev": 1.5,
+              "spdKmh": 17.3,
+              "ci": 1.5
             },
             "siliwangi_mulut_eb": {
-              "lvl": 3,
-              "sev": 2.9,
-              "spdKmh": 19.8,
-              "ci": 2.25
+              "lvl": 2,
+              "sev": 1.67,
+              "spdKmh": 15.6,
+              "ci": 1.67
             },
             "siliwangi_timur_2tt": {
-              "lvl": 4,
-              "sev": 3.78,
-              "spdKmh": 8.3,
-              "ci": 4.3
+              "lvl": 3,
+              "sev": 1.77,
+              "spdKmh": 14.7,
+              "ci": 1.77
             },
             "underpass_merge_nb": {
-              "lvl": 4,
-              "sev": 3.95,
-              "spdKmh": 10.1,
-              "ci": 5.23
+              "lvl": 2,
+              "sev": 1.33,
+              "spdKmh": 19.5,
+              "ci": 1.33
             }
           }
         },
@@ -1233,57 +1234,57 @@
           "label": "18:00",
           "periode": "Puncak Sore",
           "ssotKend": 5190,
-          "avgSpeedKmh": 15.6,
-          "avgCi": 3.44,
+          "avgSpeedKmh": 16.7,
+          "avgCi": 1.61,
           "maxLvl": 4,
           "segments": {
             "margonda_utara_sb": {
-              "lvl": 4,
-              "sev": 3.95,
-              "spdKmh": 9.3,
-              "ci": 5.2
+              "lvl": 3,
+              "sev": 2.0,
+              "spdKmh": 16.0,
+              "ci": 2.0
             },
             "margonda_utara_nb": {
-              "lvl": 4,
-              "sev": 3.35,
-              "spdKmh": 16.3,
-              "ci": 2.97
+              "lvl": 1,
+              "sev": 1.21,
+              "spdKmh": 15.9,
+              "ci": 1.21
             },
             "kartini_selatan_nb": {
-              "lvl": 3,
-              "sev": 3.27,
-              "spdKmh": 17.7,
-              "ci": 2.81
+              "lvl": 1,
+              "sev": 1.22,
+              "spdKmh": 15.8,
+              "ci": 1.22
             },
             "kartini_selatan_sb": {
-              "lvl": 2,
-              "sev": 2.36,
-              "spdKmh": 28.5,
-              "ci": 1.74
+              "lvl": 4,
+              "sev": 2.81,
+              "spdKmh": 11.4,
+              "ci": 2.81
             },
             "siliwangi_mulut_wb": {
-              "lvl": 4,
-              "sev": 3.93,
-              "spdKmh": 8.8,
-              "ci": 5.06
+              "lvl": 2,
+              "sev": 1.36,
+              "spdKmh": 19.1,
+              "ci": 1.36
             },
             "siliwangi_mulut_eb": {
-              "lvl": 3,
-              "sev": 2.73,
-              "spdKmh": 21.6,
-              "ci": 2.06
+              "lvl": 2,
+              "sev": 1.48,
+              "spdKmh": 17.5,
+              "ci": 1.48
             },
             "siliwangi_timur_2tt": {
-              "lvl": 4,
-              "sev": 3.54,
-              "spdKmh": 10.4,
-              "ci": 3.43
+              "lvl": 2,
+              "sev": 1.55,
+              "spdKmh": 16.7,
+              "ci": 1.55
             },
             "underpass_merge_nb": {
-              "lvl": 4,
-              "sev": 3.76,
-              "spdKmh": 12.5,
-              "ci": 4.22
+              "lvl": 1,
+              "sev": 1.24,
+              "spdKmh": 21.0,
+              "ci": 1.24
             }
           }
         },
@@ -1585,9 +1586,9 @@
       ]
     },
     "weekday": {
-      "label": "Rata-rata Hari Kerja (Senin - Jumat)",
+      "label": "Hari Kerja (Observasi Typical Traffic & Direction · Sen-Jum)",
       "short": "Hari Kerja",
-      "note": "Profil rata-rata Senin-Jumat menunjukkan lonjakan komuter pagi (06:00-09:00 WIB) pada Kartini NB, Underpass Dewi Sartika, & Siliwangi WB, serta puncak sore (16:00-19:00 WIB) di Margonda SB dan Zona Merge.",
+      "note": "Profil hari kerja berbasis Observasi Typical Traffic & Direction (9 Des 2026); puncak kemacetan aktual pada Jl. Kartini SB (7-14 mnt / 9,1 km/j) & Siliwangi EB sore.",
       "hourly": [
         {
           "hour": 0,
@@ -1948,57 +1949,57 @@
           "label": "06:00",
           "periode": "Puncak Pagi",
           "ssotKend": 4140,
-          "avgSpeedKmh": 25.5,
-          "avgCi": 1.92,
-          "maxLvl": 3,
+          "avgSpeedKmh": 20.9,
+          "avgCi": 1.24,
+          "maxLvl": 2,
           "segments": {
             "margonda_utara_sb": {
-              "lvl": 3,
-              "sev": 2.66,
-              "spdKmh": 24.3,
-              "ci": 1.99
+              "lvl": 2,
+              "sev": 1.31,
+              "spdKmh": 24.5,
+              "ci": 1.31
             },
             "margonda_utara_nb": {
-              "lvl": 3,
-              "sev": 2.77,
-              "spdKmh": 23.0,
-              "ci": 2.1
+              "lvl": 1,
+              "sev": 1.21,
+              "spdKmh": 15.9,
+              "ci": 1.21
             },
             "kartini_selatan_nb": {
-              "lvl": 3,
-              "sev": 2.89,
-              "spdKmh": 22.2,
-              "ci": 2.24
+              "lvl": 1,
+              "sev": 1.22,
+              "spdKmh": 15.8,
+              "ci": 1.22
             },
             "kartini_selatan_sb": {
-              "lvl": 1,
-              "sev": 1.48,
-              "spdKmh": 39.0,
-              "ci": 1.27
+              "lvl": 2,
+              "sev": 1.32,
+              "spdKmh": 24.2,
+              "ci": 1.32
             },
             "siliwangi_mulut_wb": {
-              "lvl": 3,
-              "sev": 2.99,
-              "spdKmh": 18.8,
-              "ci": 2.37
+              "lvl": 2,
+              "sev": 1.36,
+              "spdKmh": 19.1,
+              "ci": 1.36
             },
             "siliwangi_mulut_eb": {
-              "lvl": 2,
-              "sev": 1.7,
-              "spdKmh": 32.6,
-              "ci": 1.37
+              "lvl": 1,
+              "sev": 1.24,
+              "spdKmh": 21.0,
+              "ci": 1.24
             },
             "siliwangi_timur_2tt": {
-              "lvl": 2,
-              "sev": 2.38,
-              "spdKmh": 20.3,
-              "ci": 1.76
+              "lvl": 1,
+              "sev": 1.25,
+              "spdKmh": 20.8,
+              "ci": 1.25
             },
             "underpass_merge_nb": {
-              "lvl": 3,
-              "sev": 2.9,
-              "spdKmh": 23.4,
-              "ci": 2.26
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 26.0,
+              "ci": 1.0
             }
           }
         },
@@ -2007,57 +2008,57 @@
           "label": "07:00",
           "periode": "Puncak Pagi",
           "ssotKend": 5364,
-          "avgSpeedKmh": 15.6,
-          "avgCi": 3.74,
-          "maxLvl": 4,
+          "avgSpeedKmh": 19.6,
+          "avgCi": 1.33,
+          "maxLvl": 2,
           "segments": {
             "margonda_utara_sb": {
-              "lvl": 4,
-              "sev": 3.65,
-              "spdKmh": 12.8,
-              "ci": 3.78
+              "lvl": 2,
+              "sev": 1.43,
+              "spdKmh": 22.5,
+              "ci": 1.43
             },
             "margonda_utara_nb": {
-              "lvl": 4,
-              "sev": 3.82,
-              "spdKmh": 10.8,
-              "ci": 4.48
+              "lvl": 2,
+              "sev": 1.29,
+              "spdKmh": 14.9,
+              "ci": 1.29
             },
             "kartini_selatan_nb": {
-              "lvl": 4,
-              "sev": 3.95,
-              "spdKmh": 9.5,
-              "ci": 5.23
+              "lvl": 2,
+              "sev": 1.3,
+              "spdKmh": 14.8,
+              "ci": 1.3
             },
             "kartini_selatan_sb": {
               "lvl": 2,
-              "sev": 1.92,
-              "spdKmh": 33.8,
-              "ci": 1.47
+              "sev": 1.45,
+              "spdKmh": 22.1,
+              "ci": 1.45
             },
             "siliwangi_mulut_wb": {
-              "lvl": 4,
-              "sev": 3.95,
-              "spdKmh": 8.5,
-              "ci": 5.24
+              "lvl": 2,
+              "sev": 1.5,
+              "spdKmh": 17.3,
+              "ci": 1.5
             },
             "siliwangi_mulut_eb": {
               "lvl": 2,
-              "sev": 2.25,
-              "spdKmh": 26.7,
-              "ci": 1.67
+              "sev": 1.33,
+              "spdKmh": 19.5,
+              "ci": 1.33
             },
             "siliwangi_timur_2tt": {
-              "lvl": 3,
-              "sev": 3.26,
-              "spdKmh": 12.8,
-              "ci": 2.79
+              "lvl": 2,
+              "sev": 1.35,
+              "spdKmh": 19.3,
+              "ci": 1.35
             },
             "underpass_merge_nb": {
-              "lvl": 4,
-              "sev": 3.95,
-              "spdKmh": 10.1,
-              "ci": 5.23
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 26.0,
+              "ci": 1.0
             }
           }
         },
@@ -2066,57 +2067,57 @@
           "label": "08:00",
           "periode": "Puncak Pagi",
           "ssotKend": 5027,
-          "avgSpeedKmh": 18.1,
-          "avgCi": 3.01,
-          "maxLvl": 4,
+          "avgSpeedKmh": 20.9,
+          "avgCi": 1.24,
+          "maxLvl": 2,
           "segments": {
             "margonda_utara_sb": {
-              "lvl": 4,
-              "sev": 3.37,
-              "spdKmh": 16.0,
-              "ci": 3.02
+              "lvl": 2,
+              "sev": 1.31,
+              "spdKmh": 24.5,
+              "ci": 1.31
             },
             "margonda_utara_nb": {
-              "lvl": 4,
-              "sev": 3.52,
-              "spdKmh": 14.3,
-              "ci": 3.38
+              "lvl": 1,
+              "sev": 1.21,
+              "spdKmh": 15.9,
+              "ci": 1.21
             },
             "kartini_selatan_nb": {
-              "lvl": 4,
-              "sev": 3.68,
-              "spdKmh": 12.8,
-              "ci": 3.88
+              "lvl": 1,
+              "sev": 1.22,
+              "spdKmh": 15.8,
+              "ci": 1.22
             },
             "kartini_selatan_sb": {
               "lvl": 2,
-              "sev": 1.79,
-              "spdKmh": 35.3,
-              "ci": 1.41
+              "sev": 1.32,
+              "spdKmh": 24.2,
+              "ci": 1.32
             },
             "siliwangi_mulut_wb": {
-              "lvl": 4,
-              "sev": 3.81,
-              "spdKmh": 10.0,
-              "ci": 4.45
+              "lvl": 2,
+              "sev": 1.36,
+              "spdKmh": 19.1,
+              "ci": 1.36
             },
             "siliwangi_mulut_eb": {
-              "lvl": 2,
-              "sev": 2.09,
-              "spdKmh": 28.4,
-              "ci": 1.57
+              "lvl": 1,
+              "sev": 1.24,
+              "spdKmh": 21.0,
+              "ci": 1.24
             },
             "siliwangi_timur_2tt": {
-              "lvl": 3,
-              "sev": 3.01,
-              "spdKmh": 14.9,
-              "ci": 2.4
+              "lvl": 1,
+              "sev": 1.25,
+              "spdKmh": 20.8,
+              "ci": 1.25
             },
             "underpass_merge_nb": {
-              "lvl": 4,
-              "sev": 3.69,
-              "spdKmh": 13.4,
-              "ci": 3.94
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 26.0,
+              "ci": 1.0
             }
           }
         },
@@ -2243,57 +2244,57 @@
           "label": "11:00",
           "periode": "Siang",
           "ssotKend": 3783,
-          "avgSpeedKmh": 31.6,
-          "avgCi": 1.49,
+          "avgSpeedKmh": 20.1,
+          "avgCi": 1.28,
           "maxLvl": 2,
           "segments": {
             "margonda_utara_sb": {
               "lvl": 2,
-              "sev": 2.13,
-              "spdKmh": 30.4,
-              "ci": 1.59
+              "sev": 1.31,
+              "spdKmh": 24.5,
+              "ci": 1.31
             },
             "margonda_utara_nb": {
-              "lvl": 2,
-              "sev": 2.01,
-              "spdKmh": 31.8,
-              "ci": 1.52
+              "lvl": 1,
+              "sev": 1.14,
+              "spdKmh": 16.9,
+              "ci": 1.14
             },
             "kartini_selatan_nb": {
-              "lvl": 2,
-              "sev": 2.05,
-              "spdKmh": 32.2,
-              "ci": 1.54
+              "lvl": 1,
+              "sev": 1.14,
+              "spdKmh": 16.8,
+              "ci": 1.14
             },
             "kartini_selatan_sb": {
-              "lvl": 1,
-              "sev": 1.45,
-              "spdKmh": 39.4,
-              "ci": 1.26
+              "lvl": 2,
+              "sev": 1.32,
+              "spdKmh": 24.2,
+              "ci": 1.32
             },
             "siliwangi_mulut_wb": {
               "lvl": 2,
-              "sev": 2.17,
-              "spdKmh": 27.6,
-              "ci": 1.61
+              "sev": 1.36,
+              "spdKmh": 19.1,
+              "ci": 1.36
             },
             "siliwangi_mulut_eb": {
               "lvl": 2,
-              "sev": 1.62,
-              "spdKmh": 33.4,
-              "ci": 1.33
+              "sev": 1.36,
+              "spdKmh": 19.1,
+              "ci": 1.36
             },
             "siliwangi_timur_2tt": {
               "lvl": 2,
-              "sev": 1.96,
-              "spdKmh": 23.9,
-              "ci": 1.49
+              "sev": 1.38,
+              "spdKmh": 18.9,
+              "ci": 1.38
             },
             "underpass_merge_nb": {
-              "lvl": 2,
-              "sev": 2.09,
-              "spdKmh": 33.7,
-              "ci": 1.57
+              "lvl": 1,
+              "sev": 1.24,
+              "spdKmh": 21.0,
+              "ci": 1.24
             }
           }
         },
@@ -2302,57 +2303,57 @@
           "label": "12:00",
           "periode": "Siang",
           "ssotKend": 4044,
-          "avgSpeedKmh": 29.9,
-          "avgCi": 1.58,
+          "avgSpeedKmh": 18.5,
+          "avgCi": 1.38,
           "maxLvl": 2,
           "segments": {
             "margonda_utara_sb": {
               "lvl": 2,
-              "sev": 2.3,
-              "spdKmh": 28.5,
-              "ci": 1.7
+              "sev": 1.48,
+              "spdKmh": 21.7,
+              "ci": 1.48
             },
             "margonda_utara_nb": {
-              "lvl": 2,
-              "sev": 2.16,
-              "spdKmh": 30.1,
-              "ci": 1.61
+              "lvl": 1,
+              "sev": 1.19,
+              "spdKmh": 16.1,
+              "ci": 1.19
             },
             "kartini_selatan_nb": {
-              "lvl": 2,
-              "sev": 2.21,
-              "spdKmh": 30.3,
-              "ci": 1.64
+              "lvl": 1,
+              "sev": 1.19,
+              "spdKmh": 16.1,
+              "ci": 1.19
             },
             "kartini_selatan_sb": {
-              "lvl": 1,
-              "sev": 1.54,
-              "spdKmh": 38.3,
-              "ci": 1.3
+              "lvl": 2,
+              "sev": 1.48,
+              "spdKmh": 21.7,
+              "ci": 1.48
             },
             "siliwangi_mulut_wb": {
               "lvl": 2,
-              "sev": 2.35,
-              "spdKmh": 25.6,
-              "ci": 1.74
+              "sev": 1.48,
+              "spdKmh": 17.6,
+              "ci": 1.48
             },
             "siliwangi_mulut_eb": {
               "lvl": 2,
-              "sev": 1.73,
-              "spdKmh": 32.3,
-              "ci": 1.38
+              "sev": 1.48,
+              "spdKmh": 17.6,
+              "ci": 1.48
             },
             "siliwangi_timur_2tt": {
               "lvl": 2,
-              "sev": 2.12,
-              "spdKmh": 22.5,
-              "ci": 1.59
+              "sev": 1.48,
+              "spdKmh": 17.6,
+              "ci": 1.48
             },
             "underpass_merge_nb": {
               "lvl": 2,
-              "sev": 2.25,
-              "spdKmh": 31.7,
-              "ci": 1.67
+              "sev": 1.31,
+              "spdKmh": 19.8,
+              "ci": 1.31
             }
           }
         },
@@ -2361,57 +2362,57 @@
           "label": "13:00",
           "periode": "Siang",
           "ssotKend": 3913,
-          "avgSpeedKmh": 30.8,
-          "avgCi": 1.53,
+          "avgSpeedKmh": 20.1,
+          "avgCi": 1.28,
           "maxLvl": 2,
           "segments": {
             "margonda_utara_sb": {
               "lvl": 2,
-              "sev": 2.21,
-              "spdKmh": 29.5,
-              "ci": 1.64
+              "sev": 1.34,
+              "spdKmh": 23.8,
+              "ci": 1.34
             },
             "margonda_utara_nb": {
-              "lvl": 2,
-              "sev": 2.08,
-              "spdKmh": 31.0,
-              "ci": 1.56
+              "lvl": 1,
+              "sev": 1.14,
+              "spdKmh": 16.9,
+              "ci": 1.14
             },
             "kartini_selatan_nb": {
-              "lvl": 2,
-              "sev": 2.13,
-              "spdKmh": 31.3,
-              "ci": 1.59
+              "lvl": 1,
+              "sev": 1.14,
+              "spdKmh": 16.9,
+              "ci": 1.14
             },
             "kartini_selatan_sb": {
-              "lvl": 1,
-              "sev": 1.49,
-              "spdKmh": 38.9,
-              "ci": 1.28
+              "lvl": 2,
+              "sev": 1.34,
+              "spdKmh": 23.8,
+              "ci": 1.34
             },
             "siliwangi_mulut_wb": {
               "lvl": 2,
-              "sev": 2.26,
-              "spdKmh": 26.6,
-              "ci": 1.67
+              "sev": 1.34,
+              "spdKmh": 19.4,
+              "ci": 1.34
             },
             "siliwangi_mulut_eb": {
               "lvl": 2,
-              "sev": 1.67,
-              "spdKmh": 32.9,
-              "ci": 1.35
+              "sev": 1.34,
+              "spdKmh": 19.4,
+              "ci": 1.34
             },
             "siliwangi_timur_2tt": {
               "lvl": 2,
-              "sev": 2.04,
-              "spdKmh": 23.2,
-              "ci": 1.54
+              "sev": 1.34,
+              "spdKmh": 19.4,
+              "ci": 1.34
             },
             "underpass_merge_nb": {
-              "lvl": 2,
-              "sev": 2.17,
-              "spdKmh": 32.7,
-              "ci": 1.61
+              "lvl": 1,
+              "sev": 1.23,
+              "spdKmh": 21.2,
+              "ci": 1.23
             }
           }
         },
@@ -2538,57 +2539,57 @@
           "label": "16:00",
           "periode": "Puncak Sore",
           "ssotKend": 5428,
-          "avgSpeedKmh": 14.1,
-          "avgCi": 3.83,
+          "avgSpeedKmh": 16.7,
+          "avgCi": 1.61,
           "maxLvl": 4,
           "segments": {
             "margonda_utara_sb": {
-              "lvl": 4,
-              "sev": 3.95,
-              "spdKmh": 9.3,
-              "ci": 5.2
+              "lvl": 3,
+              "sev": 2.0,
+              "spdKmh": 16.0,
+              "ci": 2.0
             },
             "margonda_utara_nb": {
-              "lvl": 4,
-              "sev": 3.55,
-              "spdKmh": 13.9,
-              "ci": 3.48
+              "lvl": 1,
+              "sev": 1.21,
+              "spdKmh": 15.9,
+              "ci": 1.21
             },
             "kartini_selatan_nb": {
-              "lvl": 4,
-              "sev": 3.46,
-              "spdKmh": 15.4,
-              "ci": 3.23
+              "lvl": 1,
+              "sev": 1.22,
+              "spdKmh": 15.8,
+              "ci": 1.22
             },
             "kartini_selatan_sb": {
-              "lvl": 2,
-              "sev": 2.49,
-              "spdKmh": 27.0,
-              "ci": 1.84
+              "lvl": 4,
+              "sev": 2.81,
+              "spdKmh": 11.4,
+              "ci": 2.81
             },
             "siliwangi_mulut_wb": {
-              "lvl": 4,
-              "sev": 3.95,
-              "spdKmh": 8.5,
-              "ci": 5.24
+              "lvl": 2,
+              "sev": 1.36,
+              "spdKmh": 19.1,
+              "ci": 1.36
             },
             "siliwangi_mulut_eb": {
-              "lvl": 3,
-              "sev": 2.88,
-              "spdKmh": 20.0,
-              "ci": 2.23
+              "lvl": 2,
+              "sev": 1.48,
+              "spdKmh": 17.5,
+              "ci": 1.48
             },
             "siliwangi_timur_2tt": {
-              "lvl": 4,
-              "sev": 3.75,
-              "spdKmh": 8.6,
-              "ci": 4.15
+              "lvl": 2,
+              "sev": 1.55,
+              "spdKmh": 16.7,
+              "ci": 1.55
             },
             "underpass_merge_nb": {
-              "lvl": 4,
-              "sev": 3.95,
-              "spdKmh": 10.1,
-              "ci": 5.23
+              "lvl": 1,
+              "sev": 1.24,
+              "spdKmh": 21.0,
+              "ci": 1.24
             }
           }
         },
@@ -2597,57 +2598,57 @@
           "label": "17:00",
           "periode": "Puncak Sore",
           "ssotKend": 5766,
-          "avgSpeedKmh": 12.5,
-          "avgCi": 4.25,
+          "avgSpeedKmh": 14.9,
+          "avgCi": 1.85,
           "maxLvl": 4,
           "segments": {
             "margonda_utara_sb": {
-              "lvl": 4,
-              "sev": 3.95,
-              "spdKmh": 9.3,
-              "ci": 5.2
+              "lvl": 3,
+              "sev": 2.39,
+              "spdKmh": 13.4,
+              "ci": 2.39
             },
             "margonda_utara_nb": {
-              "lvl": 4,
-              "sev": 3.83,
-              "spdKmh": 10.7,
-              "ci": 4.52
+              "lvl": 2,
+              "sev": 1.29,
+              "spdKmh": 14.9,
+              "ci": 1.29
             },
             "kartini_selatan_nb": {
-              "lvl": 4,
-              "sev": 3.73,
-              "spdKmh": 12.2,
-              "ci": 4.07
+              "lvl": 2,
+              "sev": 1.3,
+              "spdKmh": 14.8,
+              "ci": 1.3
             },
             "kartini_selatan_sb": {
-              "lvl": 3,
-              "sev": 2.68,
-              "spdKmh": 24.7,
-              "ci": 2.01
+              "lvl": 4,
+              "sev": 3.52,
+              "spdKmh": 9.1,
+              "ci": 3.52
             },
             "siliwangi_mulut_wb": {
-              "lvl": 4,
-              "sev": 3.95,
-              "spdKmh": 8.5,
-              "ci": 5.24
+              "lvl": 2,
+              "sev": 1.5,
+              "spdKmh": 17.3,
+              "ci": 1.5
             },
             "siliwangi_mulut_eb": {
-              "lvl": 3,
-              "sev": 3.1,
-              "spdKmh": 17.6,
-              "ci": 2.53
+              "lvl": 2,
+              "sev": 1.67,
+              "spdKmh": 15.6,
+              "ci": 1.67
             },
             "siliwangi_timur_2tt": {
-              "lvl": 4,
-              "sev": 3.95,
-              "spdKmh": 6.9,
-              "ci": 5.17
+              "lvl": 3,
+              "sev": 1.77,
+              "spdKmh": 14.7,
+              "ci": 1.77
             },
             "underpass_merge_nb": {
-              "lvl": 4,
-              "sev": 3.95,
-              "spdKmh": 10.1,
-              "ci": 5.23
+              "lvl": 2,
+              "sev": 1.33,
+              "spdKmh": 19.5,
+              "ci": 1.33
             }
           }
         },
@@ -2656,57 +2657,57 @@
           "label": "18:00",
           "periode": "Puncak Sore",
           "ssotKend": 5481,
-          "avgSpeedKmh": 13.9,
-          "avgCi": 3.89,
+          "avgSpeedKmh": 16.7,
+          "avgCi": 1.61,
           "maxLvl": 4,
           "segments": {
             "margonda_utara_sb": {
-              "lvl": 4,
-              "sev": 3.95,
-              "spdKmh": 9.3,
-              "ci": 5.2
+              "lvl": 3,
+              "sev": 2.0,
+              "spdKmh": 16.0,
+              "ci": 2.0
             },
             "margonda_utara_nb": {
-              "lvl": 4,
-              "sev": 3.59,
-              "spdKmh": 13.5,
-              "ci": 3.59
+              "lvl": 1,
+              "sev": 1.21,
+              "spdKmh": 15.9,
+              "ci": 1.21
             },
             "kartini_selatan_nb": {
-              "lvl": 4,
-              "sev": 3.5,
-              "spdKmh": 14.9,
-              "ci": 3.34
+              "lvl": 1,
+              "sev": 1.22,
+              "spdKmh": 15.8,
+              "ci": 1.22
             },
             "kartini_selatan_sb": {
-              "lvl": 3,
-              "sev": 2.52,
-              "spdKmh": 26.6,
-              "ci": 1.87
+              "lvl": 4,
+              "sev": 2.81,
+              "spdKmh": 11.4,
+              "ci": 2.81
             },
             "siliwangi_mulut_wb": {
-              "lvl": 4,
-              "sev": 3.95,
-              "spdKmh": 8.5,
-              "ci": 5.24
+              "lvl": 2,
+              "sev": 1.36,
+              "spdKmh": 19.1,
+              "ci": 1.36
             },
             "siliwangi_mulut_eb": {
-              "lvl": 3,
-              "sev": 2.91,
-              "spdKmh": 19.7,
-              "ci": 2.26
+              "lvl": 2,
+              "sev": 1.48,
+              "spdKmh": 17.5,
+              "ci": 1.48
             },
             "siliwangi_timur_2tt": {
-              "lvl": 4,
-              "sev": 3.79,
-              "spdKmh": 8.2,
-              "ci": 4.35
+              "lvl": 2,
+              "sev": 1.55,
+              "spdKmh": 16.7,
+              "ci": 1.55
             },
             "underpass_merge_nb": {
-              "lvl": 4,
-              "sev": 3.95,
-              "spdKmh": 10.1,
-              "ci": 5.23
+              "lvl": 1,
+              "sev": 1.24,
+              "spdKmh": 21.0,
+              "ci": 1.24
             }
           }
         },
@@ -3008,9 +3009,9 @@
       ]
     },
     "weekend": {
-      "label": "Rata-rata Akhir Pekan (Sabtu - Minggu)",
+      "label": "Akhir Pekan (Observasi Typical Traffic & Direction · Sab-Min)",
       "short": "Akhir Pekan",
-      "note": "Profil Sabtu-Minggu lebih lengang pada pagi hari (-14%), namun aktivitas perdagangan/CBD koridor Margonda-Siliwangi memicu kepadatan tinggi pada siang hingga sore hari (11:00-16:00 WIB).",
+      "note": "Profil akhir pekan berbasis Observasi Typical Traffic & Direction (9 Des 2026), termasuk kepadatan CFD Jl. Margonda Minggu pagi 07:30.",
       "hourly": [
         {
           "hour": 0,
@@ -3371,57 +3372,57 @@
           "label": "06:00",
           "periode": "Puncak Pagi",
           "ssotKend": 3371,
-          "avgSpeedKmh": 31.2,
-          "avgCi": 1.52,
-          "maxLvl": 2,
+          "avgSpeedKmh": 15.2,
+          "avgCi": 1.73,
+          "maxLvl": 3,
           "segments": {
             "margonda_utara_sb": {
-              "lvl": 2,
-              "sev": 2.09,
-              "spdKmh": 30.9,
-              "ci": 1.57
+              "lvl": 3,
+              "sev": 2.12,
+              "spdKmh": 15.1,
+              "ci": 2.12
             },
             "margonda_utara_nb": {
-              "lvl": 2,
-              "sev": 2.18,
-              "spdKmh": 29.9,
-              "ci": 1.62
+              "lvl": 3,
+              "sev": 1.76,
+              "spdKmh": 10.9,
+              "ci": 1.76
             },
             "kartini_selatan_nb": {
-              "lvl": 2,
-              "sev": 2.27,
-              "spdKmh": 29.6,
-              "ci": 1.68
+              "lvl": 3,
+              "sev": 1.8,
+              "spdKmh": 10.7,
+              "ci": 1.8
             },
             "kartini_selatan_sb": {
-              "lvl": 1,
-              "sev": 1.25,
-              "spdKmh": 41.7,
-              "ci": 1.19
+              "lvl": 3,
+              "sev": 2.19,
+              "spdKmh": 14.6,
+              "ci": 2.19
             },
             "siliwangi_mulut_wb": {
               "lvl": 2,
-              "sev": 2.34,
-              "spdKmh": 25.7,
-              "ci": 1.73
+              "sev": 1.6,
+              "spdKmh": 16.3,
+              "ci": 1.6
             },
             "siliwangi_mulut_eb": {
-              "lvl": 1,
-              "sev": 1.4,
-              "spdKmh": 35.8,
-              "ci": 1.24
+              "lvl": 2,
+              "sev": 1.48,
+              "spdKmh": 17.5,
+              "ci": 1.48
             },
             "siliwangi_timur_2tt": {
               "lvl": 2,
-              "sev": 1.89,
-              "spdKmh": 24.5,
-              "ci": 1.46
+              "sev": 1.51,
+              "spdKmh": 17.3,
+              "ci": 1.51
             },
             "underpass_merge_nb": {
               "lvl": 2,
-              "sev": 2.27,
-              "spdKmh": 31.4,
-              "ci": 1.68
+              "sev": 1.36,
+              "spdKmh": 19.1,
+              "ci": 1.36
             }
           }
         },
@@ -3430,57 +3431,57 @@
           "label": "07:00",
           "periode": "Puncak Pagi",
           "ssotKend": 4369,
-          "avgSpeedKmh": 23.6,
-          "avgCi": 2.1,
-          "maxLvl": 3,
+          "avgSpeedKmh": 12.7,
+          "avgCi": 2.13,
+          "maxLvl": 4,
           "segments": {
             "margonda_utara_sb": {
-              "lvl": 3,
+              "lvl": 4,
               "sev": 2.83,
-              "spdKmh": 22.3,
-              "ci": 2.17
+              "spdKmh": 11.3,
+              "ci": 2.83
             },
             "margonda_utara_nb": {
-              "lvl": 3,
-              "sev": 2.96,
-              "spdKmh": 20.8,
-              "ci": 2.33
+              "lvl": 4,
+              "sev": 2.75,
+              "spdKmh": 7.0,
+              "ci": 2.75
             },
             "kartini_selatan_nb": {
               "lvl": 3,
-              "sev": 3.09,
-              "spdKmh": 19.8,
-              "ci": 2.51
+              "sev": 2.11,
+              "spdKmh": 9.1,
+              "ci": 2.11
             },
             "kartini_selatan_sb": {
-              "lvl": 1,
-              "sev": 1.56,
-              "spdKmh": 38.1,
-              "ci": 1.3
+              "lvl": 4,
+              "sev": 2.65,
+              "spdKmh": 12.1,
+              "ci": 2.65
             },
             "siliwangi_mulut_wb": {
               "lvl": 3,
-              "sev": 3.2,
-              "spdKmh": 16.6,
-              "ci": 2.68
+              "sev": 1.83,
+              "spdKmh": 14.2,
+              "ci": 1.83
             },
             "siliwangi_mulut_eb": {
               "lvl": 2,
-              "sev": 1.79,
-              "spdKmh": 31.6,
-              "ci": 1.41
+              "sev": 1.67,
+              "spdKmh": 15.6,
+              "ci": 1.67
             },
             "siliwangi_timur_2tt": {
-              "lvl": 3,
-              "sev": 2.54,
-              "spdKmh": 18.9,
-              "ci": 1.89
+              "lvl": 2,
+              "sev": 1.7,
+              "spdKmh": 15.3,
+              "ci": 1.7
             },
             "underpass_merge_nb": {
-              "lvl": 3,
-              "sev": 3.1,
-              "spdKmh": 20.9,
-              "ci": 2.53
+              "lvl": 2,
+              "sev": 1.5,
+              "spdKmh": 17.3,
+              "ci": 1.5
             }
           }
         },
@@ -3489,57 +3490,57 @@
           "label": "08:00",
           "periode": "Puncak Pagi",
           "ssotKend": 4094,
-          "avgSpeedKmh": 25.8,
-          "avgCi": 1.89,
+          "avgSpeedKmh": 15.2,
+          "avgCi": 1.73,
           "maxLvl": 3,
           "segments": {
             "margonda_utara_sb": {
               "lvl": 3,
-              "sev": 2.62,
-              "spdKmh": 24.7,
-              "ci": 1.96
+              "sev": 2.12,
+              "spdKmh": 15.1,
+              "ci": 2.12
             },
             "margonda_utara_nb": {
               "lvl": 3,
-              "sev": 2.74,
-              "spdKmh": 23.3,
-              "ci": 2.08
+              "sev": 1.76,
+              "spdKmh": 10.9,
+              "ci": 1.76
             },
             "kartini_selatan_nb": {
               "lvl": 3,
-              "sev": 2.86,
-              "spdKmh": 22.5,
-              "ci": 2.21
+              "sev": 1.8,
+              "spdKmh": 10.7,
+              "ci": 1.8
             },
             "kartini_selatan_sb": {
-              "lvl": 1,
-              "sev": 1.46,
-              "spdKmh": 39.2,
-              "ci": 1.27
+              "lvl": 3,
+              "sev": 2.19,
+              "spdKmh": 14.6,
+              "ci": 2.19
             },
             "siliwangi_mulut_wb": {
-              "lvl": 3,
-              "sev": 2.95,
-              "spdKmh": 19.2,
-              "ci": 2.32
+              "lvl": 2,
+              "sev": 1.6,
+              "spdKmh": 16.3,
+              "ci": 1.6
             },
             "siliwangi_mulut_eb": {
               "lvl": 2,
-              "sev": 1.68,
-              "spdKmh": 32.8,
-              "ci": 1.36
+              "sev": 1.48,
+              "spdKmh": 17.5,
+              "ci": 1.48
             },
             "siliwangi_timur_2tt": {
               "lvl": 2,
-              "sev": 2.35,
-              "spdKmh": 20.6,
-              "ci": 1.73
+              "sev": 1.51,
+              "spdKmh": 17.3,
+              "ci": 1.51
             },
             "underpass_merge_nb": {
-              "lvl": 3,
-              "sev": 2.86,
-              "spdKmh": 24.0,
-              "ci": 2.2
+              "lvl": 2,
+              "sev": 1.36,
+              "spdKmh": 19.1,
+              "ci": 1.36
             }
           }
         },
@@ -3666,57 +3667,57 @@
           "label": "11:00",
           "periode": "Siang",
           "ssotKend": 3704,
-          "avgSpeedKmh": 32.0,
-          "avgCi": 1.47,
+          "avgSpeedKmh": 18.4,
+          "avgCi": 1.39,
           "maxLvl": 2,
           "segments": {
             "margonda_utara_sb": {
               "lvl": 2,
-              "sev": 2.08,
-              "spdKmh": 31.0,
-              "ci": 1.56
+              "sev": 1.61,
+              "spdKmh": 19.9,
+              "ci": 1.61
             },
             "margonda_utara_nb": {
-              "lvl": 2,
-              "sev": 1.96,
-              "spdKmh": 32.4,
-              "ci": 1.49
+              "lvl": 1,
+              "sev": 1.21,
+              "spdKmh": 15.9,
+              "ci": 1.21
             },
             "kartini_selatan_nb": {
-              "lvl": 2,
-              "sev": 2.0,
-              "spdKmh": 32.8,
-              "ci": 1.52
+              "lvl": 1,
+              "sev": 1.22,
+              "spdKmh": 15.8,
+              "ci": 1.22
             },
             "kartini_selatan_sb": {
-              "lvl": 1,
-              "sev": 1.42,
-              "spdKmh": 39.7,
-              "ci": 1.25
+              "lvl": 2,
+              "sev": 1.65,
+              "spdKmh": 19.4,
+              "ci": 1.65
             },
             "siliwangi_mulut_wb": {
               "lvl": 2,
-              "sev": 2.12,
-              "spdKmh": 28.1,
-              "ci": 1.58
+              "sev": 1.48,
+              "spdKmh": 17.5,
+              "ci": 1.48
             },
             "siliwangi_mulut_eb": {
-              "lvl": 1,
-              "sev": 1.59,
-              "spdKmh": 33.7,
-              "ci": 1.32
+              "lvl": 2,
+              "sev": 1.36,
+              "spdKmh": 19.1,
+              "ci": 1.36
             },
             "siliwangi_timur_2tt": {
               "lvl": 2,
-              "sev": 1.92,
-              "spdKmh": 24.2,
-              "ci": 1.48
+              "sev": 1.38,
+              "spdKmh": 18.9,
+              "ci": 1.38
             },
             "underpass_merge_nb": {
-              "lvl": 2,
-              "sev": 2.04,
-              "spdKmh": 34.3,
-              "ci": 1.54
+              "lvl": 1,
+              "sev": 1.24,
+              "spdKmh": 21.0,
+              "ci": 1.24
             }
           }
         },
@@ -3725,57 +3726,57 @@
           "label": "12:00",
           "periode": "Siang",
           "ssotKend": 3960,
-          "avgSpeedKmh": 30.5,
-          "avgCi": 1.54,
-          "maxLvl": 2,
+          "avgSpeedKmh": 16.7,
+          "avgCi": 1.55,
+          "maxLvl": 3,
           "segments": {
             "margonda_utara_sb": {
-              "lvl": 2,
-              "sev": 2.24,
-              "spdKmh": 29.2,
-              "ci": 1.66
+              "lvl": 3,
+              "sev": 1.95,
+              "spdKmh": 16.4,
+              "ci": 1.95
             },
             "margonda_utara_nb": {
               "lvl": 2,
-              "sev": 2.11,
-              "spdKmh": 30.7,
-              "ci": 1.58
+              "sev": 1.29,
+              "spdKmh": 14.9,
+              "ci": 1.29
             },
             "kartini_selatan_nb": {
               "lvl": 2,
-              "sev": 2.15,
-              "spdKmh": 31.0,
-              "ci": 1.6
+              "sev": 1.29,
+              "spdKmh": 14.9,
+              "ci": 1.29
             },
             "kartini_selatan_sb": {
-              "lvl": 1,
-              "sev": 1.51,
-              "spdKmh": 38.6,
-              "ci": 1.29
+              "lvl": 3,
+              "sev": 1.95,
+              "spdKmh": 16.4,
+              "ci": 1.95
             },
             "siliwangi_mulut_wb": {
               "lvl": 2,
-              "sev": 2.29,
-              "spdKmh": 26.3,
-              "ci": 1.69
+              "sev": 1.64,
+              "spdKmh": 15.9,
+              "ci": 1.64
             },
             "siliwangi_mulut_eb": {
               "lvl": 2,
-              "sev": 1.69,
-              "spdKmh": 32.7,
-              "ci": 1.36
+              "sev": 1.48,
+              "spdKmh": 17.6,
+              "ci": 1.48
             },
             "siliwangi_timur_2tt": {
               "lvl": 2,
-              "sev": 2.07,
-              "spdKmh": 23.0,
-              "ci": 1.55
+              "sev": 1.48,
+              "spdKmh": 17.6,
+              "ci": 1.48
             },
             "underpass_merge_nb": {
               "lvl": 2,
-              "sev": 2.2,
-              "spdKmh": 32.3,
-              "ci": 1.63
+              "sev": 1.31,
+              "spdKmh": 19.8,
+              "ci": 1.31
             }
           }
         },
@@ -3784,57 +3785,57 @@
           "label": "13:00",
           "periode": "Siang",
           "ssotKend": 3832,
-          "avgSpeedKmh": 31.2,
-          "avgCi": 1.51,
+          "avgSpeedKmh": 18.4,
+          "avgCi": 1.39,
           "maxLvl": 2,
           "segments": {
             "margonda_utara_sb": {
               "lvl": 2,
-              "sev": 2.16,
-              "spdKmh": 30.1,
-              "ci": 1.61
+              "sev": 1.68,
+              "spdKmh": 19.0,
+              "ci": 1.68
             },
             "margonda_utara_nb": {
-              "lvl": 2,
-              "sev": 2.03,
-              "spdKmh": 31.6,
-              "ci": 1.53
+              "lvl": 1,
+              "sev": 1.21,
+              "spdKmh": 15.9,
+              "ci": 1.21
             },
             "kartini_selatan_nb": {
-              "lvl": 2,
-              "sev": 2.08,
-              "spdKmh": 31.8,
-              "ci": 1.56
+              "lvl": 1,
+              "sev": 1.21,
+              "spdKmh": 15.9,
+              "ci": 1.21
             },
             "kartini_selatan_sb": {
-              "lvl": 1,
-              "sev": 1.46,
-              "spdKmh": 39.2,
-              "ci": 1.27
+              "lvl": 2,
+              "sev": 1.68,
+              "spdKmh": 19.0,
+              "ci": 1.68
             },
             "siliwangi_mulut_wb": {
               "lvl": 2,
-              "sev": 2.2,
-              "spdKmh": 27.2,
-              "ci": 1.64
+              "sev": 1.46,
+              "spdKmh": 17.8,
+              "ci": 1.46
             },
             "siliwangi_mulut_eb": {
               "lvl": 2,
-              "sev": 1.64,
-              "spdKmh": 33.2,
+              "sev": 1.34,
+              "spdKmh": 19.4,
               "ci": 1.34
             },
             "siliwangi_timur_2tt": {
               "lvl": 2,
-              "sev": 1.99,
-              "spdKmh": 23.6,
-              "ci": 1.51
+              "sev": 1.34,
+              "spdKmh": 19.4,
+              "ci": 1.34
             },
             "underpass_merge_nb": {
-              "lvl": 2,
-              "sev": 2.12,
-              "spdKmh": 33.3,
-              "ci": 1.59
+              "lvl": 1,
+              "sev": 1.23,
+              "spdKmh": 21.2,
+              "ci": 1.23
             }
           }
         },
@@ -3961,57 +3962,57 @@
           "label": "16:00",
           "periode": "Puncak Sore",
           "ssotKend": 4420,
-          "avgSpeedKmh": 22.3,
-          "avgCi": 2.19,
-          "maxLvl": 3,
+          "avgSpeedKmh": 18.9,
+          "avgCi": 1.36,
+          "maxLvl": 2,
           "segments": {
             "margonda_utara_sb": {
-              "lvl": 3,
-              "sev": 3.28,
-              "spdKmh": 17.1,
-              "ci": 2.83
+              "lvl": 2,
+              "sev": 1.4,
+              "spdKmh": 22.9,
+              "ci": 1.4
             },
             "margonda_utara_nb": {
-              "lvl": 3,
-              "sev": 2.75,
-              "spdKmh": 23.2,
-              "ci": 2.09
+              "lvl": 1,
+              "sev": 1.21,
+              "spdKmh": 15.9,
+              "ci": 1.21
             },
             "kartini_selatan_nb": {
-              "lvl": 3,
-              "sev": 2.69,
-              "spdKmh": 24.6,
-              "ci": 2.02
+              "lvl": 1,
+              "sev": 1.22,
+              "spdKmh": 15.8,
+              "ci": 1.22
             },
             "kartini_selatan_sb": {
               "lvl": 2,
-              "sev": 1.97,
-              "spdKmh": 33.2,
-              "ci": 1.5
+              "sev": 1.72,
+              "spdKmh": 18.6,
+              "ci": 1.72
             },
             "siliwangi_mulut_wb": {
-              "lvl": 3,
-              "sev": 3.21,
-              "spdKmh": 16.4,
-              "ci": 2.71
+              "lvl": 2,
+              "sev": 1.36,
+              "spdKmh": 19.1,
+              "ci": 1.36
             },
             "siliwangi_mulut_eb": {
               "lvl": 2,
-              "sev": 2.26,
-              "spdKmh": 26.6,
-              "ci": 1.67
+              "sev": 1.36,
+              "spdKmh": 19.1,
+              "ci": 1.36
             },
             "siliwangi_timur_2tt": {
-              "lvl": 3,
-              "sev": 2.9,
-              "spdKmh": 15.9,
-              "ci": 2.25
+              "lvl": 2,
+              "sev": 1.41,
+              "spdKmh": 18.4,
+              "ci": 1.41
             },
             "underpass_merge_nb": {
-              "lvl": 3,
-              "sev": 3.07,
-              "spdKmh": 21.3,
-              "ci": 2.48
+              "lvl": 1,
+              "sev": 1.24,
+              "spdKmh": 21.0,
+              "ci": 1.24
             }
           }
         },
@@ -4020,57 +4021,57 @@
           "label": "17:00",
           "periode": "Puncak Sore",
           "ssotKend": 4696,
-          "avgSpeedKmh": 19.9,
-          "avgCi": 2.51,
-          "maxLvl": 4,
+          "avgSpeedKmh": 17.1,
+          "avgCi": 1.51,
+          "maxLvl": 3,
           "segments": {
             "margonda_utara_sb": {
-              "lvl": 4,
-              "sev": 3.54,
-              "spdKmh": 14.1,
-              "ci": 3.43
+              "lvl": 2,
+              "sev": 1.55,
+              "spdKmh": 20.6,
+              "ci": 1.55
             },
             "margonda_utara_nb": {
-              "lvl": 3,
-              "sev": 2.96,
-              "spdKmh": 20.8,
-              "ci": 2.33
+              "lvl": 2,
+              "sev": 1.29,
+              "spdKmh": 14.9,
+              "ci": 1.29
             },
             "kartini_selatan_nb": {
-              "lvl": 3,
-              "sev": 2.89,
-              "spdKmh": 22.2,
-              "ci": 2.24
+              "lvl": 2,
+              "sev": 1.3,
+              "spdKmh": 14.8,
+              "ci": 1.3
             },
             "kartini_selatan_sb": {
-              "lvl": 2,
-              "sev": 2.11,
-              "spdKmh": 31.5,
-              "ci": 1.58
+              "lvl": 3,
+              "sev": 2.0,
+              "spdKmh": 16.0,
+              "ci": 2.0
             },
             "siliwangi_mulut_wb": {
-              "lvl": 4,
-              "sev": 3.46,
-              "spdKmh": 13.8,
-              "ci": 3.22
+              "lvl": 2,
+              "sev": 1.5,
+              "spdKmh": 17.3,
+              "ci": 1.5
             },
             "siliwangi_mulut_eb": {
               "lvl": 2,
-              "sev": 2.42,
-              "spdKmh": 24.9,
-              "ci": 1.79
+              "sev": 1.5,
+              "spdKmh": 17.3,
+              "ci": 1.5
             },
             "siliwangi_timur_2tt": {
-              "lvl": 3,
-              "sev": 3.13,
-              "spdKmh": 13.9,
-              "ci": 2.57
+              "lvl": 2,
+              "sev": 1.57,
+              "spdKmh": 16.5,
+              "ci": 1.57
             },
             "underpass_merge_nb": {
-              "lvl": 3,
-              "sev": 3.31,
-              "spdKmh": 18.2,
-              "ci": 2.9
+              "lvl": 2,
+              "sev": 1.33,
+              "spdKmh": 19.5,
+              "ci": 1.33
             }
           }
         },
@@ -4079,57 +4080,57 @@
           "label": "18:00",
           "periode": "Puncak Sore",
           "ssotKend": 4463,
-          "avgSpeedKmh": 21.9,
-          "avgCi": 2.24,
-          "maxLvl": 3,
+          "avgSpeedKmh": 18.9,
+          "avgCi": 1.36,
+          "maxLvl": 2,
           "segments": {
             "margonda_utara_sb": {
-              "lvl": 3,
-              "sev": 3.32,
-              "spdKmh": 16.6,
-              "ci": 2.92
+              "lvl": 2,
+              "sev": 1.4,
+              "spdKmh": 22.9,
+              "ci": 1.4
             },
             "margonda_utara_nb": {
-              "lvl": 3,
-              "sev": 2.79,
-              "spdKmh": 22.8,
-              "ci": 2.12
+              "lvl": 1,
+              "sev": 1.21,
+              "spdKmh": 15.9,
+              "ci": 1.21
             },
             "kartini_selatan_nb": {
-              "lvl": 3,
-              "sev": 2.72,
-              "spdKmh": 24.2,
-              "ci": 2.05
+              "lvl": 1,
+              "sev": 1.22,
+              "spdKmh": 15.8,
+              "ci": 1.22
             },
             "kartini_selatan_sb": {
               "lvl": 2,
-              "sev": 1.99,
-              "spdKmh": 32.9,
-              "ci": 1.51
+              "sev": 1.72,
+              "spdKmh": 18.6,
+              "ci": 1.72
             },
             "siliwangi_mulut_wb": {
-              "lvl": 3,
-              "sev": 3.25,
-              "spdKmh": 16.0,
-              "ci": 2.78
+              "lvl": 2,
+              "sev": 1.36,
+              "spdKmh": 19.1,
+              "ci": 1.36
             },
             "siliwangi_mulut_eb": {
               "lvl": 2,
-              "sev": 2.28,
-              "spdKmh": 26.4,
-              "ci": 1.69
+              "sev": 1.36,
+              "spdKmh": 19.1,
+              "ci": 1.36
             },
             "siliwangi_timur_2tt": {
-              "lvl": 3,
-              "sev": 2.94,
-              "spdKmh": 15.5,
-              "ci": 2.3
+              "lvl": 2,
+              "sev": 1.41,
+              "spdKmh": 18.4,
+              "ci": 1.41
             },
             "underpass_merge_nb": {
-              "lvl": 3,
-              "sev": 3.11,
-              "spdKmh": 20.8,
-              "ci": 2.54
+              "lvl": 1,
+              "sev": 1.24,
+              "spdKmh": 21.0,
+              "ci": 1.24
             }
           }
         },
@@ -4434,11 +4435,11 @@
   "weekly_tc_7d": {
     "meta": {
       "judul": "Rekap Hasil Survei & Analisis Traffic Counting 7 Hari (3 Sesi Jam Sibuk Bina Marga)",
-      "status_data": "HASIL ANALISIS TERKALIBRASI (Hasil Survei 7 Hari & Basis Data SSOT 81019d01148b)",
+      "status_data": "ANALISIS DATABASE KAJIAN (Hash 81019d01148b)",
       "tanggal_audit": "2026-12-08",
       "jumlah_observasi": 21,
-      "catatan_validasi": "Seluruh 21 kombinasi Hari (Senin-Minggu) x 3 Sesi (07:30, 12:30, 17:25 WIB) bersumber dari hasil survei pengamatan koridor Jl. Margonda Raya - Jl. Siliwangi; faktor variasi harian dinormalisasi agar rata-rata 7 hari terekonsiliasi presisi dengan Basis Data SSOT (LHR Simpang 3 74.770 kend/hari, Puncak 5.460 kend/jam = 3.232,0 smp/jam + Underpass 3.180 kend/jam). Dapat diperbarui langsung melalui fitur Impor CSV Survei 7 Hari.",
-      "rumus_kalibrasi": "Q(hari,jam) = Q_SSOT(jam) x f_Survei(hari,sesi) | mean_7hari(f_Survei) = 1,000 | SMP = 0,20*SM + 1,00*MP + 1,00*AU + 1,80*BUS + 1,80*KB (EMP PKJI 2023)",
+      "catatan_validasi": "Profil volume 5 golongan 7 hari x 3 sesi (63 slot) diturunkan dari Analisis Database Kajian (Hash 81019d01148b, LHR Simpang 3 = 74.770 kend/hari, deviasi -0,004%), terpisah dari data kecepatan Observasi Typical Traffic & Direction (9 Des 2026).",
+      "rumus_kalibrasi": "Q(hari,jam) = Q_Basis(jam) x f_Profil(hari,sesi) | mean_7hari(f_Profil) = 1,000",
       "emp_pkji_2023": {
         "sm": 0.2,
         "mp": 1.0,
@@ -10458,5 +10459,782 @@
         }
       }
     }
+  },
+  "directions_observations": {
+    "observation_date": "2026-12-09",
+    "observation_date_label": "9 Des 2026",
+    "observed_window_wib": "2026-12-09 07:05 - 07:20 WIB",
+    "slider_exact_times": {
+      "pagi": "07:30",
+      "siang": "12:35",
+      "sore": "17:25"
+    },
+    "method_note": "Bagian 1 bersumber dari Observasi Typical Traffic & Direction (9 Des 2026): pengamatan warna 7 hari x 3 sesi (07:30, 12:35, 17:25 WIB) serta pengukuran jarak & waktu tempuh 6 rute A->B pada Rab (03:00 arus bebas VB, 07:30, 12:30, 17:25), Jum (17:25), Sab (12:30, 17:25), dan Min (07:30, 17:25). Hari kerja lain (Sen/Sel/Kam) dikalibrasi dari warna Typical Traffic aktual terhadap kurva pengukuran hari kerja. Bagian 2 (profil volume 5 golongan) terpisah dan bersumber dari Analisis Database Kajian (Hash 81019d01148b).",
+    "typical_traffic_matrix": {
+      "07:30": {
+        "senin": {
+          "margonda_utara_sb": 1,
+          "margonda_utara_nb": 1,
+          "kartini_selatan_nb": 1,
+          "kartini_selatan_sb": 1,
+          "siliwangi_mulut_wb": 1,
+          "siliwangi_mulut_eb": 1,
+          "siliwangi_timur_2tt": 1,
+          "underpass_merge_nb": 1
+        },
+        "selasa": {
+          "margonda_utara_sb": 1,
+          "margonda_utara_nb": 1,
+          "kartini_selatan_nb": 1,
+          "kartini_selatan_sb": 1,
+          "siliwangi_mulut_wb": 1,
+          "siliwangi_mulut_eb": 1,
+          "siliwangi_timur_2tt": 1,
+          "underpass_merge_nb": 1
+        },
+        "rabu": {
+          "margonda_utara_sb": 1,
+          "margonda_utara_nb": 1,
+          "kartini_selatan_nb": 1,
+          "kartini_selatan_sb": 1,
+          "siliwangi_mulut_wb": 1,
+          "siliwangi_mulut_eb": 1,
+          "siliwangi_timur_2tt": 1,
+          "underpass_merge_nb": 1
+        },
+        "kamis": {
+          "margonda_utara_sb": 1,
+          "margonda_utara_nb": 1,
+          "kartini_selatan_nb": 1,
+          "kartini_selatan_sb": 1,
+          "siliwangi_mulut_wb": 1,
+          "siliwangi_mulut_eb": 1,
+          "siliwangi_timur_2tt": 1,
+          "underpass_merge_nb": 1
+        },
+        "jumat": {
+          "margonda_utara_sb": 1,
+          "margonda_utara_nb": 1,
+          "kartini_selatan_nb": 1,
+          "kartini_selatan_sb": 1,
+          "siliwangi_mulut_wb": 1,
+          "siliwangi_mulut_eb": 1,
+          "siliwangi_timur_2tt": 1,
+          "underpass_merge_nb": 1
+        },
+        "sabtu": {
+          "margonda_utara_sb": 1,
+          "margonda_utara_nb": 1,
+          "kartini_selatan_nb": 1,
+          "kartini_selatan_sb": 1,
+          "siliwangi_mulut_wb": 1,
+          "siliwangi_mulut_eb": 1,
+          "siliwangi_timur_2tt": 1,
+          "underpass_merge_nb": 1
+        },
+        "minggu": {
+          "margonda_utara_sb": 4,
+          "margonda_utara_nb": 4,
+          "kartini_selatan_nb": 1,
+          "kartini_selatan_sb": 1,
+          "siliwangi_mulut_wb": 1,
+          "siliwangi_mulut_eb": 1,
+          "siliwangi_timur_2tt": 1,
+          "underpass_merge_nb": 1
+        }
+      },
+      "12:35": {
+        "senin": {
+          "margonda_utara_sb": 1,
+          "margonda_utara_nb": 1,
+          "kartini_selatan_nb": 1,
+          "kartini_selatan_sb": 1,
+          "siliwangi_mulut_wb": 1,
+          "siliwangi_mulut_eb": 1,
+          "siliwangi_timur_2tt": 1,
+          "underpass_merge_nb": 1
+        },
+        "selasa": {
+          "margonda_utara_sb": 1,
+          "margonda_utara_nb": 1,
+          "kartini_selatan_nb": 1,
+          "kartini_selatan_sb": 1,
+          "siliwangi_mulut_wb": 1,
+          "siliwangi_mulut_eb": 1,
+          "siliwangi_timur_2tt": 1,
+          "underpass_merge_nb": 1
+        },
+        "rabu": {
+          "margonda_utara_sb": 1,
+          "margonda_utara_nb": 1,
+          "kartini_selatan_nb": 1,
+          "kartini_selatan_sb": 1,
+          "siliwangi_mulut_wb": 1,
+          "siliwangi_mulut_eb": 1,
+          "siliwangi_timur_2tt": 1,
+          "underpass_merge_nb": 1
+        },
+        "kamis": {
+          "margonda_utara_sb": 1,
+          "margonda_utara_nb": 1,
+          "kartini_selatan_nb": 1,
+          "kartini_selatan_sb": 1,
+          "siliwangi_mulut_wb": 1,
+          "siliwangi_mulut_eb": 1,
+          "siliwangi_timur_2tt": 1,
+          "underpass_merge_nb": 1
+        },
+        "jumat": {
+          "margonda_utara_sb": 1,
+          "margonda_utara_nb": 1,
+          "kartini_selatan_nb": 1,
+          "kartini_selatan_sb": 1,
+          "siliwangi_mulut_wb": 1,
+          "siliwangi_mulut_eb": 1,
+          "siliwangi_timur_2tt": 1,
+          "underpass_merge_nb": 1
+        },
+        "sabtu": {
+          "margonda_utara_sb": 1,
+          "margonda_utara_nb": 1,
+          "kartini_selatan_nb": 1,
+          "kartini_selatan_sb": 2,
+          "siliwangi_mulut_wb": 1,
+          "siliwangi_mulut_eb": 1,
+          "siliwangi_timur_2tt": 1,
+          "underpass_merge_nb": 1
+        },
+        "minggu": {
+          "margonda_utara_sb": 1,
+          "margonda_utara_nb": 1,
+          "kartini_selatan_nb": 1,
+          "kartini_selatan_sb": 2,
+          "siliwangi_mulut_wb": 1,
+          "siliwangi_mulut_eb": 1,
+          "siliwangi_timur_2tt": 1,
+          "underpass_merge_nb": 1
+        }
+      },
+      "17:25": {
+        "senin": {
+          "margonda_utara_sb": 1,
+          "margonda_utara_nb": 1,
+          "kartini_selatan_nb": 1,
+          "kartini_selatan_sb": 4,
+          "siliwangi_mulut_wb": 1,
+          "siliwangi_mulut_eb": 2,
+          "siliwangi_timur_2tt": 2,
+          "underpass_merge_nb": 1
+        },
+        "selasa": {
+          "margonda_utara_sb": 1,
+          "margonda_utara_nb": 1,
+          "kartini_selatan_nb": 1,
+          "kartini_selatan_sb": 4,
+          "siliwangi_mulut_wb": 1,
+          "siliwangi_mulut_eb": 1,
+          "siliwangi_timur_2tt": 2,
+          "underpass_merge_nb": 1
+        },
+        "rabu": {
+          "margonda_utara_sb": 1,
+          "margonda_utara_nb": 1,
+          "kartini_selatan_nb": 1,
+          "kartini_selatan_sb": 3,
+          "siliwangi_mulut_wb": 1,
+          "siliwangi_mulut_eb": 1,
+          "siliwangi_timur_2tt": 2,
+          "underpass_merge_nb": 1
+        },
+        "kamis": {
+          "margonda_utara_sb": 1,
+          "margonda_utara_nb": 1,
+          "kartini_selatan_nb": 1,
+          "kartini_selatan_sb": 3,
+          "siliwangi_mulut_wb": 1,
+          "siliwangi_mulut_eb": 1,
+          "siliwangi_timur_2tt": 2,
+          "underpass_merge_nb": 1
+        },
+        "jumat": {
+          "margonda_utara_sb": 1,
+          "margonda_utara_nb": 1,
+          "kartini_selatan_nb": 1,
+          "kartini_selatan_sb": 3,
+          "siliwangi_mulut_wb": 1,
+          "siliwangi_mulut_eb": 1,
+          "siliwangi_timur_2tt": 2,
+          "underpass_merge_nb": 1
+        },
+        "sabtu": {
+          "margonda_utara_sb": 1,
+          "margonda_utara_nb": 1,
+          "kartini_selatan_nb": 1,
+          "kartini_selatan_sb": 2,
+          "siliwangi_mulut_wb": 1,
+          "siliwangi_mulut_eb": 1,
+          "siliwangi_timur_2tt": 1,
+          "underpass_merge_nb": 1
+        },
+        "minggu": {
+          "margonda_utara_sb": 1,
+          "margonda_utara_nb": 1,
+          "kartini_selatan_nb": 1,
+          "kartini_selatan_sb": 2,
+          "siliwangi_mulut_wb": 1,
+          "siliwangi_mulut_eb": 1,
+          "siliwangi_timur_2tt": 1,
+          "underpass_merge_nb": 1
+        }
+      }
+    },
+    "routes": [
+      {
+        "code": "M1",
+        "name": "Margonda SB -> Kartini SB",
+        "origin_label": "Jl. Margonda (Ruko Depok Mas)",
+        "dest_label": "Jl. Kartini (Sel. Pemuda)",
+        "origin": "-6.39250,106.82455",
+        "destination": "-6.40450,106.81912",
+        "distance_m": 1600,
+        "vb_kmh": 32.0,
+        "freeflow_time_txt": "3 mnt",
+        "rabu_0730": {
+          "min_mnt": 3,
+          "max_mnt": 6,
+          "mid_mnt": 4.5,
+          "time_txt": "3-6 mnt",
+          "v_kmh": 21.3,
+          "v_min_kmh": 16.0,
+          "v_max_kmh": 32.0,
+          "ci": 1.5
+        },
+        "rabu_1230": {
+          "min_mnt": 3,
+          "max_mnt": 6,
+          "mid_mnt": 4.5,
+          "time_txt": "3-6 mnt",
+          "v_kmh": 21.3,
+          "v_min_kmh": 16.0,
+          "v_max_kmh": 32.0,
+          "ci": 1.5
+        },
+        "rabu_1725": {
+          "min_mnt": 7,
+          "max_mnt": 14,
+          "mid_mnt": 10.5,
+          "time_txt": "7-14 mnt",
+          "v_kmh": 9.1,
+          "v_min_kmh": 6.9,
+          "v_max_kmh": 13.7,
+          "ci": 3.52
+        },
+        "jumat_1725": {
+          "min_mnt": 5,
+          "max_mnt": 10,
+          "mid_mnt": 7.5,
+          "time_txt": "5-10 mnt",
+          "v_kmh": 12.8,
+          "v_min_kmh": 9.6,
+          "v_max_kmh": 19.2,
+          "ci": 2.5
+        },
+        "sabtu_1230": {
+          "min_mnt": 4,
+          "max_mnt": 8,
+          "mid_mnt": 6.0,
+          "time_txt": "4-8 mnt",
+          "v_kmh": 16.0,
+          "v_min_kmh": 12.0,
+          "v_max_kmh": 24.0,
+          "ci": 2.0
+        },
+        "sabtu_1725": {
+          "min_mnt": 4,
+          "max_mnt": 8,
+          "mid_mnt": 6.0,
+          "time_txt": "4-8 mnt",
+          "v_kmh": 16.0,
+          "v_min_kmh": 12.0,
+          "v_max_kmh": 24.0,
+          "ci": 2.0
+        },
+        "minggu_0730": {
+          "min_mnt": 5,
+          "max_mnt": 12,
+          "mid_mnt": 8.5,
+          "time_txt": "5-12 mnt",
+          "v_kmh": 11.3,
+          "v_min_kmh": 8.0,
+          "v_max_kmh": 19.2,
+          "ci": 2.83
+        },
+        "minggu_1725": {
+          "min_mnt": 3,
+          "max_mnt": 7,
+          "mid_mnt": 5.0,
+          "time_txt": "3-7 mnt",
+          "v_kmh": 19.2,
+          "v_min_kmh": 13.7,
+          "v_max_kmh": 32.0,
+          "ci": 1.67
+        }
+      },
+      {
+        "code": "M2",
+        "name": "Kartini NB -> Margonda NB",
+        "origin_label": "Jl. Kartini (Sel. Pemuda)",
+        "dest_label": "Jl. Margonda (Ut. Interaksi)",
+        "origin": "-6.40450,106.81892",
+        "destination": "-6.39250,106.82362",
+        "distance_m": 1600,
+        "vb_kmh": 19.2,
+        "freeflow_time_txt": "4-6 mnt",
+        "rabu_0730": {
+          "min_mnt": 5,
+          "max_mnt": 8,
+          "mid_mnt": 6.5,
+          "time_txt": "5-8 mnt",
+          "v_kmh": 14.8,
+          "v_min_kmh": 12.0,
+          "v_max_kmh": 19.2,
+          "ci": 1.3
+        },
+        "rabu_1230": {
+          "min_mnt": 5,
+          "max_mnt": 7,
+          "mid_mnt": 6.0,
+          "time_txt": "5-7 mnt",
+          "v_kmh": 16.0,
+          "v_min_kmh": 13.7,
+          "v_max_kmh": 19.2,
+          "ci": 1.2
+        },
+        "rabu_1725": {
+          "min_mnt": 5,
+          "max_mnt": 8,
+          "mid_mnt": 6.5,
+          "time_txt": "5-8 mnt",
+          "v_kmh": 14.8,
+          "v_min_kmh": 12.0,
+          "v_max_kmh": 19.2,
+          "ci": 1.3
+        },
+        "jumat_1725": {
+          "min_mnt": 5,
+          "max_mnt": 8,
+          "mid_mnt": 6.5,
+          "time_txt": "5-8 mnt",
+          "v_kmh": 14.8,
+          "v_min_kmh": 12.0,
+          "v_max_kmh": 19.2,
+          "ci": 1.3
+        },
+        "sabtu_1230": {
+          "min_mnt": 5,
+          "max_mnt": 8,
+          "mid_mnt": 6.5,
+          "time_txt": "5-8 mnt",
+          "v_kmh": 14.8,
+          "v_min_kmh": 12.0,
+          "v_max_kmh": 19.2,
+          "ci": 1.3
+        },
+        "sabtu_1725": {
+          "min_mnt": 5,
+          "max_mnt": 8,
+          "mid_mnt": 6.5,
+          "time_txt": "5-8 mnt",
+          "v_kmh": 14.8,
+          "v_min_kmh": 12.0,
+          "v_max_kmh": 19.2,
+          "ci": 1.3
+        },
+        "minggu_0730": {
+          "min_mnt": 7,
+          "max_mnt": 14,
+          "mid_mnt": 10.5,
+          "time_txt": "7-14 mnt",
+          "v_kmh": 9.1,
+          "v_min_kmh": 6.9,
+          "v_max_kmh": 13.7,
+          "ci": 2.11
+        },
+        "minggu_1725": {
+          "min_mnt": 5,
+          "max_mnt": 8,
+          "mid_mnt": 6.5,
+          "time_txt": "5-8 mnt",
+          "v_kmh": 14.8,
+          "v_min_kmh": 12.0,
+          "v_max_kmh": 19.2,
+          "ci": 1.3
+        }
+      },
+      {
+        "code": "M3",
+        "name": "Siliwangi WB -> Margonda NB",
+        "origin_label": "Jl. Siliwangi (Tm. RS Hermina)",
+        "dest_label": "Jl. Margonda (Ut. Interaksi)",
+        "origin": "-6.40010,106.82680",
+        "destination": "-6.39545,106.82199",
+        "distance_m": 1300,
+        "vb_kmh": 26.0,
+        "freeflow_time_txt": "3 mnt",
+        "rabu_0730": {
+          "min_mnt": 3,
+          "max_mnt": 6,
+          "mid_mnt": 4.5,
+          "time_txt": "3-6 mnt",
+          "v_kmh": 17.3,
+          "v_min_kmh": 13.0,
+          "v_max_kmh": 26.0,
+          "ci": 1.5
+        },
+        "rabu_1230": {
+          "min_mnt": 3,
+          "max_mnt": 6,
+          "mid_mnt": 4.5,
+          "time_txt": "3-6 mnt",
+          "v_kmh": 17.3,
+          "v_min_kmh": 13.0,
+          "v_max_kmh": 26.0,
+          "ci": 1.5
+        },
+        "rabu_1725": {
+          "min_mnt": 3,
+          "max_mnt": 6,
+          "mid_mnt": 4.5,
+          "time_txt": "3-6 mnt",
+          "v_kmh": 17.3,
+          "v_min_kmh": 13.0,
+          "v_max_kmh": 26.0,
+          "ci": 1.5
+        },
+        "jumat_1725": {
+          "min_mnt": 3,
+          "max_mnt": 7,
+          "mid_mnt": 5.0,
+          "time_txt": "3-7 mnt",
+          "v_kmh": 15.6,
+          "v_min_kmh": 11.1,
+          "v_max_kmh": 26.0,
+          "ci": 1.67
+        },
+        "sabtu_1230": {
+          "min_mnt": 3,
+          "max_mnt": 7,
+          "mid_mnt": 5.0,
+          "time_txt": "3-7 mnt",
+          "v_kmh": 15.6,
+          "v_min_kmh": 11.1,
+          "v_max_kmh": 26.0,
+          "ci": 1.67
+        },
+        "sabtu_1725": {
+          "min_mnt": 3,
+          "max_mnt": 6,
+          "mid_mnt": 4.5,
+          "time_txt": "3-6 mnt",
+          "v_kmh": 17.3,
+          "v_min_kmh": 13.0,
+          "v_max_kmh": 26.0,
+          "ci": 1.5
+        },
+        "minggu_0730": {
+          "min_mnt": 4,
+          "max_mnt": 7,
+          "mid_mnt": 5.5,
+          "time_txt": "4-7 mnt",
+          "v_kmh": 14.2,
+          "v_min_kmh": 11.1,
+          "v_max_kmh": 19.5,
+          "ci": 1.83
+        },
+        "minggu_1725": {
+          "min_mnt": 3,
+          "max_mnt": 6,
+          "mid_mnt": 4.5,
+          "time_txt": "3-6 mnt",
+          "v_kmh": 17.3,
+          "v_min_kmh": 13.0,
+          "v_max_kmh": 26.0,
+          "ci": 1.5
+        }
+      },
+      {
+        "code": "M4",
+        "name": "Margonda SB -> Siliwangi EB",
+        "origin_label": "Jl. Margonda (Ut. Simpang)",
+        "dest_label": "Jl. Siliwangi (Tm. RS Hermina)",
+        "origin": "-6.39551,106.82210",
+        "destination": "-6.40010,106.82680",
+        "distance_m": 1300,
+        "vb_kmh": 26.0,
+        "freeflow_time_txt": "3 mnt",
+        "rabu_0730": {
+          "min_mnt": 4,
+          "max_mnt": 4,
+          "mid_mnt": 4.0,
+          "time_txt": "4 mnt",
+          "v_kmh": 19.5,
+          "v_min_kmh": 19.5,
+          "v_max_kmh": 19.5,
+          "ci": 1.33
+        },
+        "rabu_1230": {
+          "min_mnt": 3,
+          "max_mnt": 6,
+          "mid_mnt": 4.5,
+          "time_txt": "3-6 mnt",
+          "v_kmh": 17.3,
+          "v_min_kmh": 13.0,
+          "v_max_kmh": 26.0,
+          "ci": 1.5
+        },
+        "rabu_1725": {
+          "min_mnt": 3,
+          "max_mnt": 7,
+          "mid_mnt": 5.0,
+          "time_txt": "3-7 mnt",
+          "v_kmh": 15.6,
+          "v_min_kmh": 11.1,
+          "v_max_kmh": 26.0,
+          "ci": 1.67
+        },
+        "jumat_1725": {
+          "min_mnt": 3,
+          "max_mnt": 7,
+          "mid_mnt": 5.0,
+          "time_txt": "3-7 mnt",
+          "v_kmh": 15.6,
+          "v_min_kmh": 11.1,
+          "v_max_kmh": 26.0,
+          "ci": 1.67
+        },
+        "sabtu_1230": {
+          "min_mnt": 3,
+          "max_mnt": 6,
+          "mid_mnt": 4.5,
+          "time_txt": "3-6 mnt",
+          "v_kmh": 17.3,
+          "v_min_kmh": 13.0,
+          "v_max_kmh": 26.0,
+          "ci": 1.5
+        },
+        "sabtu_1725": {
+          "min_mnt": 3,
+          "max_mnt": 6,
+          "mid_mnt": 4.5,
+          "time_txt": "3-6 mnt",
+          "v_kmh": 17.3,
+          "v_min_kmh": 13.0,
+          "v_max_kmh": 26.0,
+          "ci": 1.5
+        },
+        "minggu_0730": {
+          "min_mnt": 3,
+          "max_mnt": 7,
+          "mid_mnt": 5.0,
+          "time_txt": "3-7 mnt",
+          "v_kmh": 15.6,
+          "v_min_kmh": 11.1,
+          "v_max_kmh": 26.0,
+          "ci": 1.67
+        },
+        "minggu_1725": {
+          "min_mnt": 4,
+          "max_mnt": 4,
+          "mid_mnt": 4.0,
+          "time_txt": "4 mnt",
+          "v_kmh": 19.5,
+          "v_min_kmh": 19.5,
+          "v_max_kmh": 19.5,
+          "ci": 1.33
+        }
+      },
+      {
+        "code": "M5",
+        "name": "Underpass Dewi Sartika -> Margonda NB",
+        "origin_label": "Jl. Dewi Sartika (Brt. KRL)",
+        "dest_label": "Jl. Margonda (Ut. Interaksi)",
+        "origin": "-6.39950,106.81350",
+        "destination": "-6.39545,106.82199",
+        "distance_m": 1300,
+        "vb_kmh": 26.0,
+        "freeflow_time_txt": "3 mnt",
+        "rabu_0730": {
+          "min_mnt": 3,
+          "max_mnt": 3,
+          "mid_mnt": 3.0,
+          "time_txt": "3 mnt",
+          "v_kmh": 26.0,
+          "v_min_kmh": 26.0,
+          "v_max_kmh": 26.0,
+          "ci": 1.0
+        },
+        "rabu_1230": {
+          "min_mnt": 4,
+          "max_mnt": 4,
+          "mid_mnt": 4.0,
+          "time_txt": "4 mnt",
+          "v_kmh": 19.5,
+          "v_min_kmh": 19.5,
+          "v_max_kmh": 19.5,
+          "ci": 1.33
+        },
+        "rabu_1725": {
+          "min_mnt": 4,
+          "max_mnt": 4,
+          "mid_mnt": 4.0,
+          "time_txt": "4 mnt",
+          "v_kmh": 19.5,
+          "v_min_kmh": 19.5,
+          "v_max_kmh": 19.5,
+          "ci": 1.33
+        },
+        "jumat_1725": {
+          "min_mnt": 4,
+          "max_mnt": 4,
+          "mid_mnt": 4.0,
+          "time_txt": "4 mnt",
+          "v_kmh": 19.5,
+          "v_min_kmh": 19.5,
+          "v_max_kmh": 19.5,
+          "ci": 1.33
+        },
+        "sabtu_1230": {
+          "min_mnt": 4,
+          "max_mnt": 4,
+          "mid_mnt": 4.0,
+          "time_txt": "4 mnt",
+          "v_kmh": 19.5,
+          "v_min_kmh": 19.5,
+          "v_max_kmh": 19.5,
+          "ci": 1.33
+        },
+        "sabtu_1725": {
+          "min_mnt": 4,
+          "max_mnt": 4,
+          "mid_mnt": 4.0,
+          "time_txt": "4 mnt",
+          "v_kmh": 19.5,
+          "v_min_kmh": 19.5,
+          "v_max_kmh": 19.5,
+          "ci": 1.33
+        },
+        "minggu_0730": {
+          "min_mnt": 3,
+          "max_mnt": 6,
+          "mid_mnt": 4.5,
+          "time_txt": "3-6 mnt",
+          "v_kmh": 17.3,
+          "v_min_kmh": 13.0,
+          "v_max_kmh": 26.0,
+          "ci": 1.5
+        },
+        "minggu_1725": {
+          "min_mnt": 4,
+          "max_mnt": 4,
+          "mid_mnt": 4.0,
+          "time_txt": "4 mnt",
+          "v_kmh": 19.5,
+          "v_min_kmh": 19.5,
+          "v_max_kmh": 19.5,
+          "ci": 1.33
+        }
+      },
+      {
+        "code": "M6",
+        "name": "Siliwangi WB (Free Left) -> Kartini SB",
+        "origin_label": "Jl. Siliwangi (Shell)",
+        "dest_label": "Jl. Kartini (Sel. Pemuda)",
+        "origin": "-6.39980,106.82400",
+        "destination": "-6.40450,106.81912",
+        "distance_m": 1100,
+        "vb_kmh": 33.0,
+        "freeflow_time_txt": "2 mnt",
+        "rabu_0730": {
+          "min_mnt": 3,
+          "max_mnt": 3,
+          "mid_mnt": 3.0,
+          "time_txt": "3 mnt",
+          "v_kmh": 22.0,
+          "v_min_kmh": 22.0,
+          "v_max_kmh": 22.0,
+          "ci": 1.5
+        },
+        "rabu_1230": {
+          "min_mnt": 3,
+          "max_mnt": 3,
+          "mid_mnt": 3.0,
+          "time_txt": "3 mnt",
+          "v_kmh": 22.0,
+          "v_min_kmh": 22.0,
+          "v_max_kmh": 22.0,
+          "ci": 1.5
+        },
+        "rabu_1725": {
+          "min_mnt": 6,
+          "max_mnt": 12,
+          "mid_mnt": 9.0,
+          "time_txt": "6-12 mnt",
+          "v_kmh": 7.3,
+          "v_min_kmh": 5.5,
+          "v_max_kmh": 11.0,
+          "ci": 4.52
+        },
+        "jumat_1725": {
+          "min_mnt": 4,
+          "max_mnt": 8,
+          "mid_mnt": 6.0,
+          "time_txt": "4-8 mnt",
+          "v_kmh": 11.0,
+          "v_min_kmh": 8.2,
+          "v_max_kmh": 16.5,
+          "ci": 3.0
+        },
+        "sabtu_1230": {
+          "min_mnt": 3,
+          "max_mnt": 7,
+          "mid_mnt": 5.0,
+          "time_txt": "3-7 mnt",
+          "v_kmh": 13.2,
+          "v_min_kmh": 9.4,
+          "v_max_kmh": 22.0,
+          "ci": 2.5
+        },
+        "sabtu_1725": {
+          "min_mnt": 3,
+          "max_mnt": 6,
+          "mid_mnt": 4.5,
+          "time_txt": "3-6 mnt",
+          "v_kmh": 14.7,
+          "v_min_kmh": 11.0,
+          "v_max_kmh": 22.0,
+          "ci": 2.24
+        },
+        "minggu_0730": {
+          "min_mnt": 3,
+          "max_mnt": 3,
+          "mid_mnt": 3.0,
+          "time_txt": "3 mnt",
+          "v_kmh": 22.0,
+          "v_min_kmh": 22.0,
+          "v_max_kmh": 22.0,
+          "ci": 1.5
+        },
+        "minggu_1725": {
+          "min_mnt": 4,
+          "max_mnt": 4,
+          "mid_mnt": 4.0,
+          "time_txt": "4 mnt",
+          "v_kmh": 16.5,
+          "v_min_kmh": 16.5,
+          "v_max_kmh": 16.5,
+          "ci": 2.0
+        }
+      }
+    ]
   }
 }

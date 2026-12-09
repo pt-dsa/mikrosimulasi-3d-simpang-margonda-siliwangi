@@ -146,8 +146,8 @@
 
     if (!info.savedServerDisk) {
       info.message = info.savedLocalStorage
-        ? "Tersimpan di database sesi browser (localStorage). Gunakan tombol Unduh SSOT JSON untuk menyinkronkan ke berkas lokal."
-        : "Diterapkan ke simulasi aktif (gunakan tombol Unduh SSOT JSON untuk menyimpan berkas).";
+        ? "Tersimpan di database sesi browser (localStorage). Gunakan tombol Unduh JSON Database untuk menyinkronkan ke berkas lokal."
+        : "Diterapkan ke simulasi aktif (gunakan tombol Unduh JSON Database untuk menyimpan berkas).";
     }
     store.lastPersistInfo = info;
     return info;
@@ -280,7 +280,7 @@
   }
 
   function importTrafficDataFile(fileName, rawText) {
-    if (!store.baselineBundle) throw new Error("Baseline SSOT belum dimuat.");
+    if (!store.baselineBundle) throw new Error("Baseline Database Kajian belum dimuat.");
     const nextBundle = deepClone(store.baselineBundle);
     const ssot = nextBundle.ssot;
     const lowerName = String(fileName || "").toLowerCase();
@@ -301,7 +301,7 @@
       store.customLabel = `Impor JSON: ${fileName}`;
       store.lastLoadedAt = new Date();
       store.customImportSummary = {
-        mode: "JSON SSOT Lengkap",
+        mode: "JSON Database Kajian Lengkap",
         fileName,
         totalKend: nextBundle.ssot.totals_24h.total_kend,
         peakKend: nextBundle.ssot.totals_24h.peak_kend,

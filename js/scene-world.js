@@ -1578,23 +1578,35 @@
     pulauGrass.position.set(pCx * 0.08, 0.30, -pCy * 0.08);
     scene.add(pulauGrass);
 
-    // Low green perimeter fence posts around Pulau Segitiga Tugu Jam (merged!)
+    // Low green perimeter fence posts around Pulau Segitiga Tugu Jam (with pedestrian refuge gaps facing zebra_timur [edge 0] & zebra_selatan [edge 4]!)
     for (let i = 0; i < pulauPoly.length; i++) {
       const a = pulauPoly[i];
       const b = pulauPoly[(i + 1) % pulauPoly.length];
       const segLen = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      const midP = pt((a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5, 0.52);
-      staticLandmarkParts.push({
-        geo: UNIT_BOX_GEO,
-        sx: segLen * 0.88,
-        sy: 0.42,
-        sz: 0.08,
-        x: midP.x,
-        y: midP.y,
-        z: midP.z,
-        ry: Math.atan2(b[1] - a[1], b[0] - a[0]),
-        color: 0x15803d,
-      });
+      const ry = Math.atan2(b[1] - a[1], b[0] - a[0]);
+      // Edge 0 (North: [2.2,-16.8]->[15.8,-19.2]) faces zebra_timur (~t=0.60..0.82); Edge 4 (NW: [-3.4,-25.8]->[2.2,-16.8]) faces zebra_selatan (~t=0.62..0.90)
+      const subRanges = i === 0
+        ? [[0.06, 0.56], [0.84, 0.96]]
+        : i === 4
+          ? [[0.06, 0.58], [0.91, 0.96]]
+          : [[0.06, 0.94]];
+      for (const [u0, u1] of subRanges) {
+        const subLen = segLen * (u1 - u0);
+        if (subLen < 0.35) continue;
+        const uMid = (u0 + u1) * 0.5;
+        const midP = pt(a[0] + (b[0] - a[0]) * uMid, a[1] + (b[1] - a[1]) * uMid, 0.52);
+        staticLandmarkParts.push({
+          geo: UNIT_BOX_GEO,
+          sx: subLen,
+          sy: 0.42,
+          sz: 0.08,
+          x: midP.x,
+          y: midP.y,
+          z: midP.z,
+          ry,
+          color: 0x15803d,
+        });
+      }
     }
 
     // ICONIC 4-PILLAR HOLLOW TUGU JAM MARGONDA (Structural body merged into staticLandmarkParts, 4 clock+emblem Instanced!)
@@ -1711,18 +1723,26 @@
     const pedLensDualGeo = new THREE.CylinderGeometry(0.11, 0.11, 0.36, 8);
     pedLensDualGeo.rotateZ(Math.PI / 2);
 
-    function addSidewalkPadAndPedSignal(zebraId, waitPos, alongZebra, perpRoad, isOnIsland) {
-      const yPad = isOnIsland ? 0.28 : 0.18;
+    function addSidewalkPadAndPedSignal(zebraId, waitPos, alongZebra, perpRoad, isOnIsland, customPoleXY = null) {
+      const yPad = isOnIsland ? 0.34 : 0.18;
       const yaw = rotYFromTangent(alongZebra.x, alongZebra.z);
+      const padMat4 = makeGroupMatrix(new THREE.Vector3(waitPos.x, 0, waitPos.z), yaw);
       if (!isOnIsland) {
-        const padMat4 = makeGroupMatrix(new THREE.Vector3(waitPos.x, 0, waitPos.z), yaw);
         staticLandmarkParts.push(
           { geo: UNIT_BOX_GEO, sx: 3.2, sy: 0.20, sz: 2.8, y: 0.09, color: 0xcbd5e1, parentMatrix: padMat4 },
           { geo: UNIT_BOX_GEO, sx: 0.42, sy: 0.21, sz: 2.4, x: 0.9, y: 0.10, color: 0xfacc15, parentMatrix: padMat4 }
         );
+      } else {
+        // Dedicated concrete refuge pad + yellow tactile strip inside Pulau Segitiga Tugu Jam (>= 1.0 m clear of curb!)
+        staticLandmarkParts.push(
+          { geo: UNIT_BOX_GEO, sx: 2.2, sy: 0.08, sz: 2.0, y: 0.31, color: 0xcbd5e1, parentMatrix: padMat4 },
+          { geo: UNIT_BOX_GEO, sx: 0.36, sy: 0.09, sz: 1.75, x: 0.65, y: 0.315, color: 0xfacc15, parentMatrix: padMat4 }
+        );
       }
       // Compact Pelican pedestrian signal pole beside waiting pad (post/head merged, 1 dual-face lens mesh per pole!)
-      const polePos = waitPos.clone().addScaledVector(perpRoad, 1.45);
+      const polePos = customPoleXY
+        ? pt(customPoleXY[0], customPoleXY[1], 0)
+        : waitPos.clone().addScaledVector(perpRoad, 1.45);
       refs.poleAuditCoords.push({ kind: "pelican_ped", id: zebraId, x: polePos.x, y: -polePos.z });
       const pMat4 = makeGroupMatrix(new THREE.Vector3(polePos.x, 0, polePos.z), yaw);
       staticLandmarkParts.push(
@@ -1739,6 +1759,12 @@
       refs.pedSignalMats.push(lensMat);
       return yPad;
     }
+
+    // Safe interior refuge coordinates inside Pulau Segitiga Tugu Jam (>= 1.89 m inside curb, >= 4.5 m from UTARA_LURUS_L1, clear of Tugu Jam tower)
+    const ISLAND_WAIT_OVERRIDES = {
+      zebra_selatan: { waitB: [3.0, -20.6], poleB: [1.6, -21.8] },
+      zebra_timur: { waitB: [10.6, -20.2], poleB: [11.5, -19.8] },
+    };
 
     function addZebraCrossing(cfgZ, registerPed = true) {
       const pA = pt(cfgZ.curbA[0], cfgZ.curbA[1], 0.083);
@@ -1763,10 +1789,13 @@
       }
 
       if (registerPed) {
+        const ov = ISLAND_WAIT_OVERRIDES[cfgZ.id] || null;
         const waitA = cfgZ.waitA ? pt(cfgZ.waitA[0], cfgZ.waitA[1], 0.083) : pA.clone().addScaledVector(alongZebra, -1.6);
-        const waitB = cfgZ.waitB ? pt(cfgZ.waitB[0], cfgZ.waitB[1], 0.083) : pB.clone().addScaledVector(alongZebra, 1.6);
-        const waitAY = addSidewalkPadAndPedSignal(cfgZ.id, waitA, alongZebra, perpRoad, false);
-        const waitBY = addSidewalkPadAndPedSignal(cfgZ.id, waitB, alongZebra.clone().negate(), perpRoad, Boolean(cfgZ.endOnPulauB));
+        const waitB = ov?.waitB
+          ? pt(ov.waitB[0], ov.waitB[1], 0.083)
+          : (cfgZ.waitB ? pt(cfgZ.waitB[0], cfgZ.waitB[1], 0.083) : pB.clone().addScaledVector(alongZebra, 1.6));
+        const waitAY = addSidewalkPadAndPedSignal(cfgZ.id, waitA, alongZebra, perpRoad, false, null);
+        const waitBY = addSidewalkPadAndPedSignal(cfgZ.id, waitB, alongZebra.clone().negate(), perpRoad, Boolean(cfgZ.endOnPulauB), ov?.poleB || null);
         refs.zebraMeta.push({
           id: cfgZ.id,
           center,
@@ -2788,20 +2817,22 @@
       hmMerge: heatMerge,
     };
 
-    // 15E. Directional Traffic Congestion Pattern Layer (8 KAJIAN_1 Corridor Segments merged into 1 Vertex-Color Mesh = +1 Draw Call!)
+    // 15E. Directional Traffic Congestion Pattern Layer (8 Margonda-Siliwangi Corridor Segments merged into 1 Vertex-Color Mesh = +1 Draw Call!)
+    // Tightly calibrated widths (0.72-0.74m) & curb-inset offsets so 100.0% stays cleanly inside asphalt without spilling onto sidewalks!
     {
       const gmPos = [];
       const gmCol = [];
       const gmIdx = [];
       let vCursor = 0;
+      refs.gmapsTrafficRibbonMeta = [];
 
-      const appendTrafficBand = (segId, helper, s0, s1, latLeft, ribbonW = 1.35) => {
+      const appendTrafficBand = (segId, helper, s0, s1, latLeft, ribbonW = 0.74, isUnderpass = false) => {
         if (!helper || helper.totalLen < 10) return;
         const lo = Math.max(2, Math.min(helper.totalLen - 2, Math.min(s0, s1)));
         const hi = Math.max(2, Math.min(helper.totalLen - 2, Math.max(s0, s1)));
-        if (hi - lo < 6) return;
+        if (hi - lo < 4) return;
         const pts = [];
-        const step = 4.6;
+        const step = 4.2;
         for (let s = lo; s < hi; s += step) {
           const smp = helper.sampleAtS(s);
           const leftV = new THREE.Vector3(smp.dir.z, 0, -smp.dir.x);
@@ -2815,12 +2846,16 @@
         if (n < 2) return;
         const startVertex = vCursor;
         const halfW = ribbonW * 0.5;
-        const yBand = 0.091;
+        const yBand = 0.090;
+        const leftEdge2d = [];
+        const rightEdge2d = [];
         for (let i = 0; i < n; i++) {
           const { p, leftV } = pts[i];
           const pL = p.clone().addScaledVector(leftV, halfW);
           const pR = p.clone().addScaledVector(leftV, -halfW);
           gmPos.push(pL.x, yBand, pL.z, pR.x, yBand, pR.z);
+          leftEdge2d.push([Number(pL.x.toFixed(2)), Number((-pL.z).toFixed(2))]);
+          rightEdge2d.push([Number(pR.x.toFixed(2)), Number((-pR.z).toFixed(2))]);
           // Default green (#22c55e)
           gmCol.push(0.133, 0.773, 0.369, 0.133, 0.773, 0.369);
           if (i < n - 1) {
@@ -2832,19 +2867,26 @@
         vCursor += count;
         if (!refs.gmapsTrafficRanges[segId]) refs.gmapsTrafficRanges[segId] = [];
         refs.gmapsTrafficRanges[segId].push({ startVertex, count });
+        refs.gmapsTrafficRibbonMeta.push({
+          segId,
+          isUnderpass,
+          ring: [...leftEdge2d, ...rightEdge2d.reverse()],
+        });
       };
 
-      // 8 KAJIAN_1 outer-shoulder bands hugging exact curb lines (keep lane markings, RHK & queue indicators crisp!)
-      appendTrafficBand("margonda_utara_sb", helpers.margondaSB, 18, helpers.margondaSB.totalLen - 34, 4.65, 1.40);
-      appendTrafficBand("margonda_utara_nb", helpers.margondaNB, 28, helpers.margondaNB.totalLen - 16, 4.05, 1.40);
-      appendTrafficBand("kartini_selatan_nb", helpers.kartiniNB, 16, helpers.kartiniNB.totalLen - 34, 3.85, 1.35);
-      appendTrafficBand("kartini_selatan_sb", helpers.kartiniSB, 34, helpers.kartiniSB.totalLen - 16, 3.75, 1.35);
-      appendTrafficBand("siliwangi_mulut_wb", helpers.siliwangiEast, 4, 94, -4.45, 1.35);
-      appendTrafficBand("siliwangi_mulut_eb", helpers.siliwangiEast, 4, 94, 4.45, 1.35);
-      appendTrafficBand("siliwangi_timur_2tt", helpers.siliwangiEast, 96, helpers.siliwangiEast.totalLen - 14, 3.65, 1.25);
-      appendTrafficBand("siliwangi_timur_2tt", helpers.siliwangiEast, 96, helpers.siliwangiEast.totalLen - 14, -3.65, 1.25);
-      appendTrafficBand("underpass_merge_nb", helpers.upSurfaceW, 14, helpers.upSurfaceW.totalLen - 8, 3.55, 1.35);
-      appendTrafficBand("underpass_merge_nb", helpers.upRamp, helpers.upRamp.totalLen * 0.70, helpers.upRamp.totalLen - 4, 3.65, 1.35);
+      // 8 corridor segments hugging exact inner asphalt curb edge (100% inside asphalt, crisp & clean, zero sidewalk bleed!)
+      appendTrafficBand("margonda_utara_sb", helpers.margondaSB, 18, helpers.margondaSB.totalLen - 34, 4.05, 0.74, false);
+      appendTrafficBand("margonda_utara_nb", helpers.margondaNB, 28, helpers.margondaNB.totalLen - 16, 3.55, 0.74, false);
+      appendTrafficBand("kartini_selatan_nb", helpers.kartiniNB, 16, helpers.kartiniNB.totalLen - 34, 3.35, 0.74, false);
+      appendTrafficBand("kartini_selatan_sb", helpers.kartiniSB, 34, helpers.kartiniSB.totalLen - 16, 3.25, 0.74, false);
+      appendTrafficBand("siliwangi_mulut_wb", helpers.siliwangiMouthWB, 4, helpers.siliwangiMouthWB.totalLen - 4, 2.30, 0.74, false);
+      appendTrafficBand("siliwangi_mulut_eb", helpers.siliwangiMouthEB, 4, helpers.siliwangiMouthEB.totalLen - 4, 2.30, 0.74, false);
+      appendTrafficBand("siliwangi_mulut_wb", helpers.siliwangiEast, 2, 94, -3.85, 0.74, false);
+      appendTrafficBand("siliwangi_mulut_eb", helpers.siliwangiEast, 2, 94, 3.85, 0.74, false);
+      appendTrafficBand("siliwangi_timur_2tt", helpers.siliwangiEast, 96, helpers.siliwangiEast.totalLen - 14, 3.35, 0.72, false);
+      appendTrafficBand("siliwangi_timur_2tt", helpers.siliwangiEast, 96, helpers.siliwangiEast.totalLen - 14, -3.35, 0.72, false);
+      appendTrafficBand("underpass_merge_nb", helpers.upSurfaceW, 14, helpers.upSurfaceW.totalLen - 8, 3.25, 0.72, true);
+      appendTrafficBand("underpass_merge_nb", helpers.upRamp, helpers.upRamp.totalLen * 0.70, helpers.upRamp.totalLen - 4, 3.25, 0.72, true);
 
       if (gmIdx.length > 0) {
         const gmGeo = new THREE.BufferGeometry();
@@ -2854,16 +2896,16 @@
         const gmMat = new THREE.MeshBasicMaterial({
           vertexColors: true,
           transparent: true,
-          opacity: 0.80,
+          opacity: 0.84,
           depthWrite: false,
           polygonOffset: true,
-          polygonOffsetFactor: -2.2,
-          polygonOffsetUnits: -4.4,
+          polygonOffsetFactor: -2.4,
+          polygonOffsetUnits: -4.8,
           side: THREE.DoubleSide,
         });
         const gmMesh = new THREE.Mesh(gmGeo, gmMat);
-        gmMesh.name = "gmaps_traffic_merged_kajian1";
-        gmMesh.renderOrder = 5;
+        gmMesh.name = "gmaps_traffic_merged_ms";
+        gmMesh.renderOrder = 6;
         refs.gmapsTrafficGroup.add(gmMesh);
         refs.gmapsTrafficMesh = gmMesh;
       }

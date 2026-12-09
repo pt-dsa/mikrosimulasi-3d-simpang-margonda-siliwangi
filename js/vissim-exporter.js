@@ -418,7 +418,7 @@
       `<li><code>telemetri_simulasi_live.csv</code> : Rekaman telemetri simulasi berjalan (kendaraan aktif, throughput, kecepatan, tundaan, antrean, LOS)</li>`,
       `<li><code>vissim_hourly_profile.csv</code> : Profil arus lalu lintas 24 jam (SM, MP, AU, Bus, KB, Total Kend &amp; SMP)</li>`,
       `<li><code>vissim_turning_volumes.csv</code> : Matriks pergerakan belok (BKi, Lurus, BKa) 3 kaki simpang + Underpass Dewi Sartika</li>`,
-      `<li><code>ringkasan_kinerja_ssot_20thn.csv</code> : Ringkasan proyeksi kinerja 20 tahun (2026-2046) &amp; kelayakan ekonomi SSOT</li>`,
+      `<li><code>ringkasan_kinerja_ssot_20thn.csv</code> : Ringkasan proyeksi kinerja 20 tahun (2026-2046) &amp; kelayakan ekonomi Database Kajian</li>`,
     ];
     const vissimItems = [
       `<li><code id="vissimInpxFilename">${xmlEsc(inpxName)}</code> : Jaringan XML lengkap PTV VISSIM (Simpang 3 + Underpass + Merge Nose, 5 golongan, APILL + Pelican, Wiedemann-74)</li>`,
@@ -531,7 +531,7 @@
         },
         random_seeds: [42, 77, 101, 205, 309],
         version_hash: meta.version_hash || "",
-        sumber_data: ssot.status_sumber || "SSOT 2026",
+        sumber_data: "Analisis Database Kajian (2026)",
       },
       null,
       2

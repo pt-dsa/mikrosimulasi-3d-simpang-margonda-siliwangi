@@ -630,19 +630,36 @@
     };
 
     // 1A & 1B. UTARA LURUS (Jl. Margonda SB -> Jl. Raya Kartini SB; at-grade in Alt 0-3!)
+    // Shifted cleanly west around Pulau Segitiga Tugu Jam so vehicle hulls (halfW + 0.40m) have 0.00 m2 overlap with island/curb/poles!
     const utaraLurusBase = [
       ...sliceHelper(h.margondaSB, 0, h.margondaSB.totalLen, 12),
       ...sliceHelper(h.kartiniSB, 6, h.kartiniSB.totalLen, 12),
     ];
     const sbLen = h.margondaSB.totalLen;
-    for (const [lid, latStart, latEnd, share, mKey] of [
-      ["UTARA_LURUS_L1", 0.0, 1.5, 0.18, "kartini_sb_l1"],
-      ["UTARA_LURUS_L2", -2.65, -1.55, 0.16, "kartini_sb_l2"],
-    ]) {
-      const poly = buildVariableOffsetPolyline3D(
-        utaraLurusBase,
-        (s) => latStart + (latEnd - latStart) * smoothStep(s, sbLen - 10, sbLen + 40)
-      );
+    const utaraLurusSpecs = [
+      [
+        "UTARA_LURUS_L1",
+        (s) => {
+          const bump = -1.75 * Math.exp(-Math.pow((s - (sbLen + 13.0)) / 14.0, 2));
+          const trend = 1.50 * smoothStep(s, sbLen + 28.0, sbLen + 64.0);
+          return trend + bump;
+        },
+        0.18,
+        "kartini_sb_l1",
+      ],
+      [
+        "UTARA_LURUS_L2",
+        (s) => {
+          const bump = -1.75 * Math.exp(-Math.pow((s - (sbLen + 13.0)) / 14.0, 2));
+          const trend = -2.65 + 1.10 * smoothStep(s, sbLen + 28.0, sbLen + 64.0);
+          return trend + bump;
+        },
+        0.16,
+        "kartini_sb_l2",
+      ],
+    ];
+    for (const [lid, latFn, share, mKey] of utaraLurusSpecs) {
+      const poly = buildVariableOffsetPolyline3D(utaraLurusBase, latFn);
       const stopSm = findClosestS(poly, northSmStopPt);
       const stopCar = Math.min(stopSm - 4.2, findClosestS(poly, northCarStopPt));
       routes.push({

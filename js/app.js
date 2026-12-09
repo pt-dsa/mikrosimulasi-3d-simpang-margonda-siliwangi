@@ -80,7 +80,7 @@
   let userToggledScenarioCard = false;
   let activeMobileDrawer = null;
   const _lastHtmlCache = new Map();
-  const SSOT_ABBR_HTML = '<abbr class="abbr-term" tabindex="0" data-abbr="SSOT">SSOT</abbr>';
+  const SSOT_ABBR_HTML = '<abbr class="abbr-term" tabindex="0" data-abbr="Database Kajian">Database Kajian</abbr>';
   const OSM_ABBR_HTML = '<abbr class="abbr-term" tabindex="0" data-abbr="OSM">OSM</abbr>';
   function setHtmlCached(id, html) {
     if (_lastHtmlCache.get(id) === html) return;
@@ -360,8 +360,51 @@
     }
   }
 
+  function mapHourToPeriod(hr) {
+    const h = Math.max(0, Math.min(23, Math.round(Number(hr) || 0)));
+    if (h >= 6 && h <= 8) return { period: "pagi", session: "pagi" };
+    if (h >= 11 && h <= 13) return { period: "siang", session: "siang" };
+    if (h >= 16 && h <= 18) return { period: "sore", session: "sore" };
+    return { period: "cycle24", session: "all" };
+  }
+
+  function syncPeriodFromGmapsHour(hr, opts = {}) {
+    const h = Math.max(0, Math.min(23, Math.round(Number(hr) || 0)));
+    CFG.gmapsHour = h;
+    const mapped = mapHourToPeriod(h);
+    if (!opts.keepSession) CFG.gmapsSession = mapped.session;
+    CFG.period = mapped.period;
+    const perSel = document.getElementById("periodSelect");
+    if (perSel && perSel.value !== CFG.period) perSel.value = CFG.period;
+    if (engine) {
+      engine.state.dynamicHour = h;
+      lastCycle24Hour = h;
+    }
+    syncCycle24LightingIfAuto(false);
+    updateTimeContextBadges();
+    renderSSOTBox();
+    if (worldRefs) renderScenarioSpotlight(CFG.scenario);
+    updateGmapsTrafficOverlay();
+    window.SIM3D.Dashboard?.refresh?.();
+  }
+
   function applyTimeContext(opts = {}) {
     const targetHour = CFG.period === "pagi" ? 7.0 : CFG.period === "siang" ? 12.0 : CFG.period === "sore" ? 17.0 : 5.5;
+    if (CFG.period === "pagi") {
+      CFG.gmapsHour = 7;
+      CFG.gmapsSession = "pagi";
+    } else if (CFG.period === "siang") {
+      CFG.gmapsHour = 12;
+      CFG.gmapsSession = "siang";
+    } else if (CFG.period === "sore") {
+      CFG.gmapsHour = 17;
+      CFG.gmapsSession = "sore";
+    } else {
+      CFG.gmapsHour = Math.max(0, Math.min(23, Math.floor(opts.reseed ? targetHour : (engine?.state?.dynamicHour ?? targetHour))));
+      CFG.gmapsSession = "all";
+    }
+    const perSel = document.getElementById("periodSelect");
+    if (perSel && perSel.value !== CFG.period) perSel.value = CFG.period;
     if (engine) {
       if (opts.reseed) {
         telemetryHistory = [];
@@ -390,7 +433,7 @@
         ? (CFG.lightingManualOverride ? " · Pencahayaan dikunci manual" : " · Transisi pencahayaan 24 jam otomatis")
         : "";
       showToast(
-        `Tahun ${snap.year}${gTag} · ${snap.periodLabel}: Beban ${snap.simpKendHr.toLocaleString("id-ID")} kend/j | DJ SSOT ${m.djEff.toFixed(3).replace(".", ",")} (LOS ${m.losEff})${autoNote}.`,
+        `Tahun ${snap.year}${gTag} · ${snap.periodLabel}: Beban ${snap.simpKendHr.toLocaleString("id-ID")} kend/j | DJ Database Kajian ${m.djEff.toFixed(3).replace(".", ",")} (LOS ${m.losEff})${autoNote}.`,
         4200
       );
     }
@@ -416,10 +459,12 @@
 
     if (CFG.period === "cycle24" && dynHrInt !== lastCycle24Hour) {
       lastCycle24Hour = dynHrInt;
+      CFG.gmapsHour = Math.max(0, Math.min(23, dynHrInt));
       syncCycle24LightingIfAuto(false);
       updateTimeContextBadges();
       renderSSOTBox();
       if (worldRefs) renderScenarioSpotlight(CFG.scenario);
+      updateGmapsTrafficOverlay();
       window.SIM3D.Dashboard.refresh();
     } else {
       updateTimeContextBadges();
@@ -668,7 +713,7 @@
 
     document.getElementById("syncSourceLabel").textContent = store.isCustomOverride
       ? store.customLabel
-      : meta.source_label || ssot.status_sumber || "SSOT Baseline 2026";
+      : "Analisis Database Kajian (2026)";
     document.getElementById("syncVersionHash").textContent = meta.version_hash || "-";
     document.getElementById("syncTimestamp").textContent = meta.exported_at_iso ? meta.exported_at_iso.replace("T", " ").slice(0, 19) : "-";
     document.getElementById("syncPeakFlow").textContent = `${ssot.totals_24h.peak_kend.toLocaleString("id-ID")} kend/jam (${ssot.totals_24h.total_kend.toLocaleString("id-ID")}/hr)`;
@@ -1118,7 +1163,7 @@
             id: "a0_simpang", num: 1, label: "Kejenuhan APILL 3 Fase", area: "Simpang 3 Margonda-Siliwangi",
             worldPos: pt(jx + 4, jy + 2, 2.8), camPos: [jx + 48, 50, -jy + 74], camTgt: [jx + 6, 0, -jy - 2],
             desc: "Siklus panjang 115 detik tanpa fase overlap memicu antrean panjang di Jl. Margonda SB & Jl. Siliwangi WB serta gesekan penyeberang.",
-            impact: `SSOT ${yrLbl} (${snap.periodLabel}): DJ = ${fmt(met.djEff, 3)} | Tundaan ${fmt(met.tEff, 2)} det (LOS ${met.losEff}).`,
+            impact: `Database Kajian ${yrLbl} (${snap.periodLabel}): DJ = ${fmt(met.djEff, 3)} | Tundaan ${fmt(met.tEff, 2)} det (LOS ${met.losEff}).`,
             refs: ["pkji2023", "pm96", "pm49"],
           },
           {
@@ -1152,7 +1197,7 @@
             id: "a1_apill", num: 1, label: "Re-timing APILL S=100d", area: "Simpang 3 APILL",
             worldPos: pt(jx + 4, jy + 2, 2.8), camPos: [jx + 46, 48, -jy + 72], camTgt: [jx + 6, 0, -jy - 2],
             desc: "Pemangkasan siklus dari 115d menjadi 100d (F1 Utara 35d, F2 Selatan 27d, F3 Timur 23d) memperbaiki tundaan tetapi belum memakai fase overlap.",
-            impact: `SSOT ${yrLbl} (${snap.periodLabel}): DJ = ${fmt(met.djEff, 3)} | Tundaan ${fmt(met.tEff, 2)} det (LOS ${met.losEff}) | Investasi ${invTxt}.`,
+            impact: `Database Kajian ${yrLbl} (${snap.periodLabel}): DJ = ${fmt(met.djEff, 3)} | Tundaan ${fmt(met.tEff, 2)} det (LOS ${met.losEff}) | Investasi ${invTxt}.`,
             refs: ["pkji2023", "pm49", "pm96"],
           },
           {
@@ -1186,7 +1231,7 @@
             id: "a3_simpang", num: 2, label: "Paket APILL Overlap S=90d", area: "Simpang 3 Margonda-Siliwangi",
             worldPos: pt(jx + 4, jy + 2, 2.8), camPos: [jx + 50, 52, -jy + 76], camTgt: [jx + 6, 0, -jy - 2],
             desc: "Manfaat tambahan penurunan DJ dibanding Alt 2 hanya 0,028 (0,659 -> 0,631), tidak sebanding dengan lonjakan biaya pembebasan lahan.",
-            impact: `SSOT ${yrLbl} (${snap.periodLabel}): DJ = ${fmt(met.djEff, 3)} | Tundaan ${fmt(met.tEff, 2)} det (LOS ${met.losEff}) | MCA ${fmt(mcaVal, 2)}.`,
+            impact: `Database Kajian ${yrLbl} (${snap.periodLabel}): DJ = ${fmt(met.djEff, 3)} | Tundaan ${fmt(met.tEff, 2)} det (LOS ${met.losEff}) | MCA ${fmt(mcaVal, 2)}.`,
             refs: ["pkji2023", "pm49", "pedomanFs2026"],
           },
         ],
@@ -1206,7 +1251,7 @@
             id: "a4_deck", num: 1, label: "Dek Flyover 4/2-T (+6,8 m)", area: "Atas Simpang 3 Margonda-Kartini",
             worldPos: pt(jx + 2, jy + 6, 8.2), camPos: [76, 78, 118], camTgt: [8, 5, -8],
             desc: "Arus lurus Margonda <-> Kartini melintas bebas hambatan di atas 12 pier T beton prategang, sementara Simpang 3 bawah hanya melayani belok Siliwangi.",
-            impact: `SSOT ${yrLbl} (${snap.periodLabel}): DJ = ${fmt(met.djEff, 3)} (LOS ${met.losEff}) | Tundaan ${fmt(met.tEff, 2)} det (2046 puncak: ${fmt(dj46Val, 3)}).`,
+            impact: `Database Kajian ${yrLbl} (${snap.periodLabel}): DJ = ${fmt(met.djEff, 3)} (LOS ${met.losEff}) | Tundaan ${fmt(met.tEff, 2)} det (2046 puncak: ${fmt(dj46Val, 3)}).`,
             refs: ["pdgj2021", "pkji2023", "se07"],
           },
           {
@@ -1233,7 +1278,7 @@
           id: "a2_apill", num: 1, label: "ATCS Overlap 95d + Pelican 5d", area: "Simpang 3 & RHK Motor",
           worldPos: pt(jx + 6, jy + 6, 2.8), camPos: [jx + 52, 54, -jy + 78], camTgt: [jx + 6, 0, -jy - 4],
           desc: "Fase 1 Overlap menjalankan Utara & Selatan Lurus simultan (35d) + jendela All-Red Pelican 5d (PV2 > 1,7x10^9) dan RHK Motor presisi.",
-          impact: `SSOT ${yrLbl} (${snap.periodLabel}): DJ = ${fmt(met.djEff, 3)} | Tundaan ${fmt(met.tEff, 2)} det (LOS ${met.losEff}; puncak 2046: ${fmt(dj46Val, 3)}).`,
+          impact: `Database Kajian ${yrLbl} (${snap.periodLabel}): DJ = ${fmt(met.djEff, 3)} | Tundaan ${fmt(met.tEff, 2)} det (LOS ${met.losEff}; puncak 2046: ${fmt(dj46Val, 3)}).`,
           refs: ["pm49", "pkji2023", "pm34"],
         },
         {
@@ -2208,7 +2253,7 @@
     try { localStorage.removeItem(TC7D_STORAGE_KEY); } catch (_e) {}
     updateGmapsTrafficOverlay();
     window.SIM3D.Dashboard?.refresh?.();
-    showToast("Rekap TC 7 Hari dikembalikan ke Hasil Analisis Terkalibrasi SSOT.", 3200);
+    showToast("Estimasi profil 7 hari dikembalikan ke Analisis Database Kajian.", 3200);
   }
 
   function computeGmapsSnapshot(hourArg = null, scenarioOverride = null, modeOverride = null, dayOverride = null) {
@@ -2317,7 +2362,7 @@
       if (lblC) lblC.textContent = `Indeks CI: ${snap.avgCi.toFixed(2).replace(".", ",")}`;
       if (lblTc) lblTc.textContent = `TC (${snap.dayKey === "all" ? "Rata2 7H" : snap.dayLabel}): ${snap.tcKend.toLocaleString("id-ID")} kend/j (${Math.round(snap.tcSmp).toLocaleString("id-ID")} smp/j)`;
       if (lblSrc) {
-        lblSrc.textContent = snap.isPrimaryTc ? "Primer CSV" : "Terkalibrasi SSOT";
+        lblSrc.textContent = snap.isPrimaryTc ? "Primer CSV" : "Analisis Database Kajian";
         lblSrc.classList.toggle("is-primary", Boolean(snap.isPrimaryTc));
       }
       if (worldRefs && window.SIM3D.World?.updateGmapsTrafficLayer) {
@@ -2342,11 +2387,10 @@
     const btn = document.getElementById("btnGmapsSweep");
     if (btn) btn.textContent = "Hentikan";
     if (CFG.gmapsHour < 6 || CFG.gmapsHour >= 22) CFG.gmapsHour = 6;
-    updateGmapsTrafficOverlay();
+    syncPeriodFromGmapsHour(CFG.gmapsHour);
     gmapsSweepTimer = setInterval(() => {
-      CFG.gmapsHour = CFG.gmapsHour >= 22 ? 6 : CFG.gmapsHour + 1;
-      updateGmapsTrafficOverlay();
-      window.SIM3D.Dashboard?.refresh?.();
+      const nextHr = CFG.gmapsHour >= 22 ? 6 : CFG.gmapsHour + 1;
+      syncPeriodFromGmapsHour(nextHr);
     }, 850);
   }
 
@@ -2726,7 +2770,7 @@
       }
       updatePhaseBreakdown();
       updateSignalVisuals();
-      showToast(`Pengaturan APILL & Pelican dikembalikan ke desain SSOT (${CFG.scenario.toUpperCase()}).`, 3200);
+      showToast(`Pengaturan APILL & Pelican dikembalikan ke desain Database Kajian (${CFG.scenario.toUpperCase()}).`, 3200);
     });
     document.getElementById("rngVolScale").addEventListener("input", (e) => {
       CFG.volScale = parseFloat(e.target.value);
@@ -2803,18 +2847,14 @@
       window.SIM3D.Dashboard?.refresh?.();
     });
     document.getElementById("selGmapsSession")?.addEventListener("change", (e) => {
+      stopGmapsSweep();
       CFG.gmapsSession = e.target.value || "all";
-      if (CFG.gmapsSession === "pagi") CFG.gmapsHour = 7;
-      else if (CFG.gmapsSession === "siang") CFG.gmapsHour = 12;
-      else if (CFG.gmapsSession === "sore") CFG.gmapsHour = 17;
-      updateGmapsTrafficOverlay();
-      window.SIM3D.Dashboard?.refresh?.();
+      const nextHr = CFG.gmapsSession === "pagi" ? 7 : CFG.gmapsSession === "siang" ? 12 : CFG.gmapsSession === "sore" ? 17 : CFG.gmapsHour;
+      syncPeriodFromGmapsHour(nextHr, { keepSession: true });
     });
     document.getElementById("rngTrafficHour")?.addEventListener("input", (e) => {
       stopGmapsSweep();
-      CFG.gmapsHour = parseInt(e.target.value, 10);
-      updateGmapsTrafficOverlay();
-      window.SIM3D.Dashboard?.refresh?.();
+      syncPeriodFromGmapsHour(parseInt(e.target.value, 10));
     });
     document.getElementById("btnGmapsSweep")?.addEventListener("click", () => {
       if (gmapsSweepTimer) stopGmapsSweep();
@@ -2875,7 +2915,7 @@
     });
     document.getElementById("btnExportSsotJson")?.addEventListener("click", () => {
       const tag = window.SIM3D.SSOT.exportCurrentSsotJson();
-      if (tag) showToast(`Berkas database SSOT terbaru (${tag}) berhasil diunduh: ssot_sim_data.json.`);
+      if (tag) showToast(`Berkas Database Kajian terbaru (${tag}) berhasil diunduh: ssot_sim_data.json.`);
     });
     document.getElementById("tcManualForm")?.addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -2896,11 +2936,11 @@
           out.innerHTML = `
             <strong>Data ${res.entry.stationId} (Jam ${String(res.entry.hour).padStart(2, "0")}:00 WIB) diterapkan langsung ke simulasi 3D!</strong><br/>
             Volume Pos: <strong>${res.entry.totalKend.toLocaleString("id-ID")} kend/jam</strong> |
-            Arus Harian SSOT Baru: <strong>${res.summary.totalKend.toLocaleString("id-ID")} kend/hari</strong> (Puncak <strong>${res.summary.peakKend.toLocaleString("id-ID")} kend/j</strong>)<br/>
+            Arus Harian Database Kajian Baru: <strong>${res.summary.totalKend.toLocaleString("id-ID")} kend/hari</strong> (Puncak <strong>${res.summary.peakKend.toLocaleString("id-ID")} kend/j</strong>)<br/>
             <span style="font-size:0.74rem">${pInfo?.message || "Tersimpan pada sesi aktif."}</span>
           `;
         }
-        showToast(`Data ${res.entry.stationId} diterapkan langsung ke simulasi 3D & database SSOT!`);
+        showToast(`Data ${res.entry.stationId} diterapkan langsung ke simulasi 3D & Database Kajian!`);
       } catch (err) {
         if (out) {
           out.hidden = false;
@@ -2918,13 +2958,13 @@
     document.getElementById("chkAutoPoll").addEventListener("change", (e) => window.SIM3D.SSOT.setAutoPoll(e.target.checked));
     document.getElementById("btnReloadSsot").addEventListener("click", async () => {
       const res = await window.SIM3D.SSOT.checkAndReload(true);
-      showToast(res.error ? `Gagal memuat ulang SSOT: ${res.error}` : `Data SSOT dimuat ulang (hash ${res.hash || "terbaru"}).`);
+      showToast(res.error ? `Gagal memuat ulang Database Kajian: ${res.error}` : `Database Kajian dimuat ulang (hash ${res.hash || "terbaru"}).`);
     });
     document.getElementById("btnResetBaseline").addEventListener("click", async () => {
       await window.SIM3D.SSOT.resetToBaseline();
       document.getElementById("tcImportResult").hidden = true;
       document.getElementById("btnReloadSsot")?.focus();
-      showToast("Data dikembalikan ke Baseline SSOT 2026.");
+      showToast("Data dikembalikan ke Baseline Database Kajian 2026.");
     });
 
     // CCTV Dishub Depok Modal Controls (triggered directly from 3D Map CCTV Pins)
@@ -3071,7 +3111,7 @@
       if (reason === "import-tc" || reason === "manual-tc" || reason === "import-json" || reason === "reset-baseline" || reason === "auto-update") {
         applyTimeContext({ reseed: true, announce: false });
       }
-      if (reason === "auto-update") showToast("Pembaruan otomatis Excel SSOT terdeteksi dan diterapkan!");
+      if (reason === "auto-update") showToast("Pembaruan otomatis Database Kajian terdeteksi dan diterapkan!");
     });
     buildDirectionBadges();
     buildTcPins();
@@ -3170,10 +3210,23 @@
       updateGmapsTrafficOverlay,
       setGmapsHour: (hr) => {
         stopGmapsSweep();
-        CFG.gmapsHour = Math.max(0, Math.min(23, Math.round(Number(hr) || 0)));
-        updateGmapsTrafficOverlay();
-        window.SIM3D.Dashboard?.refresh?.();
+        syncPeriodFromGmapsHour(hr);
       },
+      getRoutePolylines: () =>
+        (engine?.routes || []).map((r) => ({
+          id: r.id,
+          onlyMode: r.onlyMode,
+          pts: (r.poly?.pts || []).map((p) => [Number(p.x.toFixed(2)), Number((-p.z).toFixed(2))]),
+        })),
+      getGmapsTrafficRibbonMeta: () => worldRefs?.gmapsTrafficRibbonMeta || [],
+      getPedWaitCoords: () =>
+        (worldRefs?.zebraMeta || []).map((z) => ({
+          id: z.id,
+          waitA: [Number(z.pA.x.toFixed(2)), Number((-z.pA.z).toFixed(2))],
+          waitB: [Number(z.pB.x.toFixed(2)), Number((-z.pB.z).toFixed(2))],
+          curbA: [Number(z.curbA.x.toFixed(2)), Number((-z.curbA.z).toFixed(2))],
+          curbB: [Number(z.curbB.x.toFixed(2)), Number((-z.curbB.z).toFixed(2))],
+        })),
       setGmapsDay: (dk) => {
         CFG.gmapsDay = dk || "all";
         CFG.tcDashDay = CFG.gmapsDay === "all" ? "avg7" : CFG.gmapsDay;
@@ -3210,9 +3263,21 @@
       },
     };
 
+    // Sync initial DOM select states (guards against browser form restoration or early user interaction during load)
+    const domPeriod = document.getElementById("periodSelect")?.value;
+    if (domPeriod && ["pagi", "siang", "sore", "cycle24"].includes(domPeriod)) CFG.period = domPeriod;
+    const domYear = document.getElementById("yearSelect")?.value;
+    if (domYear) CFG.year = domYear;
+    const initTargetHour = CFG.period === "pagi" ? 7.0 : CFG.period === "siang" ? 12.0 : CFG.period === "sore" ? 17.0 : 5.5;
+    CFG.gmapsHour = Math.floor(initTargetHour);
+    CFG.gmapsSession = CFG.period === "cycle24" ? "all" : CFG.period;
+
     // Instant steady-state population on initial frame
-    const initStats = engine.reseedForContext(CFG, worldRefs, 17.0, 64);
+    const initStats = engine.reseedForContext(CFG, worldRefs, initTargetHour, 64);
     updateTimeContextBadges();
+    renderSSOTBox();
+    if (worldRefs) renderScenarioSpotlight(CFG.scenario);
+    updateGmapsTrafficOverlay();
     updateSignalVisuals();
     if (initStats) { lastHudUpdate = -1; updateTelemetryUI(initStats); }
     updateAllOverlays();
