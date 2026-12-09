@@ -1267,6 +1267,7 @@
         _visPos: pos.clone(),
         _dir: dir,
         prevYaw: initYaw,
+        renderYaw: initYaw,
         yawRate: 0,
         rollAngle: 0,
         pitchAngle: 0,
@@ -1338,11 +1339,11 @@
        then runs fast headless physics settle so queues & density are 100% live immediately!
        ---------------------------------------------------------------------- */
     const SCENARIO_DYNAMICS = {
-      alt0: { demandMul: 1.18, maxVehMul: 1.24, speedMul: 0.56, accelFloor: 1.15, minClearDelta: 0.0 },
-      alt1: { demandMul: 1.04, maxVehMul: 1.06, speedMul: 0.80, accelFloor: 1.45, minClearDelta: 0.0 },
-      alt2: { demandMul: 0.94, maxVehMul: 0.96, speedMul: 1.00, accelFloor: 1.80, minClearDelta: 0.2 },
-      alt3: { demandMul: 0.90, maxVehMul: 0.92, speedMul: 1.03, accelFloor: 1.85, minClearDelta: 0.4 },
-      alt4: { demandMul: 0.86, maxVehMul: 0.88, speedMul: 1.05, accelFloor: 1.90, minClearDelta: 0.6 },
+      alt0: { demandMul: 1.24, maxVehMul: 1.32, speedMul: 0.96, accelFloor: 1.75, minClearDelta: 0.0 },
+      alt1: { demandMul: 1.06, maxVehMul: 1.10, speedMul: 1.00, accelFloor: 1.85, minClearDelta: 0.0 },
+      alt2: { demandMul: 0.94, maxVehMul: 0.96, speedMul: 1.04, accelFloor: 1.95, minClearDelta: 0.2 },
+      alt3: { demandMul: 0.90, maxVehMul: 0.92, speedMul: 1.06, accelFloor: 2.00, minClearDelta: 0.4 },
+      alt4: { demandMul: 0.86, maxVehMul: 0.88, speedMul: 1.08, accelFloor: 2.05, minClearDelta: 0.6 },
     };
     function getScDyn(sc) { return SCENARIO_DYNAMICS[sc] || SCENARIO_DYNAMICS.alt0; }
 
@@ -1382,12 +1383,12 @@
         const placedS = [];
         const baseStep = Math.max(8.5, (route.poly.totalLen - 35) / Math.max(1, targetCount));
 
-        // If leg is currently RED, pack scenario-authentic queue behind its stop line first!
+        // If leg is currently RED, pack scenario-authentic tight bumper-to-bumper queue behind its stop line first!
         if (isRedNow && st0) {
-          const baseQ = cfg.scenario === "alt0" ? 16 : cfg.scenario === "alt1" ? 11 : cfg.scenario === "alt2" ? 6 : 4;
-          const queueCap = cfg.scenario === "alt0" ? 0.85 : 0.62;
+          const baseQ = cfg.scenario === "alt0" ? 30 : cfg.scenario === "alt1" ? 16 : cfg.scenario === "alt2" ? 6 : 4;
+          const queueCap = cfg.scenario === "alt0" ? 1.45 : 0.62;
           const queueTarget = Math.min(Math.ceil(targetCount * queueCap), Math.max(2, Math.round(baseQ * intensity * Math.min(1.55, congestionMul * 0.85))));
-          const qSpacing = cfg.scenario === "alt0" ? 2.2 : 2.9;
+          const qSpacing = cfg.scenario === "alt0" ? 1.05 : 1.35;
           let qCursor = st0.s - 1.0;
           for (let q = 0; q < queueTarget && qCursor > 22; q++) {
             const isRhkHead = q === 0 && st0.sSm > st0.s + 1.5;
@@ -1403,7 +1404,7 @@
             const sPos = isRhkHead ? (st0.sSm - vLen * 0.5 - 0.6) : (qCursor - vLen * 0.5);
             if (sPos <= 16) break;
             const veh = createVehicleData(route, vType, sPos, 0.0);
-            const clearSame = placedS.every((ps) => Math.abs(ps - sPos) > (vLen * 0.5 + 2.8));
+            const clearSame = placedS.every((ps) => Math.abs(ps - sPos) > (vLen * 0.5 + 1.4));
             if (clearSame && !hasSpawnOverlap(veh._pos, veh._dir, veh.len, veh.width, route.id)) {
               veh.waitTime = (cfg.scenario === "alt0" ? 18.0 : 6.0) + q * (cfg.scenario === "alt0" ? 2.2 : 1.4);
               veh.braking = true;
@@ -1454,7 +1455,7 @@
             : (k === 1 && route.id === "FLYOVER_SB_L1") || (k === 2 && route.id === "SELATAN_LURUS_L1")
               ? "bus"
               : pickVehicleType();
-          const veh = createVehicleData(route, vType, sPos, cfg.scenario === "alt0" ? 5.2 : undefined);
+          const veh = createVehicleData(route, vType, sPos, undefined);
           if (!hasSpawnOverlap(veh._pos, veh._dir, veh.len, veh.width, route.id)) {
             state.vehicles.push(veh);
             placedS.push(sPos);
@@ -1836,8 +1837,10 @@
         const pos = v._visPos || v._pos;
         const dir = v._dir;
 
-        // Compute vehicle orientation quaternion matching mesh.lookAt(pos + dir) (+Z forward, preserves Flyover/Underpass slope!)
-        _vForward.set(dir.x, dir.y, dir.z).normalize();
+        // Compute vehicle orientation quaternion with damped yaw (smooth cornering) while preserving Flyover/Underpass pitch!
+        const rYaw = Number.isFinite(v.renderYaw) ? v.renderYaw : Math.atan2(dir.x, dir.z);
+        const hMag = Math.hypot(dir.x, dir.z) || 1;
+        _vForward.set(Math.sin(rYaw) * hMag, dir.y, Math.cos(rYaw) * hMag).normalize();
         _lookMtx.lookAt(_vForward, _originVec, _upVec);
         _qBase.setFromRotationMatrix(_lookMtx);
 
@@ -2349,7 +2352,7 @@
               if (distToLine > -0.6 && distToLine < 85) {
                 if (distToLine < 38) nearStopOrConflict = true;
                 const sig = sigCache[st.leg] || getSignalState(state.simTime, cfg, st.leg);
-                let mustStop = sig.state === "RED" || (sig.state === "AMBER" && (distToLine > 2.8 || v.v < 5.5));
+                let mustStop = sig.state === "RED" || (sig.state === "AMBER" && (distToLine > 1.8 || v.v < 6.0));
 
                 if (st.leg !== "midblock" && !mustStop && sig.state === "GREEN" && distToLine > 0.0 && distToLine < 16.0) {
                   for (const pg in activeInJuncBox) {
@@ -2398,13 +2401,11 @@
             let mergeSlowFactor = 1.0;
             if (v.route.mergeS !== null) {
               const dMerge = v.route.mergeS - v.s;
-              if (dMerge > -14 && dMerge < 52) {
+              if (dMerge > -10 && dMerge < 38) {
                 nearStopOrConflict = true;
-                if (!hasZipperMerge && mergeBusyCount >= 2) mergeSlowFactor = cfg.scenario === "alt0" ? 0.44 : 0.48;
+                if (!hasZipperMerge && mergeBusyCount >= 2) mergeSlowFactor = cfg.scenario === "alt0" ? 0.56 : 0.68;
                 else if (hasZipperMerge && mergeBusyCount >= 5) mergeSlowFactor = 0.88;
               }
-            } else if (cfg.scenario === "alt0" && v.route.group === "underpass" && v.s > v.route.poly.totalLen * 0.62) {
-              mergeSlowFactor = 0.68;
             }
             let weatherSlowFactor = 1.0;
             if (rainImpact.mode !== "clear" && v._pos.y < 1.5) {
@@ -2412,14 +2413,14 @@
               weatherSlowFactor = inFlood ? rainImpact.floodSpeedFactor : rainImpact.speedFactor;
             }
 
-            // 4. IDM Car-Following + Smooth Braking + Hard Non-Overlap Position Clamp
-            const s0 = hardStopAt !== null ? 0.45 : 1.60;
-            const T = (v.type === "sm" ? 0.90 : 1.05) / capacityBonus;
-            const aMax = (v.type === "sm" ? 3.25 : 2.65) * capacityBonus;
-            const bComf = 3.0;
+            // 4. Tight realistic Indonesian IDM Car-Following (bumper-to-bumper queuing, brisk free-flow on empty road!)
+            const s0 = hardStopAt !== null ? 0.45 : (v.type === "sm" ? 0.55 : 0.78);
+            const T = (v.type === "sm" ? 0.58 : 0.72) / Math.max(0.88, capacityBonus);
+            const aMax = (v.type === "sm" ? 3.55 : 2.90) * Math.max(0.92, capacityBonus);
+            const bComf = 3.2;
             const sStar = s0 + Math.max(0, v.v * T + (v.v * dv) / (2 * Math.sqrt(aMax * bComf)));
-            const effScSpeedMul = inJunc ? Math.max(0.95, scDynStep.speedMul) : scDynStep.speedMul;
-            const vDes = v.v0 * effScSpeedMul * mergeSlowFactor * weatherSlowFactor * (1.0 - 0.22 * frictionFactor * (hasLayby ? 0.30 : 1.0));
+            const effScSpeedMul = inJunc ? Math.max(0.98, scDynStep.speedMul) : scDynStep.speedMul;
+            const vDes = v.v0 * effScSpeedMul * mergeSlowFactor * weatherSlowFactor * (1.0 - 0.10 * frictionFactor * (hasLayby ? 0.30 : 1.0));
             let acc = aMax * (1 - Math.pow(v.v / Math.max(2.0, vDes), 4) - Math.pow(sStar / Math.max(0.25, gap), 2));
             if (acc < -6.8) acc = -6.8;
 
@@ -2431,9 +2432,15 @@
             v.v = emergencyYield ? 0 : Math.max(0, Math.min(vDes * 1.10, v.v + acc * dt));
             v.acc = (v.v - prevV) / Math.max(0.01, dt);
             let nextS = v.s + v.v * dt;
-            if (hardStopAt !== null && v.s <= hardStopAt + 0.45 && nextS > hardStopAt) {
-              nextS = hardStopAt;
-              v.v = 0;
+            if (hardStopAt !== null) {
+              const remStop = hardStopAt - v.s;
+              if (remStop >= -0.45 && remStop <= 2.6 && v.v > 3.6) {
+                v.v = Math.min(v.v, Math.max(0, remStop * 1.35));
+              }
+              if (v.s <= hardStopAt + 0.45 && nextS > hardStopAt) {
+                nextS = hardStopAt;
+                v.v = 0;
+              }
             }
             if (sameLeadClampS !== null && nextS > sameLeadClampS) {
               nextS = Math.max(v.s, sameLeadClampS);
@@ -2530,7 +2537,12 @@
             while (dYaw > Math.PI) dYaw -= Math.PI * 2;
             while (dYaw < -Math.PI) dYaw += Math.PI * 2;
             v.prevYaw = curYaw;
-            const rawYr = Math.max(-2.6, Math.min(2.6, dYaw / Math.max(0.012, dt)));
+            let dRender = curYaw - (v.renderYaw ?? curYaw);
+            while (dRender > Math.PI) dRender -= Math.PI * 2;
+            while (dRender < -Math.PI) dRender += Math.PI * 2;
+            const yawStep = dRender * (1 - Math.exp(-13.5 * Math.max(0.008, dt)));
+            v.renderYaw = (v.renderYaw ?? curYaw) + yawStep;
+            const rawYr = Math.max(-2.6, Math.min(2.6, yawStep / Math.max(0.012, dt)));
             v.yawRate = (v.yawRate || 0) + (rawYr - (v.yawRate || 0)) * Math.min(1, dt * 10);
 
             const isMoto = v.type === "sm";
