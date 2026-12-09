@@ -75,7 +75,7 @@
     return { ctx, w, h: cssH, tc };
   }
 
-  function drawProjectionLineChart(canvas, rows, keyPrefix = "dj", maxY = 1.85, critVal = 0.85, critLabel = "Batas Ideal 0,85", activeYear = "2026") {
+  function drawProjectionLineChart(canvas, rows, keyPrefix = "dj", maxY = 1.85, critVal = 0.85, critLabel = "Batas Ideal 0,85", activeYear = "2026", activeScIdx = 2) {
     if (!canvas || !Array.isArray(rows) || rows.length === 0) return;
     const { ctx, w, h, tc } = prepCanvas(canvas, 188);
     const pad = { l: 42, r: 18, t: 26, b: 30 };
@@ -132,7 +132,7 @@
       const vals = years.map((yr) => Number(row[`${keyPrefix}_${yr}`] || 0));
       const col = tc.altCols[rIdx % tc.altCols.length];
       ctx.strokeStyle = col;
-      ctx.lineWidth = rIdx === 2 ? 3.2 : 2.0;
+      ctx.lineWidth = rIdx === activeScIdx ? 3.4 : (rIdx === 2 ? 2.4 : 1.7);
       ctx.beginPath();
       vals.forEach((val, idx) => {
         const x = pad.l + (idx / (years.length - 1)) * pw;
@@ -145,7 +145,7 @@
         const x = pad.l + (idx / (years.length - 1)) * pw;
         const y = pad.t + ph - (Math.min(maxY, val) / maxY) * ph;
         ctx.fillStyle = col;
-        ctx.beginPath(); ctx.arc(x, y, rIdx === 2 ? 4 : 3, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(x, y, rIdx === activeScIdx ? 4.4 : (rIdx === 2 ? 3.5 : 2.8), 0, Math.PI * 2); ctx.fill();
       });
 
       const lx = pad.l + rIdx * 54;
@@ -265,9 +265,12 @@
     ctx.fillText("- SMP/Jam (PKJI 2023)", pad.l + 195, 14);
   }
 
-  function drawTrafficTimeseriesChart(canvas, tipEl, alt0Series, alt2Series, activeHour = 17, onPickHour = null) {
+  function drawTrafficTimeseriesChart(canvas, tipEl, alt0Series, alt2Series, activeHour = 7, onPickHour = null, compareMeta = null) {
     if (!canvas || !alt0Series?.length) return;
     if (tsAnimRaf) { cancelAnimationFrame(tsAnimRaf); tsAnimRaf = 0; }
+    const cmpLabel = compareMeta?.legend || "ALT-2 Rekomendasi (With Project)";
+    const cmpTipLabel = compareMeta?.tip || "ALT-2 Rekomendasi (With)";
+    const cmpColor = compareMeta?.color || "#0d9488";
     const { ctx, w, h, tc } = prepCanvas(canvas, 256);
     const pad = { l: 46, r: 18, t: 28, b: 30 };
     const pw = w - pad.l - pad.r;
@@ -343,7 +346,7 @@
       };
 
       drawCurve(alt0Series, "#dc2626", 2.4);
-      if (alt2Series?.length) drawCurve(alt2Series, "#0d9488", 2.7);
+      if (alt2Series?.length) drawCurve(alt2Series, cmpColor, 2.7);
 
       keyHours.forEach((kh) => {
         const p0 = alt0Series[kh];
@@ -359,7 +362,7 @@
           ctx.beginPath(); ctx.moveTo(x, y2); ctx.lineTo(x, y0); ctx.stroke();
           ctx.restore();
 
-          for (const [yy, col] of [[y0, "#dc2626"], [y2, "#0d9488"]]) {
+          for (const [yy, col] of [[y0, "#dc2626"], [y2, cmpColor]]) {
             ctx.fillStyle = "#ffffff";
             ctx.beginPath(); ctx.arc(x, yy, 4.3, 0, Math.PI * 2); ctx.fill();
             ctx.strokeStyle = col;
@@ -376,7 +379,7 @@
         ctx.beginPath(); ctx.arc(ax, yOf(ap0.avgSpeedKmh), 4.8, 0, Math.PI * 2); ctx.fill();
       }
       if (ap2) {
-        ctx.fillStyle = "#0d9488";
+        ctx.fillStyle = cmpColor;
         ctx.beginPath(); ctx.arc(ax, yOf(ap2.avgSpeedKmh), 5.0, 0, Math.PI * 2); ctx.fill();
       }
       ctx.restore();
@@ -397,7 +400,7 @@
           ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 2; ctx.stroke();
         }
         if (hp2) {
-          ctx.fillStyle = "#0d9488";
+          ctx.fillStyle = cmpColor;
           ctx.beginPath(); ctx.arc(hx, yOf(hp2.avgSpeedKmh), 6.5, 0, Math.PI * 2); ctx.fill();
           ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 2; ctx.stroke();
         }
@@ -416,10 +419,10 @@
       ctx.font = "700 10px Calibri, sans-serif";
       ctx.fillStyle = "#dc2626";
       ctx.fillText("- ALT-0 Eksisting (Without Project)", pad.l, 15);
-      ctx.fillStyle = "#0d9488";
-      ctx.fillText("- ALT-2 Rekomendasi (With Project)", pad.l + 184, 15);
+      ctx.fillStyle = cmpColor;
+      ctx.fillText(`- ${cmpLabel}`, pad.l + 184, 15);
       ctx.fillStyle = tc.muted;
-      ctx.fillText("○ Node Jam Sibuk", pad.l + 370, 15);
+      ctx.fillText("○ Node Jam Sibuk", pad.l + 382, 15);
     }
 
     function updateHoverTip(hr, clientX, clientY) {
@@ -433,7 +436,7 @@
       tipEl.innerHTML = `
         <div class="cht-head"><span>Pukul ${String(hr).padStart(2, "0")}:00 WIB</span><span class="cht-tag">${tag}</span></div>
         <div class="cht-row"><span style="color:#dc2626;font-weight:700">ALT-0 Eksisting (Without)</span><strong>${fmtId(p0.avgSpeedKmh, 1)} km/j (CI ${fmtId(p0.avgCi, 2)})</strong></div>
-        <div class="cht-row"><span style="color:#0d9488;font-weight:700">ALT-2 Rekomendasi (With)</span><strong>${fmtId(p2.avgSpeedKmh, 1)} km/j (CI ${fmtId(p2.avgCi, 2)})</strong></div>
+        <div class="cht-row"><span style="color:${cmpColor};font-weight:700">${cmpTipLabel}</span><strong>${fmtId(p2.avgSpeedKmh, 1)} km/j (CI ${fmtId(p2.avgCi, 2)})</strong></div>
         <div class="cht-row"><span>Kenaikan Kecepatan</span><strong style="color:var(--accent-green)">${diff >= 0 ? "+" : ""}${fmtId(diff, 1)} km/j (${diff >= 0 ? "+" : ""}${pct}%)</strong></div>
         <div class="cht-foot">Klik node jam untuk sinkronisasi langsung ke peta 3D</div>`;
       tipEl.hidden = false;
@@ -679,40 +682,69 @@
     const ssot = window.SIM3D.SSOT.ssot;
     const meta = window.SIM3D.SSOT.meta || {};
     if (!body || !ssot) return;
-    const appCfg = window.SIM3D.App?.getConfig?.() || { year: "2026", period: "sore", volScale: 1.0 };
+    const appCfg = window.SIM3D.App?.getConfig?.() || { scenario: "alt0", year: "2026", period: "pagi", volScale: 1.0 };
+    const activeSc = appCfg.scenario || "alt0";
+    const scKeys = ["alt0", "alt1", "alt2", "alt3", "alt4"];
+    const activeScIdx = Math.max(0, scKeys.indexOf(activeSc));
+    const scShortNames = ["ALT-0", "ALT-1", "ALT-2", "ALT-3", "ALT-4"];
+    const scFullNames = [
+      "ALT-0 Eksisting",
+      "ALT-1 MRLL + Re-timing",
+      "ALT-2 Rekomendasi",
+      "ALT-3 Pelebaran Siliwangi",
+      "ALT-4 Flyover 550m",
+    ];
+    const scColors = ["#ef4444", "#f59e0b", "#0d9488", "#3b82f6", "#8b5cf6"];
+    const activeScShort = scShortNames[activeScIdx] || "ALT-0";
+    const activeScFull = scFullNames[activeScIdx] || "ALT-0 Eksisting";
+    const cmpSc = activeSc === "alt0" ? "alt2" : activeSc;
+    const cmpIdx = Math.max(1, scKeys.indexOf(cmpSc));
+    const cmpShort = scShortNames[cmpIdx];
+    const cmpFull = scFullNames[cmpIdx];
+    const cmpColor = scColors[cmpIdx];
     const activeYear = String(appCfg.year || "2026");
-    const dynHr = window.SIM3D.App?.getEngine?.()?.state?.dynamicHour ?? 17;
+    const dynHr = window.SIM3D.App?.getEngine?.()?.state?.dynamicHour ?? 7;
     const activeHour = window.SIM3D.SSOT.getRepresentativeHour
-      ? window.SIM3D.SSOT.getRepresentativeHour(appCfg.period || "sore", dynHr)
-      : 17;
+      ? window.SIM3D.SSOT.getRepresentativeHour(appCfg.period || "pagi", dynHr)
+      : 7;
+
+    // Update Mini Dashboard title badge with active scenario & year
+    const drawerH2 = document.querySelector("#dashboardDrawer .drawer-title-group h2");
+    if (drawerH2) {
+      drawerH2.textContent = `Mini Dashboard Analitik: Simpang Jl. Margonda Raya - Jl. Siliwangi (${activeScShort} · ${activeYear})`;
+    }
 
     if (activeTab === "apill_merge") {
       const apill = ssot.kinerja_apill_2026 || [];
       const merge = ssot.kinerja_merge_underpass || [];
       const agg0 = apill[3] || {};
-      const agg2 = apill[11] || {};
+      const aggAct = apill[activeScIdx * 4 + 3] || apill[11] || {};
+      const aggCmp = apill[cmpIdx * 4 + 3] || apill[11] || {};
       const m0 = merge[0] || {};
-      const m2 = merge[2] || {};
-      const tDrop = (agg0.t_total_det || 0) - (agg2.t_total_det || 0);
+      const mAct = merge[activeScIdx] || merge[2] || {};
+      const mCmp = merge[cmpIdx] || merge[2] || {};
+      const tDrop = (agg0.t_total_det || 0) - (aggCmp.t_total_det || 0);
+      const apillRowStart = activeScIdx * 4;
+      const apillRowEnd = apillRowStart + 3;
 
       body.innerHTML = `
         <div class="dash-pane">
           <div class="dash-kpi-strip">
-            <div class="dash-kpi"><span>DJ Simpang 2026 (Alt 0 &rarr; Alt 2)</span><strong style="color:var(--accent-green)">${mTip("dj", `${fmtId(agg0.dj, 3)} &rarr; ${fmtId(agg2.dj, 3)}`, "Nilai DJ agregat 2026 Alt 0 (0,982) turun ke Alt 2 Rekomendasi (0,659) di bawah ambang ideal 0,85.")}</strong></div>
-            <div class="dash-kpi"><span>Tundaan Simpang 2026 (Turun ${fmtId(tDrop, 2)} d)</span><strong>${mTip("tundaan", `${fmtId(agg0.t_total_det, 2)} &rarr; ${fmtId(agg2.t_total_det, 2)} det`, "Penghematan tundaan 17,06 det/smp pada tahun dasar 2026 (LOS E -> D).")}</strong></div>
-            <div class="dash-kpi"><span>Merge Underpass V/C (Alt 0 &rarr; Alt 2)</span><strong style="color:var(--accent-green)">${mTip("merge_vc", `${fmtId(m0.vc_2026, 3)} (${m0.los_2026}) &rarr; ${fmtId(m2.vc_2026, 3)} (${m2.los_2026})`, "Zipper Merge Taper 1:15 (60 m) menaikkan kapasitas merge 3.450 -> 4.350 smp/jam.")}</strong></div>
-            <div class="dash-kpi"><span>Jarak Simpang ke Merge Nose</span><strong>${mTip("merge_vc", `${fmtId(meta.underpass_merge_m || 170.92, 2)} m (Taper ${m2.taper_m || 60} m)`, "Jarak aktual EPSG:32748 pusat Simpang 3 ke titik merge depan INTERAKSI SPACE.")}</strong></div>
+            <div class="dash-kpi"><span>DJ Simpang 2026 (${activeSc === "alt0" ? "ALT-0 &rarr; ALT-2*" : `ALT-0 &rarr; ${activeScShort}`})</span><strong style="color:${Number(aggAct.dj) > 0.85 ? "var(--accent-red)" : "var(--accent-green)"}">${mTip("dj", `${fmtId(agg0.dj, 3)} &rarr; ${fmtId(aggCmp.dj, 3)}`, `Nilai DJ agregat 2026 ALT-0 (${fmtId(agg0.dj, 3)}) dibanding ${cmpFull} (${fmtId(aggCmp.dj, 3)}).`)}</strong></div>
+            <div class="dash-kpi"><span>Tundaan 2026 (${cmpShort}, Turun ${fmtId(tDrop, 2)} d)</span><strong>${mTip("tundaan", `${fmtId(agg0.t_total_det, 2)} &rarr; ${fmtId(aggCmp.t_total_det, 2)} det`, `Perbandingan tundaan 2026 ALT-0 (${agg0.los}) menuju ${cmpFull} (${aggCmp.los}).`)}</strong></div>
+            <div class="dash-kpi"><span>Merge Underpass V/C (${activeSc === "alt0" ? "ALT-0 &rarr; ALT-2*" : `ALT-0 &rarr; ${activeScShort}`})</span><strong style="color:${Number(mAct.vc_2026) > 0.85 ? "var(--accent-red)" : "var(--accent-green)"}">${mTip("merge_vc", `${fmtId(m0.vc_2026, 3)} (${m0.los_2026}) &rarr; ${fmtId(mCmp.vc_2026, 3)} (${mCmp.los_2026})`, `Perbandingan kapasitas zona merge Underpass ALT-0 dibanding ${cmpFull} (Taper ${mCmp.taper_m || 60} m).`)}</strong></div>
+            <div class="dash-kpi"><span>Jarak Simpang ke Merge (${activeScShort})</span><strong>${mTip("merge_vc", `${fmtId(meta.underpass_merge_m || 170.92, 2)} m (Taper ${mAct.taper_m ?? 20} m)`, "Jarak aktual EPSG:32748 pusat Simpang 3 ke titik merge depan INTERAKSI SPACE.")}</strong></div>
           </div>
           <div class="dash-grid-2">
             <div class="dash-card">
-              <h3>Evaluasi 3 Pendekat &amp; Agregat Simpang APILL 2026 (PKJI 2023)</h3>
+              <h3>Evaluasi 3 Pendekat &amp; Agregat Simpang APILL 2026 (Aktif: ${activeScShort})</h3>
               <canvas id="chartApill2026" class="dash-canvas"></canvas>
               <div class="table-wrapper" tabindex="0" role="region" aria-label="Tabel Kinerja APILL 2026">
                 <table class="dash-table">
                   <thead><tr><th>Skenario / Pendekat</th><th>WH/S</th><th>C (smp)</th><th>DJ</th><th>Tundaan</th><th>LOS</th></tr></thead>
                   <tbody>
                     ${apill.map((r, i) => `
-                      <tr class="${i >= 8 && i <= 11 ? "row-best" : ""}">
+                      <tr class="${i >= apillRowStart && i <= apillRowEnd ? "row-best" : ""}">
                         <td>${normLbl(r.skenario_pendekat)}</td>
                         <td>${mTip("pelican_apill", `${fmtId(r.wh_det, 0)}/${r.s_det}d`)}</td>
                         <td>${mTip("dj", fmtId(r.c_smp, 0))}</td>
@@ -725,14 +757,14 @@
               </div>
             </div>
             <div class="dash-card">
-              <h3>Kinerja Zona Merge Keluaran Underpass (INTERAKSI SPACE)</h3>
+              <h3>Kinerja Zona Merge Keluaran Underpass (Aktif: ${activeScShort})</h3>
               <canvas id="chartMerge2026" class="dash-canvas"></canvas>
               <div class="table-wrapper" tabindex="0" role="region" aria-label="Tabel Kinerja Merge Underpass">
                 <table class="dash-table">
                   <thead><tr><th>Skenario Merge</th><th>C (smp)</th><th>V/C 26</th><th>V/C 46</th><th>Taper</th><th>LOS 26</th></tr></thead>
                   <tbody>
                     ${merge.map((m, i) => `
-                      <tr class="${i === 2 ? "row-best" : ""}">
+                      <tr class="${i === activeScIdx ? "row-best" : ""}">
                         <td>${normLbl(m.skenario)}</td>
                         <td>${mTip("merge_vc", fmtId(m.c_merge_smp, 0))}</td>
                         <td><strong>${mTip("merge_vc", fmtId(m.vc_2026, 3))}</strong></td>
@@ -752,23 +784,24 @@
         document.getElementById("chartApill2026"),
         aggRows.map((r, idx) => ({
           label: ["Alt 0 (S=115d)", "Alt 1 (S=100d)", "Alt 2* (S=95d)", "Alt 3 (S=90d)", "Alt 4 Flyover"][idx] || `Alt ${idx}`,
-          val: r.dj, dec: 3, color: ["#ef4444", "#f59e0b", "#0d9488", "#3b82f6", "#8b5cf6"][idx],
+          val: r.dj, dec: 3, color: scColors[idx],
         })),
-        1.1, "", 2, { val: 0.85, label: "Batas DJ 0,85" }
+        1.1, "", activeScIdx, { val: 0.85, label: "Batas DJ 0,85" }
       );
       drawHorizontalBars(
         document.getElementById("chartMerge2026"),
         merge.map((m, idx) => ({
           label: ["Alt 0 (Tanpa Taper)", "Alt 1 (Taper 35m)", "Alt 2* (Zipper 60m)", "Alt 3 (Taper 70m)", "Alt 4 (Ramp FO)"][idx] || `Alt ${idx}`,
-          val: m.vc_2026, dec: 3, color: ["#ef4444", "#f59e0b", "#0d9488", "#3b82f6", "#8b5cf6"][idx],
+          val: m.vc_2026, dec: 3, color: scColors[idx],
         })),
-        1.0, "", 2, { val: 0.85, label: "Batas V/C 0,85" }
+        1.0, "", activeScIdx, { val: 0.85, label: "Batas V/C 0,85" }
       );
     } else if (activeTab === "proyeksi") {
       const proj = ssot.proyeksi || [];
       const merge = ssot.kinerja_merge_underpass || [];
       const p0 = proj[0] || {};
-      const p2 = proj[2] || {};
+      const pAct = proj[activeScIdx] || proj[2] || {};
+      const pCmp = proj[cmpIdx] || proj[2] || {};
       const p4 = proj[4] || {};
 
       const yrCols = ["2026", "2031", "2036", "2041", "2046"];
@@ -777,22 +810,22 @@
       body.innerHTML = `
         <div class="dash-pane">
           <div class="dash-kpi-strip">
-            <div class="dash-kpi"><span>DJ Simpang ${activeYear} / 2046 (Alt 0)</span><strong style="color:var(--accent-red)">${mTip("dj", `${fmtId(p0[`dj_${activeYear}`], 3)} / ${fmtId(p0.dj_2046, 3)} (LOS ${p0.los_2046})`, "Proyeksi Without Project +2,8%/thn selama 20 tahun.")}</strong></div>
-            <div class="dash-kpi"><span>DJ Simpang ${activeYear} / 2046 (Alt 2*)</span><strong style="color:var(--accent-green)">${mTip("dj", `${fmtId(p2[`dj_${activeYear}`], 3)} / ${fmtId(p2.dj_2046, 3)} (Alt 4: ${fmtId(p4.dj_2046, 3)})`, "Alt 2 Rekomendasi sehat hingga 2036 (DJ 0,869); Alt 4 Flyover roadmap >2036.")}</strong></div>
-            <div class="dash-kpi"><span>Panjang Antrean 2046 (Alt 0 dibanding Alt 2)</span><strong>${mTip("antrean", `${fmtId(p0.q_len_2046_m, 1)} m &rarr; ${fmtId(p2.q_len_2046_m, 1)} m`, "Alt 2 memendekkan ekor antrean 2046 sebesar 297,3 m (-57,7%).")}</strong></div>
-            <div class="dash-kpi"><span>Tundaan 2046 (Alt 0 dibanding Alt 2)</span><strong style="color:var(--accent-green)">${mTip("tundaan", `${fmtId(p0.t_2046, 1)} d &rarr; ${fmtId(p2.t_2046, 2)} d`, "Penghematan tundaan 2046 sebesar 260,14 det/smp (-71,9%).")}</strong></div>
+            <div class="dash-kpi"><span>DJ Simpang ${activeYear} / 2046 (ALT-0)</span><strong style="color:var(--accent-red)">${mTip("dj", `${fmtId(p0[`dj_${activeYear}`], 3)} / ${fmtId(p0.dj_2046, 3)} (LOS ${p0.los_2046})`, "Proyeksi Without Project +2,8%/thn selama 20 tahun.")}</strong></div>
+            <div class="dash-kpi"><span>DJ Simpang ${activeYear} / 2046 (${activeSc === "alt0" ? "ALT-2*" : activeScShort})</span><strong style="color:${Number(pCmp[`dj_${activeYear}`]) > 0.85 ? "var(--accent-amber)" : "var(--accent-green)"}">${mTip("dj", `${fmtId(pCmp[`dj_${activeYear}`], 3)} / ${fmtId(pCmp.dj_2046, 3)} (LOS ${pCmp.los_2046})`, `Proyeksi 20 tahun ${cmpFull} dibanding ALT-0 (ALT-4 Flyover 2046: ${fmtId(p4.dj_2046, 3)}).`)}</strong></div>
+            <div class="dash-kpi"><span>Panjang Antrean 2046 (ALT-0 &rarr; ${cmpShort})</span><strong>${mTip("antrean", `${fmtId(p0.q_len_2046_m, 1)} m &rarr; ${fmtId(pCmp.q_len_2046_m, 1)} m`, `Reduksi ekor antrean 2046 pada ${cmpFull}.`)}</strong></div>
+            <div class="dash-kpi"><span>Tundaan 2046 (ALT-0 &rarr; ${cmpShort})</span><strong style="color:var(--accent-green)">${mTip("tundaan", `${fmtId(p0.t_2046, 1)} d &rarr; ${fmtId(pCmp.t_2046, 2)} d`, `Penghematan tundaan 2046 pada ${cmpFull}.`)}</strong></div>
           </div>
           <div class="dash-grid-2">
             <div class="dash-card">
-              <h3>Proyeksi Derajat Kejenuhan (DJ) Simpang 3 (2026-2046 &middot; Aktif: ${activeYear})</h3>
+              <h3>Proyeksi Derajat Kejenuhan (DJ) Simpang 3 (2026-2046 &middot; ${activeScShort} &middot; ${activeYear})</h3>
               <canvas id="chartProjSimp" class="dash-canvas"></canvas>
               <div class="table-wrapper" tabindex="0" role="region" aria-label="Tabel Proyeksi Simpang 20 Tahun">
                 <table class="dash-table">
                   <thead><tr><th>Skenario</th>${yrCols.map((y) => `<th class="${clsYr(y)}">DJ ${y.slice(-2)}</th>`).join("")}<th>LOS</th></tr></thead>
                   <tbody>
                     ${proj.map((p, i) => `
-                      <tr class="${i === 2 ? "row-best" : ""}">
-                        <td>${["Alt 0 (Without)", "Alt 1 (MRLL)", "Alt 2 [Rekomendasi]", "Alt 3 (Pelebaran)", "Alt 4 (Flyover >2036)"][i] || normLbl(p.skenario)}</td>
+                      <tr class="${i === activeScIdx ? "row-best" : ""}">
+                        <td>${["Alt 0 (Without)", "Alt 1 (MRLL)", "Alt 2 [Rekomendasi]", "Alt 3 (Pelebaran)", "Alt 4 (Flyover >2036)"][i] || normLbl(p.skenario)}${i === activeScIdx ? " &bull;" : ""}</td>
                         ${yrCols.map((y) => `<td class="${clsYr(y)}">${y === "2046" || y === activeYear ? `<strong>${mTip("dj", fmtId(p[`dj_${y}`], 3))}</strong>` : mTip("dj", fmtId(p[`dj_${y}`], 3))}</td>`).join("")}
                         <td><span class="badge-los ${losClass(p.los_2026)}">${p.los_2026}</span> &rarr; <span class="badge-los ${losClass(p.los_2046)}">${p.los_2046}</span></td>
                       </tr>`).join("")}
@@ -801,15 +834,15 @@
               </div>
             </div>
             <div class="dash-card">
-              <h3>Proyeksi Rasio V/C Zona Merge Underpass (2026-2046 &middot; Aktif: ${activeYear})</h3>
+              <h3>Proyeksi Rasio V/C Zona Merge Underpass (2026-2046 &middot; ${activeScShort} &middot; ${activeYear})</h3>
               <canvas id="chartProjMerge" class="dash-canvas"></canvas>
               <div class="table-wrapper" tabindex="0" role="region" aria-label="Tabel Proyeksi Merge Underpass 20 Tahun">
                 <table class="dash-table">
                   <thead><tr><th>Skenario</th>${yrCols.map((y) => `<th class="${clsYr(y)}">V/C ${y.slice(-2)}</th>`).join("")}<th>Tundaan 26/46</th></tr></thead>
                   <tbody>
                     ${merge.map((m, i) => `
-                      <tr class="${i === 2 ? "row-best" : ""}">
-                        <td>${["Alt 0 (Tanpa Taper)", "Alt 1 (Marka 35m)", "Alt 2 [Zipper 60m]", "Alt 3 (Akselerasi)", "Alt 4 (Ramp FO)"][i] || normLbl(m.skenario)}</td>
+                      <tr class="${i === activeScIdx ? "row-best" : ""}">
+                        <td>${["Alt 0 (Tanpa Taper)", "Alt 1 (Marka 35m)", "Alt 2 [Zipper 60m]", "Alt 3 (Akselerasi)", "Alt 4 (Ramp FO)"][i] || normLbl(m.skenario)}${i === activeScIdx ? " &bull;" : ""}</td>
                         ${yrCols.map((y) => `<td class="${clsYr(y)}">${y === "2046" || y === activeYear ? `<strong>${mTip("merge_vc", fmtId(m[`vc_${y}`], 3))}</strong>` : mTip("merge_vc", fmtId(m[`vc_${y}`], 3))}</td>`).join("")}
                         <td>${mTip("merge_vc", `${fmtId(m.t_merge_2026_det, 2)} / ${fmtId(m.t_merge_2046_det, 2)} d`)}</td>
                       </tr>`).join("")}
@@ -820,8 +853,8 @@
           </div>
         </div>`;
 
-      drawProjectionLineChart(document.getElementById("chartProjSimp"), proj, "dj", 1.85, 0.85, "Batas Ideal DJ = 0,85", activeYear);
-      drawProjectionLineChart(document.getElementById("chartProjMerge"), merge, "vc", 1.60, 0.85, "Batas Ideal V/C = 0,85", activeYear);
+      drawProjectionLineChart(document.getElementById("chartProjSimp"), proj, "dj", 1.85, 0.85, "Batas Ideal DJ = 0,85", activeYear, activeScIdx);
+      drawProjectionLineChart(document.getElementById("chartProjMerge"), merge, "vc", 1.60, 0.85, "Batas Ideal V/C = 0,85", activeYear, activeScIdx);
     } else if (activeTab === "hambatan_ruas") {
       const ruas = ssot.kinerja_ruas_2026 || [];
       const hamb = ssot.hambatan || [];
@@ -829,39 +862,53 @@
       const t24 = ssot.totals_24h || {};
       const upRow = (ssot.turning || []).find((x) => String(x.simpang || "").includes("Underpass")) || {};
       const dropPct = ht.skor_eksisting ? (((ht.skor_eksisting - ht.skor_terkelola) / ht.skor_eksisting) * 100).toFixed(1).replace(".", ",") : "52,8";
+      const hsAktif = activeSc === "alt0" ? (ht.skor_eksisting || 724) : activeSc === "alt1" ? (ht.skor_eksisting || 724) * 0.68 : (ht.skor_terkelola || 342);
+      const hsAktifCls = hsAktif >= 500 ? "Tinggi" : "Sedang";
+      const ruasScMulMap = { alt0: 1.0, alt1: 0.94, alt2: 0.84, alt3: 0.78, alt4: 0.72 };
+      const yrMulRuas = window.SIM3D.SSOT?.getYearGrowthFactor?.(activeYear) || 1.0;
+      const ruasAdj = ruas.map((r) => {
+        const isSili = String(r.segmen || "").toLowerCase().includes("siliwangi");
+        const isMk = /margonda|kartini/i.test(String(r.segmen || ""));
+        let scM = ruasScMulMap[activeSc] ?? 1.0;
+        if (activeSc === "alt3" && isSili) scM = 0.66;
+        if (activeSc === "alt4" && isMk) scM = 0.60;
+        const vcEff = Number((r.vc_ratio * yrMulRuas * scM).toFixed(3));
+        const losEff = vcEff <= 0.45 ? "B" : vcEff <= 0.7 ? "C" : vcEff <= 0.85 ? "D" : vcEff <= 1.0 ? "E" : "F";
+        return { ...r, vcEff, losEff };
+      });
 
       body.innerHTML = `
         <div class="dash-pane">
           <div class="dash-kpi-strip">
             <div class="dash-kpi"><span>Volume Harian Simpang 3 (24 Jam)</span><strong>${mTip("volume_lhr", `${fmtId(t24.total_kend)} kend/hari`)}</strong></div>
             <div class="dash-kpi"><span>Puncak Sore Simpang + Underpass</span><strong>${mTip("volume_lhr", `${fmtId(t24.peak_kend)} kend/j + ${fmtId(upRow.total_smp || 1882.4, 1)} smp`)}</strong></div>
-            <div class="dash-kpi"><span>Hambatan Samping Eksisting</span><strong style="color:var(--accent-red)">${mTip("hambatan_samping", `${fmtId(ht.skor_eksisting, 1)} (${ht.kelas_eksisting})`)}</strong></div>
-            <div class="dash-kpi"><span>Terkelola Alt 2 (Turun ${dropPct}%)</span><strong style="color:var(--accent-green)">${mTip("hambatan_samping", `${fmtId(ht.skor_terkelola, 1)} (${ht.kelas_terkelola})`)}</strong></div>
+            <div class="dash-kpi"><span>Hambatan Samping Eksisting (ALT-0)</span><strong style="color:var(--accent-red)">${mTip("hambatan_samping", `${fmtId(ht.skor_eksisting, 1)} (${ht.kelas_eksisting})`)}</strong></div>
+            <div class="dash-kpi"><span>Hambatan Samping Aktif (${activeScShort})</span><strong style="color:${hsAktif >= 500 ? "var(--accent-red)" : "var(--accent-green)"}">${mTip("hambatan_samping", `${fmtId(hsAktif, 1)} (${hsAktifCls}${activeSc !== "alt0" ? `, turun s.d. ${dropPct}%` : ""})`)}</strong></div>
           </div>
           <div class="dash-grid-2">
             <div class="dash-card">
-              <h3>Kinerja 6 Segmen Ruas Pendekat &amp; Underpass (PKJI 2023)</h3>
+              <h3>Kinerja 6 Segmen Ruas (${activeScShort} &middot; Tahun ${activeYear})</h3>
               <canvas id="chartRuas6" class="dash-canvas"></canvas>
               <div class="table-wrapper" tabindex="0" role="region" aria-label="Tabel Kinerja 6 Ruas">
                 <table class="dash-table">
-                  <thead><tr><th>Segmen Ruas</th><th>Tipe</th><th>VB</th><th>C (smp)</th><th>V/C</th><th>LOS</th></tr></thead>
+                  <thead><tr><th>Segmen Ruas</th><th>Tipe</th><th>C (smp)</th><th>V/C Eks</th><th>V/C (${activeScShort})</th><th>LOS</th></tr></thead>
                   <tbody>
-                    ${ruas.map((r) => `
+                    ${ruasAdj.map((r) => `
                       <tr>
-                        <td>${r.segmen}</td><td>${r.tipe}</td><td>${mTip("ruas_vc", fmtId(r.vb_kmj, 1))}</td>
-                        <td>${mTip("ruas_vc", fmtId(r.c_smp, 0))}</td><td><strong>${mTip("ruas_vc", fmtId(r.vc_ratio, 3))}</strong></td>
-                        <td><span class="badge-los ${losClass(r.los)}">${r.los}</span></td>
+                        <td>${r.segmen}</td><td>${r.tipe}</td>
+                        <td>${mTip("ruas_vc", fmtId(r.c_smp, 0))}</td><td>${mTip("ruas_vc", fmtId(r.vc_ratio, 3))}</td><td><strong>${mTip("ruas_vc", fmtId(r.vcEff, 3))}</strong></td>
+                        <td><span class="badge-los ${losClass(r.losEff)}">${r.losEff}</span></td>
                       </tr>`).join("")}
                   </tbody>
                 </table>
               </div>
             </div>
             <div class="dash-card">
-              <h3>Profil Arus 24 Jam &amp; Reduksi Hambatan Samping</h3>
+              <h3>Profil Arus 24 Jam &amp; Reduksi Hambatan Samping (${activeScShort})</h3>
               <canvas id="chartHourly24" class="dash-canvas"></canvas>
               <div class="table-wrapper" tabindex="0" role="region" aria-label="Tabel Hambatan Samping">
                 <table class="dash-table">
-                  <thead><tr><th>Komponen Hambatan</th><th>Eksisting</th><th>Terkelola</th><th>Mitigasi Alt 2</th></tr></thead>
+                  <thead><tr><th>Komponen Hambatan</th><th>Eksisting</th><th>Terkelola</th><th>Mitigasi Penanganan</th></tr></thead>
                   <tbody>
                     ${hamb.map((h) => `
                       <tr>
@@ -878,8 +925,8 @@
 
       drawHorizontalBars(
         document.getElementById("chartRuas6"),
-        ruas.map((r) => ({ label: r.segmen, val: r.vc_ratio, dec: 3, color: r.vc_ratio >= 0.75 ? "#f59e0b" : "#0284c7" })),
-        0.95, "", -1, { val: 0.85, label: "Batas V/C 0,85" }
+        ruasAdj.map((r) => ({ label: r.segmen, val: r.vcEff, dec: 3, color: r.vcEff >= 0.85 ? "#dc2626" : r.vcEff >= 0.70 ? "#f59e0b" : "#0284c7" })),
+        Math.max(0.95, ...ruasAdj.map((r) => r.vcEff)), "", -1, { val: 0.85, label: "Batas V/C 0,85" }
       );
       drawHourly24Chart(document.getElementById("chartHourly24"), ssot.hourly_24h || [], activeHour);
     } else if (activeTab === "ekonomi") {
@@ -887,6 +934,8 @@
       const sens = ssot.sensitivitas || [];
       const rab = ssot.rab_items || [];
       const alt2 = ek[1] || {};
+      const activeEkIdx = activeScIdx > 0 ? activeScIdx - 1 : -1;
+      const actEk = activeEkIdx >= 0 ? (ek[activeEkIdx] || alt2) : null;
       const minBcr = sens.length ? Math.min(...sens.map((s) => s.bcr)) : 2.15;
 
       const buildEconReason = (e, idx) => {
@@ -915,17 +964,30 @@
         return { shortTxt, tipTitle, tipBody };
       };
 
+      const isActLayak = actEk ? (Number(actEk.bcr) >= 1 && Number(actEk.npv) > 0) : false;
+      const actIrrStr = actEk ? (Number(actEk.irr_pct) < 0 ? "<0%" : `${fmtId(actEk.irr_pct, 1)}%`) : "-";
+      const kpiStripEcon = actEk
+        ? `
+          <div class="dash-kpi"><span>Investasi Awal ${activeScShort}</span><strong>${mTip("rab_investasi", fmtRpM(actEk.investasi))}</strong></div>
+          <div class="dash-kpi"><span>NPV ${activeScShort} (20 Thn, SDR 10%)</span><strong style="color:${isActLayak ? "var(--accent-green)" : "var(--accent-red)"}">${mTip("ekonomi_npv", fmtRpM(actEk.npv))}</strong></div>
+          <div class="dash-kpi"><span>BCR &amp; IRR ${activeScShort}</span><strong style="color:${isActLayak ? "var(--accent-green)" : "var(--accent-red)"}">${mTip("ekonomi_bcr", `BCR ${fmtId(actEk.bcr, 2)} | IRR ${actIrrStr}`)}</strong></div>
+          <div class="dash-kpi"><span>Status Kelayakan (${activeScShort})</span><strong style="color:${isActLayak ? "var(--accent-green)" : "var(--accent-red)"}">${mTip("sensitivitas", isActLayak ? `${actEk.status}${activeSc === "alt2" ? ` (6/6 Sens. Min BCR ${fmtId(minBcr, 2)})` : ""}` : `${actEk.status} (BCR < 1,0)`)}</strong></div>`
+        : `
+          <div class="dash-kpi"><span>Investasi Awal ALT-0 (Baseline)</span><strong>${mTip("rab_investasi", "Rp0,00 M (Tanpa Intervensi)")}</strong></div>
+          <div class="dash-kpi"><span>NPV Rekomendasi ALT-2 (20 Thn)</span><strong style="color:var(--accent-green)">${mTip("ekonomi_npv", fmtRpM(alt2.npv))}</strong></div>
+          <div class="dash-kpi"><span>BCR &amp; IRR Rekomendasi ALT-2</span><strong style="color:var(--accent-green)">${mTip("ekonomi_bcr", `BCR ${fmtId(alt2.bcr, 2)} | IRR ${fmtId(alt2.irr_pct, 1)}%`)}</strong></div>
+          <div class="dash-kpi"><span>Ketahanan 6 Uji Sensitivitas (ALT-2)</span><strong style="color:var(--accent-green)">${mTip("sensitivitas", `6/6 Layak (Min BCR ${fmtId(minBcr, 2)})`)}</strong></div>`;
+
+      const sensNote = activeSc !== "alt2"
+        ? `<div style="font-size:0.72rem;color:var(--text-muted);margin-bottom:0.35rem">Catatan jujur: Database Kajian menguji kepekaan 6 skenario pada <strong>ALT-2 Rekomendasi</strong>. Skenario aktif <strong>${activeScShort}</strong> pada kondisi dasar berstatus <strong>${actEk ? actEk.status : "Baseline Rp0 (Without Project)"}</strong>.</div>`
+        : "";
+
       body.innerHTML = `
         <div class="dash-pane">
-          <div class="dash-kpi-strip">
-            <div class="dash-kpi"><span>Investasi Awal Alt 2 (0 m&sup2; Lahan)</span><strong>${mTip("rab_investasi", fmtRpM(alt2.investasi))}</strong></div>
-            <div class="dash-kpi"><span>NPV Alt 2 (20 Thn, SDR 10%)</span><strong style="color:var(--accent-green)">${mTip("ekonomi_npv", fmtRpM(alt2.npv))}</strong></div>
-            <div class="dash-kpi"><span>BCR &amp; IRR Alt 2 Rekomendasi</span><strong style="color:var(--accent-green)">${mTip("ekonomi_bcr", `BCR ${fmtId(alt2.bcr, 2)} | IRR ${fmtId(alt2.irr_pct, 1)}%`)}</strong></div>
-            <div class="dash-kpi"><span>Ketahanan 6 Uji Sensitivitas</span><strong style="color:var(--accent-green)">${mTip("sensitivitas", `6/6 Layak (Min BCR ${fmtId(minBcr, 2)})`)}</strong></div>
-          </div>
+          <div class="dash-kpi-strip">${kpiStripEcon}</div>
           <div class="dash-grid-2">
             <div class="dash-card">
-              <h3>Perbandingan Kelayakan Ekonomi 20 Tahun (Pd T-19-2005-B)</h3>
+              <h3>Perbandingan Kelayakan Ekonomi 20 Tahun (Aktif: ${activeScShort})</h3>
               <canvas id="chartEkonomiBcr" class="dash-canvas"></canvas>
               <div class="table-wrapper econ-table-wrap" tabindex="0" role="region" aria-label="Tabel Kelayakan Ekonomi">
                 <table class="dash-table econ-table">
@@ -936,12 +998,12 @@
                       const safeTitle = info.tipTitle.replace(/"/g, "&quot;");
                       const safeTip = info.tipBody.replace(/"/g, "&quot;");
                       return `
-                      <tr class="${i === 1 ? "row-best" : ""}">
-                        <td>${normLbl(e.alternatif)}</td>
+                      <tr class="${i === activeEkIdx || (activeEkIdx < 0 && i === 1) ? "row-best" : ""}">
+                        <td>${normLbl(e.alternatif)}${i === activeEkIdx ? " &bull;" : ""}</td>
                         <td>${mTip("rab_investasi", fmtRpM(e.investasi))}</td>
                         <td>${mTip("ekonomi_npv", fmtRpM(e.npv))}</td>
                         <td><strong>${mTip("ekonomi_bcr", fmtId(e.bcr, 2))}</strong></td>
-                        <td>${mTip("ekonomi_bcr", `${fmtId(e.irr_pct, 1)}%`)}</td>
+                        <td>${mTip("ekonomi_bcr", `${Number(e.irr_pct) < 0 ? "<0%" : `${fmtId(e.irr_pct, 1)}%`}`)}</td>
                         <td><span class="badge-los ${e.bcr >= 1 ? "los-ok" : "los-bad"} status-tip" tabindex="0" data-tip-title="${safeTitle}" data-tip="${safeTip}" data-tip-refs="pdt19,pedomanFs2026,pdt15">${e.status}</span></td>
                         <td class="econ-reason-cell">${info.shortTxt}</td>
                       </tr>`;
@@ -959,6 +1021,7 @@
             </div>
             <div class="dash-card">
               <h3>Uji Sensitivitas Alt 2 (20 Thn) &amp; ${rab.length || 13} Item RAB</h3>
+              ${sensNote}
               <canvas id="chartSensitivitas" class="dash-canvas"></canvas>
               <div class="table-wrapper" tabindex="0" role="region" aria-label="Tabel Sensitivitas dan RAB">
                 <table class="dash-table">
@@ -983,7 +1046,7 @@
           label: ["Alt 1 (MRLL)", "Alt 2* [Rekomendasi]", `Alt 3 (+Lahan ${fmtId(landAlt3, 0)}m2)`, "Alt 4 (Flyover 550m)"][i] || normLbl(e.alternatif),
           val: e.bcr, dec: 2, color: ["#f59e0b", "#0d9488", "#dc2626", "#8b5cf6"][i],
         })),
-        3.4, "", 1, { val: 1.0, label: "Batas Layak BCR = 1,0" }
+        3.4, "", activeEkIdx >= 0 ? activeEkIdx : 1, { val: 1.0, label: "Batas Layak BCR = 1,0" }
       );
       drawHorizontalBars(
         document.getElementById("chartSensitivitas"),
@@ -994,30 +1057,35 @@
       const mca = ssot.mca_kriteria || [];
       const mt = ssot.mca_totals || {};
       const rambu = ssot.rambu_rows || [];
-      const s2 = meta.signal_alt2 || {};
+      const sigAct = window.SIM3D.SSOT?.getScenarioSignalDesign?.(activeSc) || { cycle_s: 95, pelican: 5, overlap: true };
+      const actMcaVal = mt[activeSc] ?? mt.alt2;
+      const mcaRankMap = { alt2: "#1 Rekomendasi", alt1: "#2", alt3: "#3", alt4: "#4 (Roadmap >2036)", alt0: "Baseline" };
+      const mcaHlStyle = ' style="color:var(--accent-green);font-weight:800;background:rgba(13,148,136,0.10)"';
 
       body.innerHTML = `
         <div class="dash-pane">
           <div class="dash-kpi-strip">
-            <div class="dash-kpi"><span>Skor MCA Alt 2 [Rekomendasi #1]</span><strong style="color:var(--accent-green)">${mTip("mca_skor", `${fmtId(mt.alt2, 2)} / 5,00`)}</strong></div>
-            <div class="dash-kpi"><span>Skor Alt 1 / Alt 3 / Alt 4</span><strong>${mTip("mca_skor", `${fmtId(mt.alt1, 2)} / ${fmtId(mt.alt3, 2)} / ${fmtId(mt.alt4, 2)}`)}</strong></div>
+            <div class="dash-kpi"><span>Skor MCA Aktif (${activeScShort} · ${mcaRankMap[activeSc] || ""})</span><strong style="color:${activeSc === "alt2" ? "var(--accent-green)" : "var(--accent-blue)"}">${mTip("mca_skor", `${fmtId(actMcaVal, 2)} / 5,00`)}</strong></div>
+            <div class="dash-kpi"><span>Rekomendasi #1 (ALT-2) / ALT-1 / ALT-3 / ALT-4</span><strong>${mTip("mca_skor", `${fmtId(mt.alt2, 2)} / ${fmtId(mt.alt1, 2)} / ${fmtId(mt.alt3, 2)} / ${fmtId(mt.alt4, 2)}`)}</strong></div>
             <div class="dash-kpi"><span>Parameter PTV VISSIM</span><strong>${mTip("vissim_geh", "Wiedemann-74 | 5 Seed | GEH &lt; 5")}</strong></div>
-            <div class="dash-kpi"><span>Siklus ATCS Rekomendasi</span><strong>${mTip("pelican_apill", `S = ${s2.cycle_s || 95}d (Pelican ${s2.pedestrian_protect_s || 5}d)`)}</strong></div>
+            <div class="dash-kpi"><span>Siklus APILL Aktif (${activeScShort})</span><strong>${mTip("pelican_apill", `S = ${sigAct.cycle_s}d (${sigAct.overlap ? "Overlap" : "3 Fase"}${sigAct.pelican ? ` + Pelican ${sigAct.pelican}d` : ""})`)}</strong></div>
           </div>
           <div class="dash-grid-2">
             <div class="dash-card">
-              <h3>Evaluasi Multikriteria (MCA 7 Kriteria Bina Marga)</h3>
+              <h3>Evaluasi Multikriteria (MCA 7 Kriteria · Aktif: ${activeScShort})</h3>
               <canvas id="chartMcaBars" class="dash-canvas"></canvas>
               <div class="table-wrapper" tabindex="0" role="region" aria-label="Tabel MCA 7 Kriteria">
                 <table class="dash-table">
-                  <thead><tr><th>Kriteria Evaluasi</th><th>Bobot</th><th>Alt 0</th><th>Alt 1</th><th>Alt 2*</th><th>Alt 3</th><th>Alt 4</th></tr></thead>
+                  <thead><tr><th>Kriteria Evaluasi</th><th>Bobot</th><th${activeSc === "alt0" ? ' class="col-active-year"' : ""}>Alt 0</th><th${activeSc === "alt1" ? ' class="col-active-year"' : ""}>Alt 1</th><th${activeSc === "alt2" ? ' class="col-active-year"' : ""}>Alt 2*</th><th${activeSc === "alt3" ? ' class="col-active-year"' : ""}>Alt 3</th><th${activeSc === "alt4" ? ' class="col-active-year"' : ""}>Alt 4</th></tr></thead>
                   <tbody>
                     ${mca.map((c) => `
                       <tr>
                         <td>${c.kriteria}</td><td>${Math.round(c.bobot * 100)}%</td>
-                        <td>${mTip("mca_skor", fmtId(c.alt0, 1))}</td><td>${mTip("mca_skor", fmtId(c.alt1, 1))}</td>
-                        <td style="color:var(--accent-green);font-weight:800">${mTip("mca_skor", fmtId(c.alt2, 1))}</td>
-                        <td>${mTip("mca_skor", fmtId(c.alt3, 1))}</td><td>${mTip("mca_skor", fmtId(c.alt4, 1))}</td>
+                        <td${activeSc === "alt0" ? mcaHlStyle : ""}>${mTip("mca_skor", fmtId(c.alt0, 1))}</td>
+                        <td${activeSc === "alt1" ? mcaHlStyle : ""}>${mTip("mca_skor", fmtId(c.alt1, 1))}</td>
+                        <td${activeSc === "alt2" ? mcaHlStyle : ' style="font-weight:700"'}>${mTip("mca_skor", fmtId(c.alt2, 1))}</td>
+                        <td${activeSc === "alt3" ? mcaHlStyle : ""}>${mTip("mca_skor", fmtId(c.alt3, 1))}</td>
+                        <td${activeSc === "alt4" ? mcaHlStyle : ""}>${mTip("mca_skor", fmtId(c.alt4, 1))}</td>
                       </tr>`).join("")}
                   </tbody>
                 </table>
@@ -1053,7 +1121,7 @@
           { label: "Alt 3: + Pelebaran Siliwangi", val: mt.alt3 || 3.5, dec: 2, color: "#3b82f6" },
           { label: "Alt 4: Flyover 550m (>2036)", val: mt.alt4 || 3.1, dec: 2, color: "#8b5cf6" },
         ],
-        5.0, "", 1
+        5.0, "", activeScIdx > 0 ? activeScIdx - 1 : 1
       );
       document.getElementById("btnDashOpenVissim")?.addEventListener("click", () => {
         document.getElementById("btnVissimExport")?.click();
@@ -1062,19 +1130,19 @@
       const gmData = window.SIM3D.App?.getGmapsTrafficData?.();
       const wk7 = window.SIM3D.App?.getWeeklyTc7d?.();
       const gmSnap = window.SIM3D.App?.getGmapsSnapshot?.();
-      const gmBase = window.SIM3D.App?.getGmapsSnapshot?.(appCfg.gmapsHour ?? 17, "alt0", "scenario");
-      const gmAlt2 = window.SIM3D.App?.getGmapsSnapshot?.(appCfg.gmapsHour ?? 17, "alt2", "scenario");
+      const curHr = Number(appCfg.gmapsHour ?? 7);
+      const gmBase = window.SIM3D.App?.getGmapsSnapshot?.(curHr, "alt0", "scenario");
+      const gmCmp = window.SIM3D.App?.getGmapsSnapshot?.(curHr, cmpSc, "scenario");
       const profKey = appCfg.gmapsProfile || "peak_observed";
       const prof = gmData?.profiles?.[profKey];
       const segs = gmData?.segments || [];
-      const curHr = Number(appCfg.gmapsHour ?? 17);
       const keyHours = [6, 7, 8, 9, 10, 12, 14, 16, 17, 18, 20, 22];
 
       const alt0Series = [];
-      const alt2Series = [];
+      const cmpSeries = [];
       for (let h = 0; h < 24; h++) {
         alt0Series.push(window.SIM3D.App?.getGmapsSnapshot?.(h, "alt0", "scenario") || { avgSpeedKmh: 34, avgCi: 1.1 });
-        alt2Series.push(window.SIM3D.App?.getGmapsSnapshot?.(h, "alt2", "scenario") || { avgSpeedKmh: 40, avgCi: 1.0 });
+        cmpSeries.push(window.SIM3D.App?.getGmapsSnapshot?.(h, cmpSc, "scenario") || { avgSpeedKmh: 40, avgCi: 1.0 });
       }
 
       const lvlWord = (l) => (l >= 4 ? "Macet" : l === 3 ? "Padat" : l === 2 ? "Ramai" : "Lancar");
@@ -1095,31 +1163,31 @@
         matrixBodyHtml = segs.map((sd) => {
           const vbKmh = Number(sd.freeFlowKmh || 44);
           const cells = sesDefs.map((s) => {
-            let spdSum = 0, ciSum = 0, spd0Sum = 0, spd2Sum = 0;
+            let spdSum = 0, ciSum = 0, spd0Sum = 0, spdCmpSum = 0;
             const hrParts = [];
             for (const h of s.hours) {
-              const sn = window.SIM3D.App?.getGmapsSnapshot?.(h, appCfg.scenario || "alt0", appCfg.gmapsMode || "scenario");
+              const sn = window.SIM3D.App?.getGmapsSnapshot?.(h, activeSc, appCfg.gmapsMode || "scenario");
               const sn0 = window.SIM3D.App?.getGmapsSnapshot?.(h, "alt0", "scenario");
-              const sn2 = window.SIM3D.App?.getGmapsSnapshot?.(h, "alt2", "scenario");
+              const snC = window.SIM3D.App?.getGmapsSnapshot?.(h, cmpSc, "scenario");
               const c = sn?.segments?.[sd.id] || { lvl: 1, spdKmh: 40, ci: 1.0 };
               const c0 = sn0?.segments?.[sd.id] || c;
-              const c2 = sn2?.segments?.[sd.id] || c;
-              spdSum += c.spdKmh; ciSum += c.ci; spd0Sum += c0.spdKmh; spd2Sum += c2.spdKmh;
+              const cC = snC?.segments?.[sd.id] || c;
+              spdSum += c.spdKmh; ciSum += c.ci; spd0Sum += c0.spdKmh; spdCmpSum += cC.spdKmh;
               hrParts.push(`${String(h).padStart(2, "0")}:00 (${fmtId(c.spdKmh, 1)} km/j)`);
             }
             const avgSpd = Math.round(spdSum / s.hours.length);
             const avgSpd0 = Math.round(spd0Sum / s.hours.length);
-            const avgSpd2 = Math.round(spd2Sum / s.hours.length);
+            const avgSpdC = Math.round(spdCmpSum / s.hours.length);
             const avgCiNum = ciSum / s.hours.length;
             const avgCi = avgCiNum.toFixed(2).replace(".", ",");
             const sesLvl = lvlFromCi(avgCiNum);
-            const diff02 = avgSpd2 - avgSpd0;
+            const diff0C = avgSpdC - avgSpd0;
             const isNow = s.hours.includes(curHr) ? " is-now" : "";
-            const tipTitle = `${sd.friendlyName || sd.nama} - ${s.label}`;
+            const tipTitle = `${sd.friendlyName || sd.nama} - ${s.label} (${activeScShort})`;
             const tipBody = [
-              `Arti angka "${lvlWord(sesLvl)} · ${avgSpd} km/j": kecepatan rerata kendaraan ${avgSpd} km/jam (turun dari arus bebas ${fmtId(vbKmh, 1)} km/jam), menghasilkan Indeks Kemacetan CI = ${avgCi} -> ${lvlLong(sesLvl)}.`,
+              `Arti angka "${lvlWord(sesLvl)} · ${avgSpd} km/j" (${activeScShort}): kecepatan rerata kendaraan ${avgSpd} km/jam (turun dari arus bebas ${fmtId(vbKmh, 1)} km/jam), menghasilkan Indeks Kemacetan CI = ${avgCi} -> ${lvlLong(sesLvl)}.`,
               `Rincian per jam: ${hrParts.join(" · ")}.`,
-              `Perbandingan: ALT-0 Eksisting (Without Project) ${avgSpd0} km/j dibanding ALT-2 Rekomendasi (With Project) ${avgSpd2} km/j (${diff02 >= 0 ? "+" : ""}${diff02} km/j).`,
+              `Perbandingan: ALT-0 Eksisting (Without Project) ${avgSpd0} km/j dibanding ${cmpFull} ${avgSpdC} km/j (${diff0C >= 0 ? "+" : ""}${diff0C} km/j).`,
               `Klik tombol ini untuk menyinkronkan peta 3D ke sesi ${s.label}.`,
             ].join("\n");
             return `<td><button type="button" class="gm-ses-pill lvl${sesLvl}${isNow} status-tip" data-jump-hour="${s.jump}" data-tip-title="${escAttr(tipTitle)}" data-tip="${escAttr(tipBody)}" data-tip-refs="pkji2023,pm96"><span>${lvlWord(sesLvl)}</span>&middot;<strong>${avgSpd} km/j</strong></button></td>`;
@@ -1131,19 +1199,19 @@
         matrixBodyHtml = segs.map((sd) => {
           const vbKmh = Number(sd.freeFlowKmh || 44);
           const cells = keyHours.map((h) => {
-            const sn = window.SIM3D.App?.getGmapsSnapshot?.(h, appCfg.scenario || "alt0", appCfg.gmapsMode || "scenario");
+            const sn = window.SIM3D.App?.getGmapsSnapshot?.(h, activeSc, appCfg.gmapsMode || "scenario");
             const sn0 = window.SIM3D.App?.getGmapsSnapshot?.(h, "alt0", "scenario");
-            const sn2 = window.SIM3D.App?.getGmapsSnapshot?.(h, "alt2", "scenario");
+            const snC = window.SIM3D.App?.getGmapsSnapshot?.(h, cmpSc, "scenario");
             const cell = sn?.segments?.[sd.id] || { lvl: 1, spdKmh: 40, ci: 1.0 };
             const c0 = sn0?.segments?.[sd.id] || cell;
-            const c2 = sn2?.segments?.[sd.id] || cell;
+            const cC = snC?.segments?.[sd.id] || cell;
             const cLvl = lvlFromCi(cell.ci);
-            const diff02 = Number((c2.spdKmh - c0.spdKmh).toFixed(1));
+            const diff0C = Number((cC.spdKmh - c0.spdKmh).toFixed(1));
             const nowCls = h === curHr ? " is-now" : "";
-            const tipTitle = `${sd.friendlyName || sd.nama} - Pukul ${String(h).padStart(2, "0")}:00 WIB`;
+            const tipTitle = `${sd.friendlyName || sd.nama} - Pukul ${String(h).padStart(2, "0")}:00 WIB (${activeScShort})`;
             const tipBody = [
-              `Kecepatan operasional: ${fmtId(cell.spdKmh, 1)} km/jam dari arus bebas ${fmtId(vbKmh, 1)} km/jam (CI = ${fmtId(cell.ci, 2)} -> ${lvlLong(cLvl)}).`,
-              `Perbandingan: ALT-0 Eksisting (Without Project) ${fmtId(c0.spdKmh, 1)} km/j dibanding ALT-2 Rekomendasi (With Project) ${fmtId(c2.spdKmh, 1)} km/j (${diff02 >= 0 ? "+" : ""}${fmtId(diff02, 1)} km/j).`,
+              `Kecepatan operasional (${activeScShort}): ${fmtId(cell.spdKmh, 1)} km/jam dari arus bebas ${fmtId(vbKmh, 1)} km/jam (CI = ${fmtId(cell.ci, 2)} -> ${lvlLong(cLvl)}).`,
+              `Perbandingan: ALT-0 Eksisting (Without Project) ${fmtId(c0.spdKmh, 1)} km/j dibanding ${cmpFull} ${fmtId(cC.spdKmh, 1)} km/j (${diff0C >= 0 ? "+" : ""}${fmtId(diff0C, 1)} km/j).`,
               `Klik sel ini untuk memutar simulasi 3D ke pukul ${String(h).padStart(2, "0")}:00 WIB.`,
             ].join("\n");
             return `<td><button type="button" class="gm-matrix-cell lvl${cLvl}${nowCls} status-tip" data-jump-hour="${h}" data-tip-title="${escAttr(tipTitle)}" data-tip="${escAttr(tipBody)}" data-tip-refs="pkji2023,pm96">${Math.round(cell.spdKmh)}</button></td>`;
@@ -1152,13 +1220,13 @@
         }).join("");
       }
 
-      const p0Pagi = alt0Series[7]?.avgSpeedKmh ?? 24;
-      const p2Pagi = alt2Series[7]?.avgSpeedKmh ?? 33;
-      const p0Sore = alt0Series[17]?.avgSpeedKmh ?? 20;
-      const p2Sore = alt2Series[17]?.avgSpeedKmh ?? 30;
+      const p0Pagi = alt0Series[7]?.avgSpeedKmh ?? 20;
+      const pCmpPagi = cmpSeries[7]?.avgSpeedKmh ?? 30;
+      const p0Sore = alt0Series[17]?.avgSpeedKmh ?? 15;
+      const pCmpSore = cmpSeries[17]?.avgSpeedKmh ?? 25;
       let maxGain = 0, maxGainHr = 17;
       for (let h = 0; h < 24; h++) {
-        const g = (alt2Series[h]?.avgSpeedKmh ?? 0) - (alt0Series[h]?.avgSpeedKmh ?? 0);
+        const g = (cmpSeries[h]?.avgSpeedKmh ?? 0) - (alt0Series[h]?.avgSpeedKmh ?? 0);
         if (g > maxGain) { maxGain = g; maxGainHr = h; }
       }
 
@@ -1299,7 +1367,7 @@
       const obsBadgeHtml = `<span class="tc7d-badge" id="gmapsObsBadge">Observasi Typical Traffic &amp; Direction &middot; ${obsDateTxt}</span>`;
       const tcStatusBadge = isPrimaryTc
         ? `<span class="tc7d-badge is-primary metric-tip" tabindex="0" data-metric-key="tc_7hari_method" id="tc7dStatusBadge">Data Primer CSV (${wk7.primaryCount} slot)</span>`
-        : `<span class="tc7d-badge metric-tip" tabindex="0" data-metric-key="tc_7hari_method" id="tc7dStatusBadge">Analisis Database Kajian (81019d01148b)</span>`;
+        : `<span class="tc7d-badge metric-tip" tabindex="0" data-metric-key="tc_7hari_method" id="tc7dStatusBadge">Analisis Database Kajian</span>`;
 
       const dirObsCardHtml = obsDirRoutes.length
         ? `<div class="dash-card" id="gmapsDirectionsCard" style="margin-top:0.65rem">
@@ -1346,19 +1414,19 @@
           </div>`
         : "";
 
-      const scCode = String(appCfg.scenario || "alt0").toUpperCase().replace(/^ALT/, "ALT-");
+      const scCode = activeScShort;
       body.innerHTML = `
         <div class="dash-pane">
           <div class="dash-kpi-strip">
             <div class="dash-kpi"><span>Bagian 1 · Observasi Typical Traffic &amp; Direction</span><strong>${prof?.short || "Puncak Aktual"} (${String(curHr).padStart(2, "0")}:00 WIB &middot; ${obsDateTxt})</strong></div>
-            <div class="dash-kpi"><span>Kecepatan Koridor (${scCode})</span><strong style="color:var(--accent-green)">${fmtId(gmSnap?.avgSpeedKmh ?? 24, 1)} km/j (ALT-0 Eksisting ${fmtId(gmBase?.avgSpeedKmh ?? 18, 1)})</strong></div>
-            <div class="dash-kpi"><span>Indeks Kemacetan (CI) Aktif</span><strong style="color:${(gmSnap?.avgCi ?? 1.5) > 1.8 ? "var(--accent-red)" : "var(--accent-green)"}">${fmtId(gmSnap?.avgCi ?? 1.5, 2)} (ALT-2: ${fmtId(gmAlt2?.avgCi ?? 1.2, 2)})</strong></div>
+            <div class="dash-kpi"><span>Kecepatan Koridor (${scCode})</span><strong style="color:${(gmSnap?.avgCi ?? 1.5) > 1.75 ? "var(--accent-red)" : "var(--accent-green)"}">${fmtId(gmSnap?.avgSpeedKmh ?? 24, 1)} km/j (ALT-0 Eksisting ${fmtId(gmBase?.avgSpeedKmh ?? 18, 1)})</strong></div>
+            <div class="dash-kpi"><span>Indeks Kemacetan (CI) ${scCode}</span><strong style="color:${(gmSnap?.avgCi ?? 1.5) > 1.75 ? "var(--accent-red)" : "var(--accent-green)"}">${fmtId(gmSnap?.avgCi ?? 1.5, 2)} (${cmpShort}: ${fmtId(gmCmp?.avgCi ?? 1.2, 2)})</strong></div>
             <div class="dash-kpi"><span>Bagian 2 · Profil Volume 5 Golongan</span><strong>${mTip("tc_7hari_method", `Analisis Database Kajian | Deviasi ${devStr}`)}</strong></div>
           </div>
           <div class="dash-grid-2">
             <div class="dash-card dash-card-flex">
               <div class="dash-card-head-row">
-                <h3>Bagian 1 · Kurva Kecepatan 24 Jam (ALT-0 Eksisting dibanding ALT-2 Rekomendasi)</h3>
+                <h3>Bagian 1 · Kurva Kecepatan 24 Jam (ALT-0 Eksisting dibanding ${cmpFull})</h3>
                 <button type="button" id="btnExportGmapsCsv" class="btn btn-teal btn-sm">Unduh CSV Timeseries</button>
               </div>
               <div style="margin-bottom:0.35rem">${obsBadgeHtml}</div>
@@ -1367,24 +1435,24 @@
                 <div class="chart-hover-tip" id="tipGmapsTs" hidden></div>
               </div>
               <div class="gm-curve-summary">
-                <div class="gm-cs-pill"><span>Puncak Pagi (07:00)</span><strong>${fmtId(p0Pagi, 1)} &rarr; ${fmtId(p2Pagi, 1)} km/j</strong></div>
-                <div class="gm-cs-pill"><span>Puncak Sore (17:00)</span><strong>${fmtId(p0Sore, 1)} &rarr; ${fmtId(p2Sore, 1)} km/j</strong></div>
+                <div class="gm-cs-pill"><span>Puncak Pagi (07:00)</span><strong>${fmtId(p0Pagi, 1)} &rarr; ${fmtId(pCmpPagi, 1)} km/j</strong></div>
+                <div class="gm-cs-pill"><span>Puncak Sore (17:00)</span><strong>${fmtId(p0Sore, 1)} &rarr; ${fmtId(pCmpSore, 1)} km/j</strong></div>
                 <div class="gm-cs-pill"><span>Kenaikan Maks. (${String(maxGainHr).padStart(2, "0")}:00)</span><strong style="color:var(--accent-green)">+${fmtId(maxGain, 1)} km/j</strong></div>
               </div>
               <div class="gm-curve-foot">
-                <span>${prof?.note || ""}</span>
+                <span>${String(prof?.note || "").replace(/ALT-2/g, cmpShort)}</span>
                 <a href="${gmData?.meta?.gmaps_live_url || "https://www.google.com/maps/@-6.3991,106.8198,17z/data=!5m1!1e1"}" target="_blank" rel="noopener noreferrer" style="font-weight:700;color:var(--accent-blue);white-space:nowrap">Peta Kondisi Lalu Lintas Eksisting &#8599;</a>
               </div>
             </div>
             <div class="dash-card dash-card-flex">
               <div class="dash-card-head-row">
-                <h3>Pola Kemacetan per Ruas (${matrixViewMode === "sessions" ? "Ringkasan 4 Sesi" : "Rinci 12 Jam"} &middot; km/j)</h3>
+                <h3>Pola Kemacetan per Ruas (${scCode} &middot; ${matrixViewMode === "sessions" ? "Ringkasan 4 Sesi" : "Rinci 12 Jam"} &middot; km/j)</h3>
                 <div class="gm-mode-switch" role="group" aria-label="Mode Tampilan Tabel Pola Kemacetan">
                   <button type="button" class="gm-mode-btn${matrixViewMode === "sessions" ? " active" : ""}" data-matrix-mode="sessions">Ringkas 4 Sesi</button>
                   <button type="button" class="gm-mode-btn${matrixViewMode === "hourly" ? " active" : ""}" data-matrix-mode="hourly">Rinci 12 Jam</button>
                 </div>
               </div>
-              <div class="gm-read-guide">Cara membaca: <strong>Status &middot; Kecepatan Rerata (km/jam)</strong> berbasis Observasi Typical Traffic &amp; Direction (${obsDateTxt}). Arahkan kursor pada tombol untuk rincian per jam dan perbandingan ALT-0 dibanding ALT-2.</div>
+              <div class="gm-read-guide">Cara membaca (${scCode}): <strong>Status &middot; Kecepatan Rerata (km/jam)</strong> berbasis Observasi Typical Traffic &amp; Direction (${obsDateTxt}). Arahkan kursor pada tombol untuk rincian per jam dan perbandingan ALT-0 dibanding ${cmpFull}.</div>
               <div class="table-wrapper is-full-fit" tabindex="0" role="region" aria-label="Tabel Pola Kemacetan Koridor">
                 <table class="dash-table" id="tblCongestionMatrix">
                   <thead>${matrixHeadHtml}</thead>
@@ -1467,9 +1535,10 @@
         document.getElementById("chartGmapsTs"),
         document.getElementById("tipGmapsTs"),
         alt0Series,
-        alt2Series,
+        cmpSeries,
         curHr,
-        (hr) => window.SIM3D.App?.setGmapsHour?.(hr)
+        (hr) => window.SIM3D.App?.setGmapsHour?.(hr),
+        { legend: `${cmpFull} (With Project)`, tip: `${cmpFull} (With)`, color: cmpColor }
       );
       drawTc7DaysChart(
         document.getElementById("chartTc7d"),

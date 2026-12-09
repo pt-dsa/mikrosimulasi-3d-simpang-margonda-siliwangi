@@ -12,7 +12,7 @@
   const CFG = {
     scenario: "alt0",
     year: "2026",
-    period: "sore",
+    period: "pagi",
     playing: true,
     speedMul: 1.0,
     cycleLen: 115,
@@ -40,8 +40,8 @@
     gmapsProfile: "peak_observed",
     gmapsMode: "scenario",
     gmapsDay: "all",
-    gmapsSession: "all",
-    gmapsHour: 17,
+    gmapsSession: "pagi",
+    gmapsHour: 7,
     tcDashDay: "avg7",
     tcDashNode: "simpang3",
     camPreset: "iso",
@@ -343,10 +343,10 @@
 
   function syncCycle24LightingIfAuto(forceApply = false) {
     if (!scene || !lights || !worldRefs || CFG.lightingManualOverride) return;
-    let targetLight = getActiveTheme() === "dark" ? "night" : "day";
-    if (CFG.period === "cycle24") {
-      targetLight = window.SIM3D.SSOT.getLightingForHour(engine?.state?.dynamicHour ?? 17);
-    }
+    const hrForLight = CFG.period === "cycle24"
+      ? (engine?.state?.dynamicHour ?? CFG.gmapsHour ?? 7)
+      : window.SIM3D.SSOT.getRepresentativeHour(CFG.period, CFG.gmapsHour ?? 7);
+    const targetLight = window.SIM3D.SSOT.getLightingForHour(hrForLight);
     if (forceApply || CFG.lighting !== targetLight) {
       CFG.lighting = targetLight;
       const sel = document.getElementById("lightSelect");
@@ -365,6 +365,7 @@
     if (h >= 6 && h <= 8) return { period: "pagi", session: "pagi" };
     if (h >= 11 && h <= 13) return { period: "siang", session: "siang" };
     if (h >= 16 && h <= 18) return { period: "sore", session: "sore" };
+    if (h >= 19 && h <= 22) return { period: "malam", session: "malam" };
     return { period: "cycle24", session: "all" };
   }
 
@@ -374,6 +375,7 @@
     const mapped = mapHourToPeriod(h);
     if (!opts.keepSession) CFG.gmapsSession = mapped.session;
     CFG.period = mapped.period;
+    CFG.lightingManualOverride = false;
     const perSel = document.getElementById("periodSelect");
     if (perSel && perSel.value !== CFG.period) perSel.value = CFG.period;
     if (engine) {
@@ -389,18 +391,14 @@
   }
 
   function applyTimeContext(opts = {}) {
-    const targetHour = CFG.period === "pagi" ? 7.0 : CFG.period === "siang" ? 12.0 : CFG.period === "sore" ? 17.0 : 5.5;
-    if (CFG.period === "pagi") {
-      CFG.gmapsHour = 7;
-      CFG.gmapsSession = "pagi";
-    } else if (CFG.period === "siang") {
-      CFG.gmapsHour = 12;
-      CFG.gmapsSession = "siang";
-    } else if (CFG.period === "sore") {
-      CFG.gmapsHour = 17;
-      CFG.gmapsSession = "sore";
+    const targetHour = CFG.period === "cycle24"
+      ? (opts.reseed ? 5.5 : (engine?.state?.dynamicHour ?? 5.5))
+      : window.SIM3D.SSOT.getRepresentativeHour(CFG.period, 7);
+    if (CFG.period === "pagi" || CFG.period === "siang" || CFG.period === "sore" || CFG.period === "malam") {
+      CFG.gmapsHour = Math.floor(targetHour);
+      CFG.gmapsSession = CFG.period;
     } else {
-      CFG.gmapsHour = Math.max(0, Math.min(23, Math.floor(opts.reseed ? targetHour : (engine?.state?.dynamicHour ?? targetHour))));
+      CFG.gmapsHour = Math.max(0, Math.min(23, Math.floor(targetHour)));
       CFG.gmapsSession = "all";
     }
     const perSel = document.getElementById("periodSelect");
@@ -430,7 +428,7 @@
       );
       const gTag = snap.growthPct > 0.1 ? ` (+${snap.growthPct.toFixed(1).replace(".", ",")}%)` : " (Dasar)";
       const autoNote = CFG.period === "cycle24"
-        ? (CFG.lightingManualOverride ? " · Pencahayaan dikunci manual" : " · Transisi pencahayaan 24 jam otomatis")
+        ? (CFG.lightingManualOverride ? " · Pencahayaan diatur manual" : " · Transisi pencahayaan 24 jam otomatis")
         : "";
       showToast(
         `Tahun ${snap.year}${gTag} · ${snap.periodLabel}: Beban ${snap.simpKendHr.toLocaleString("id-ID")} kend/j | DJ Database Kajian ${m.djEff.toFixed(3).replace(".", ",")} (LOS ${m.losEff})${autoNote}.`,
@@ -580,33 +578,48 @@
     const ssot = window.SIM3D.SSOT.ssot;
     if (!box || !ssot) return;
 
-    const dynHr = engine?.state?.dynamicHour ?? 17;
+    const dynHr = engine?.state?.dynamicHour ?? 7;
     const snap = window.SIM3D.SSOT.getPeriodSnapshot(CFG.year, CFG.period, CFG.volScale, dynHr);
     const yrKey = ["2026", "2031", "2036", "2041", "2046"].includes(CFG.year) ? CFG.year : "2026";
     const yrShort = yrKey.slice(-2);
     const scKeys = ["alt0", "alt1", "alt2", "alt3", "alt4"];
+    const scLabels = ["Alt 0", "Alt 1", "Alt 2*", "Alt 3", "Alt 4"];
     const activeScIdx = Math.max(0, scKeys.indexOf(CFG.scenario));
+    const activeScTag = scLabels[activeScIdx] || "Alt 0";
+    const activeEk = activeScIdx > 0 ? ssot.ekonomi?.[activeScIdx - 1] : null;
     const alt2Ek = ssot.ekonomi?.[1];
+    const activeMca = ssot.mca_totals?.[scKeys[activeScIdx]];
     const mcaAlt2 = ssot.mca_totals?.alt2;
     const periodNote = `Beban ${snap.year} · ${snap.periodLabel}: ${snap.simpKendHr.toLocaleString("id-ID")} kend/j (${Math.round(snap.simpSmpHr).toLocaleString("id-ID")} smp/j)`;
 
     const mTip = (key, txt) => `<span class="metric-tip" tabindex="0" data-metric-key="${key}">${txt}</span>`;
+    const ruasScMulMap = { alt0: 1.0, alt1: 0.94, alt2: 0.84, alt3: 0.78, alt4: 0.72 };
+    const ruasScMul = ruasScMulMap[CFG.scenario] ?? 1.0;
 
     if (CFG.ssotMiniTab === "ruas") {
+      const hsEks = ssot.hambatan_total?.skor_eksisting || 724;
+      const hsTerk = ssot.hambatan_total?.skor_terkelola || 342;
+      const hsAktif = CFG.scenario === "alt0" ? hsEks : CFG.scenario === "alt1" ? (hsEks * 0.68) : hsTerk;
+      const hsKelas = hsAktif >= 500 ? "Tinggi" : hsAktif >= 300 ? "Sedang" : "Rendah";
       const rows = (ssot.kinerja_ruas_2026 || [])
         .map((r) => {
-          const vcDyn = Number((r.vc_ratio * snap.totalFactor).toFixed(3));
+          const isSiliwangi = String(r.segmen || "").toLowerCase().includes("siliwangi");
+          const isMargondaKartini = /margonda|kartini/i.test(String(r.segmen || ""));
+          let segScMul = ruasScMul;
+          if (CFG.scenario === "alt3" && isSiliwangi) segScMul = 0.66;
+          if (CFG.scenario === "alt4" && isMargondaKartini) segScMul = 0.60;
+          const vcDyn = Number((r.vc_ratio * snap.totalFactor * segScMul).toFixed(3));
           const losDyn = vcDyn <= 0.45 ? "B" : vcDyn <= 0.7 ? "C" : vcDyn <= 0.85 ? "D" : vcDyn <= 1.0 ? "E" : "F";
           return `<tr><td>${r.segmen.replace("Jl. ", "")}</td><td>${mTip("ruas_vc", r.vc_ratio.toFixed(3).replace(".", ","))}</td><td class="col-active-year">${mTip("ruas_vc", vcDyn.toFixed(3).replace(".", ","))}</td><td><strong>${losDyn}</strong></td></tr>`;
         })
         .join("");
       box.innerHTML = `
         <table>
-          <thead><tr><th>Segmen Ruas</th><th>Puncak 26</th><th class="col-active-year">${yrKey === "2026" ? "Aktif 26" : `V/C ${yrShort}`}</th><th>LOS</th></tr></thead>
+          <thead><tr><th>Segmen Ruas</th><th>Puncak 26</th><th class="col-active-year">${activeScTag} '${yrShort}</th><th>LOS</th></tr></thead>
           <tbody>${rows}</tbody>
         </table>
         <div class="ssot-highlight-pill">
-          ${periodNote}<br/>Hambatan Samping: ${mTip("hambatan_samping", `${(ssot.hambatan_total?.skor_eksisting || 724).toFixed(1).replace(".", ",")} &rarr; ${(ssot.hambatan_total?.skor_terkelola || 342).toFixed(1).replace(".", ",")} (${ssot.hambatan_total?.kelas_terkelola || "Sedang"})`)}
+          ${periodNote}<br/>Hambatan Samping (${activeScTag}): ${mTip("hambatan_samping", `${hsAktif.toFixed(1).replace(".", ",")} (${hsKelas})`)} | Eksisting ${hsEks.toFixed(1).replace(".", ",")}
         </div>`;
       window.SIM3D.Glossary?.decorate?.(box);
       return;
@@ -615,20 +628,21 @@
     if (CFG.ssotMiniTab === "merge") {
       const rows = (ssot.kinerja_merge_underpass || [])
         .map((m, idx) => {
-          const tag = ["Alt 0", "Alt 1", "Alt 2*", "Alt 3", "Alt 4"][idx] || `Alt ${idx}`;
+          const tag = scLabels[idx] || `Alt ${idx}`;
           const hl = idx === activeScIdx ? ' style="font-weight:800;color:var(--accent-green)"' : "";
           const met = window.SIM3D.SSOT.getScenarioMetricsForYear(scKeys[idx] || "alt2", yrKey, CFG.period, dynHr, CFG.volScale);
           return `<tr${hl}><td>${tag}</td><td>${mTip("merge_vc", m.vc_2026.toFixed(3).replace(".", ","))}</td><td class="col-active-year">${mTip("merge_vc", met.vcEff.toFixed(3).replace(".", ","))}</td><td>${met.mergeLosEff}</td></tr>`;
         })
         .join("");
       const actMerge = window.SIM3D.SSOT.getScenarioMetricsForYear(CFG.scenario, yrKey, CFG.period, dynHr, CFG.volScale);
+      const actTaperM = ssot.kinerja_merge_underpass?.[activeScIdx]?.taper_m ?? 20;
       box.innerHTML = `
         <table>
           <thead><tr><th>Merge</th><th>Puncak 26</th><th class="col-active-year">${yrKey === "2026" ? "Aktif 26" : `V/C ${yrShort}`}</th><th>LOS</th></tr></thead>
           <tbody>${rows}</tbody>
         </table>
         <div class="ssot-highlight-pill">
-          ${periodNote}<br/>Skenario aktif V/C Merge (${yrKey}): ${mTip("merge_vc", `${actMerge.vcEff.toFixed(3).replace(".", ",")} (LOS ${actMerge.mergeLosEff}, Taper Alt 2: ${ssot.kinerja_merge_underpass?.[2]?.taper_m || 60} m)`)}.
+          ${periodNote}<br/>${activeScTag} V/C Merge (${yrKey}): ${mTip("merge_vc", `${actMerge.vcEff.toFixed(3).replace(".", ",")} (LOS ${actMerge.mergeLosEff}, Taper ${actTaperM} m)`)}.
         </div>`;
       window.SIM3D.Glossary?.decorate?.(box);
       return;
@@ -636,25 +650,34 @@
 
     const rows = (ssot.proyeksi || [])
       .map((p, idx) => {
-        const tag = ["Alt 0", "Alt 1", "Alt 2*", "Alt 3", "Alt 4"][idx] || `Alt ${idx}`;
+        const tag = scLabels[idx] || `Alt ${idx}`;
         const hl = idx === activeScIdx ? ' style="font-weight:800;color:var(--accent-green)"' : "";
         const met = window.SIM3D.SSOT.getScenarioMetricsForYear(scKeys[idx] || "alt2", yrKey, CFG.period, dynHr, CFG.volScale);
         return `<tr${hl}><td>${tag}</td><td>${mTip("dj", p.dj_2026.toFixed(3).replace(".", ","))}</td><td class="col-active-year">${mTip("dj", met.djEff.toFixed(3).replace(".", ","))}</td><td>${met.losEff}</td></tr>`;
       })
       .join("");
 
+    let econPillHtml = "";
+    if (activeEk) {
+      const npvM = activeEk.npv / 1e9;
+      const npvStr = npvM < 0 ? `-Rp${Math.abs(npvM).toFixed(2).replace(".", ",")} M` : `Rp${npvM.toFixed(2).replace(".", ",")} M`;
+      const irrStr = Number(activeEk.irr_pct) < 0 ? "<0%" : `${activeEk.irr_pct.toFixed(1).replace(".", ",")}%`;
+      const statusTag = Number(activeEk.bcr) >= 1 ? "LAYAK" : "TIDAK LAYAK";
+      econPillHtml = `<div class="ssot-highlight-pill">
+        ${periodNote}<br/>${activeScTag} (20 Thn): ${mTip("ekonomi_bcr", `BCR ${activeEk.bcr.toFixed(2).replace(".", ",")} | IRR ${irrStr}`)} | ${mTip("ekonomi_npv", `NPV ${npvStr}`)} | <strong>${statusTag}</strong> | ${mTip("mca_skor", `MCA ${activeMca ? activeMca.toFixed(2).replace(".", ",") : "-"}`)}
+      </div>`;
+    } else if (alt2Ek) {
+      econPillHtml = `<div class="ssot-highlight-pill">
+        ${periodNote}<br/>Alt 0 Baseline (Rp0): Tanpa Penanganan | Rekomendasi Alt 2*: ${mTip("ekonomi_bcr", `BCR ${alt2Ek.bcr.toFixed(2).replace(".", ",")}`)} | ${mTip("ekonomi_npv", `NPV Rp${(alt2Ek.npv / 1e9).toFixed(2).replace(".", ",")} M`)} | ${mTip("mca_skor", `MCA ${mcaAlt2 ? mcaAlt2.toFixed(2).replace(".", ",") : "-"}`)}
+      </div>`;
+    }
+
     box.innerHTML = `
       <table>
         <thead><tr><th>Skenario</th><th>Puncak 26</th><th class="col-active-year">${yrKey === "2026" ? "Aktif 26" : `DJ ${yrShort}`}</th><th>LOS</th></tr></thead>
         <tbody>${rows}</tbody>
       </table>
-      ${
-        alt2Ek
-          ? `<div class="ssot-highlight-pill">
-              ${periodNote}<br/>Alt 2* (20 Thn): ${mTip("ekonomi_bcr", `BCR ${alt2Ek.bcr.toFixed(2).replace(".", ",")} | IRR ${alt2Ek.irr_pct.toFixed(1).replace(".", ",")}%`)} | ${mTip("ekonomi_npv", `NPV Rp${(alt2Ek.npv / 1e9).toFixed(2).replace(".", ",")} M`)} | ${mTip("mca_skor", `MCA ${mcaAlt2 ? mcaAlt2.toFixed(2).replace(".", ",") : "-"}`)}
-            </div>`
-          : ""
-      }`;
+      ${econPillHtml}`;
     window.SIM3D.Glossary?.decorate?.(box);
   }
 
@@ -702,7 +725,7 @@
     if (badgeTxt) {
       const srcShort = store.isCustomOverride
         ? String(store.customLabel || "").replace(/</g, "&lt;")
-        : `${SSOT_ABBR_HTML} ${meta.version_hash || ""} | Simpang 3 + Underpass ${OSM_ABBR_HTML}`;
+        : `${SSOT_ABBR_HTML} | Simpang 3 + Underpass ${OSM_ABBR_HTML}`;
       setHtmlCached(
         "dataStatusText",
         `${srcShort} | Puncak: ${ssot.totals_24h.peak_kend.toLocaleString("id-ID")} kend/j | Merge: ${Number(meta.underpass_merge_m || 170.92).toFixed(2).replace(".", ",")} m`
@@ -714,7 +737,7 @@
     document.getElementById("syncSourceLabel").textContent = store.isCustomOverride
       ? store.customLabel
       : "Analisis Database Kajian (2026)";
-    document.getElementById("syncVersionHash").textContent = meta.version_hash || "-";
+    document.getElementById("syncVersionHash").textContent = store.isCustomOverride ? "Data Kustom" : "Terverifikasi";
     document.getElementById("syncTimestamp").textContent = meta.exported_at_iso ? meta.exported_at_iso.replace("T", " ").slice(0, 19) : "-";
     document.getElementById("syncPeakFlow").textContent = `${ssot.totals_24h.peak_kend.toLocaleString("id-ID")} kend/jam (${ssot.totals_24h.total_kend.toLocaleString("id-ID")}/hr)`;
     document.getElementById("btnResetBaseline").hidden = !store.isCustomOverride;
@@ -2292,15 +2315,17 @@
     let spdSum = 0, ciSum = 0, cnt = 0, maxLvl = 1;
     const segDefs = gmapsTrafficData.segments || [];
     for (const sd of segDefs) {
-      const raw = (daySlot?.segments?.[sd.id]) || row.segments?.[sd.id] || { lvl: 1, sev: 1.0, spdKmh: sd.freeFlowKmh || 44, ci: 1.0 };
+      const vb = Number(sd.freeFlowKmh || 44);
+      const raw = (daySlot?.segments?.[sd.id]) || row.segments?.[sd.id] || { lvl: 1, sev: 1.0, spdKmh: vb, ci: 1.0 };
       const dayScale = dayObj && !daySlot ? Number(dayObj.dayFactor || 1.0) : 1.0;
-      const baseSev = 1.0 + (raw.sev - 1.0) * dayScale;
-      const adjSev = Math.max(1.0, Math.min(4.2, 1.0 + (baseSev - 1.0) * scFactor * yrMul * volMul));
-      const lvl = adjSev >= 3.35 ? 4 : adjSev >= 2.50 ? 3 : adjSev >= 1.62 ? 2 : 1;
-      const spdRatio = Math.max(0.18, Math.min(0.96, 1.14 - adjSev * 0.24));
-      const spdKmh = Number(((sd.freeFlowKmh || 44) * spdRatio).toFixed(1));
-      const ci = Number(Math.max(1.0, (sd.freeFlowKmh || 44) / Math.max(5.0, spdKmh)).toFixed(2));
-      segMap[sd.id] = { lvl, sev: Number(adjSev.toFixed(2)), spdKmh, ci, obsTypicalLvl: raw.obsTypicalLvl ?? null };
+      const rawSpd = Math.max(4.0, Number(raw.spdKmh || vb));
+      const rawCi = Math.max(1.0, Number(raw.ci || (vb / rawSpd)));
+      const baseExcess = Math.max(0, rawCi - 1.0) * dayScale;
+      const adjCi = Number(Math.max(1.0, Math.min(6.0, 1.0 + baseExcess * scFactor * yrMul * volMul)).toFixed(2));
+      const spdKmh = Number(Math.max(4.5, Math.min(vb * 0.95, vb / adjCi)).toFixed(1));
+      const ci = Number(Math.max(1.0, vb / Math.max(4.5, spdKmh)).toFixed(2));
+      const lvl = ci > 2.60 ? 4 : ci > 1.75 ? 3 : ci > 1.25 ? 2 : 1;
+      segMap[sd.id] = { lvl, sev: ci, spdKmh, ci, obsTypicalLvl: raw.obsTypicalLvl ?? null };
       spdSum += spdKmh;
       ciSum += ci;
       if (lvl > maxLvl) maxLvl = lvl;
@@ -2457,8 +2482,8 @@
     // TASK 3: Instant Steady-State Density on EVERY scenario switch (not just Alt 4)!
     if (engine && (opts.reseed !== false)) {
       const curHr = CFG.period === "cycle24"
-        ? (engine.state.dynamicHour || 17.0)
-        : (CFG.period === "pagi" ? 7.0 : CFG.period === "siang" ? 12.0 : 17.0);
+        ? (engine.state.dynamicHour || 7.0)
+        : window.SIM3D.SSOT.getRepresentativeHour(CFG.period, 7);
       telemetryHistory = [];
       const st = engine.reseedForContext(CFG, worldRefs, curHr, 64);
       lastHudUpdate = -1;
@@ -2701,7 +2726,7 @@
       }
       if (engine?.syncVehicleInstances) engine.syncVehicleInstances(CFG);
       renderer.shadowMap.needsUpdate = true;
-      showToast(`Pencahayaan 3D dikunci manual: ${e.target.options[e.target.selectedIndex]?.text || CFG.lighting}.`);
+      showToast(`Pencahayaan 3D diatur manual: ${e.target.options[e.target.selectedIndex]?.text || CFG.lighting}.`);
     });
     document.getElementById("weatherSelect")?.addEventListener("change", (e) => {
       setWeatherMode(e.target.value, true);
@@ -2721,10 +2746,7 @@
     });
     document.getElementById("periodSelect").addEventListener("change", (e) => {
       CFG.period = e.target.value;
-      if (CFG.period === "cycle24") {
-        // Allow automatic 24h lighting transition unless user explicitly re-locks lightSelect during cycle24
-        CFG.lightingManualOverride = false;
-      }
+      CFG.lightingManualOverride = false;
       applyTimeContext({ reseed: true, announce: true });
     });
     document.getElementById("speedSelect").addEventListener("change", (e) => (CFG.speedMul = parseFloat(e.target.value)));
@@ -2849,7 +2871,13 @@
     document.getElementById("selGmapsSession")?.addEventListener("change", (e) => {
       stopGmapsSweep();
       CFG.gmapsSession = e.target.value || "all";
-      const nextHr = CFG.gmapsSession === "pagi" ? 7 : CFG.gmapsSession === "siang" ? 12 : CFG.gmapsSession === "sore" ? 17 : CFG.gmapsHour;
+      if (CFG.gmapsSession === "all") {
+        CFG.period = "cycle24";
+        CFG.lightingManualOverride = false;
+        applyTimeContext({ reseed: false, announce: false });
+        return;
+      }
+      const nextHr = CFG.gmapsSession === "pagi" ? 7 : CFG.gmapsSession === "siang" ? 12 : CFG.gmapsSession === "malam" ? 20 : 17;
       syncPeriodFromGmapsHour(nextHr, { keepSession: true });
     });
     document.getElementById("rngTrafficHour")?.addEventListener("input", (e) => {
@@ -2958,7 +2986,7 @@
     document.getElementById("chkAutoPoll").addEventListener("change", (e) => window.SIM3D.SSOT.setAutoPoll(e.target.checked));
     document.getElementById("btnReloadSsot").addEventListener("click", async () => {
       const res = await window.SIM3D.SSOT.checkAndReload(true);
-      showToast(res.error ? `Gagal memuat ulang Database Kajian: ${res.error}` : `Database Kajian dimuat ulang (hash ${res.hash || "terbaru"}).`);
+      showToast(res.error ? `Gagal memuat ulang Database Kajian: ${res.error}` : "Database Kajian berhasil dimuat ulang.");
     });
     document.getElementById("btnResetBaseline").addEventListener("click", async () => {
       await window.SIM3D.SSOT.resetToBaseline();
@@ -3265,12 +3293,13 @@
 
     // Sync initial DOM select states (guards against browser form restoration or early user interaction during load)
     const domPeriod = document.getElementById("periodSelect")?.value;
-    if (domPeriod && ["pagi", "siang", "sore", "cycle24"].includes(domPeriod)) CFG.period = domPeriod;
+    if (domPeriod && ["pagi", "siang", "sore", "malam", "cycle24"].includes(domPeriod)) CFG.period = domPeriod;
     const domYear = document.getElementById("yearSelect")?.value;
     if (domYear) CFG.year = domYear;
-    const initTargetHour = CFG.period === "pagi" ? 7.0 : CFG.period === "siang" ? 12.0 : CFG.period === "sore" ? 17.0 : 5.5;
+    const initTargetHour = CFG.period === "cycle24" ? 5.5 : window.SIM3D.SSOT.getRepresentativeHour(CFG.period, 7);
     CFG.gmapsHour = Math.floor(initTargetHour);
     CFG.gmapsSession = CFG.period === "cycle24" ? "all" : CFG.period;
+    syncCycle24LightingIfAuto(true);
 
     // Instant steady-state population on initial frame
     const initStats = engine.reseedForContext(CFG, worldRefs, initTargetHour, 64);

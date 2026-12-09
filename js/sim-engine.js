@@ -1200,13 +1200,19 @@
         if (dx * dx + dz * dz > maxR * maxR) continue;
         const ol = Math.hypot(ov._dir.x, ov._dir.z) || 1;
         const ofx = ov._dir.x / ol, ofz = ov._dir.z / ol;
+        const olx = ofz, olz = -ofx;
         const absDot = Math.abs(fx * ofx + fz * ofz);
         const sinA = Math.sqrt(Math.max(0, 1 - absDot * absDot));
         const ovHalfFwd = ov.len * 0.5 * absDot + ov.width * 0.5 * sinA;
         const ovHalfLat = ov.width * 0.5 * absDot + ov.len * 0.5 * sinA;
+        const vHalfFwd = vLen * 0.5 * absDot + vWidth * 0.5 * sinA;
+        const vHalfLat = vWidth * 0.5 * absDot + vLen * 0.5 * sinA;
         const fwd = Math.abs(dx * fx + dz * fz);
         const lat = Math.abs(dx * lx + dz * lz);
-        if (fwd < vLen * 0.5 + ovHalfFwd + 0.65 && lat < vWidth * 0.5 + ovHalfLat + 0.32) {
+        const fwdOv = Math.abs(dx * ofx + dz * ofz);
+        const latOv = Math.abs(dx * olx + dz * olz);
+        if ((fwd < vLen * 0.5 + ovHalfFwd + 0.65 && lat < vWidth * 0.5 + ovHalfLat + 0.32)
+          || (fwdOv < ov.len * 0.5 + vHalfFwd + 0.65 && latOv < ov.width * 0.5 + vHalfLat + 0.32)) {
           return true;
         }
       }
@@ -1331,27 +1337,38 @@
        Directly populates every active route according to (Scenario, Year, Period)
        then runs fast headless physics settle so queues & density are 100% live immediately!
        ---------------------------------------------------------------------- */
+    const SCENARIO_DYNAMICS = {
+      alt0: { demandMul: 1.18, maxVehMul: 1.24, speedMul: 0.56, accelFloor: 1.15, minClearDelta: 0.0 },
+      alt1: { demandMul: 1.04, maxVehMul: 1.06, speedMul: 0.80, accelFloor: 1.45, minClearDelta: 0.0 },
+      alt2: { demandMul: 0.94, maxVehMul: 0.96, speedMul: 1.00, accelFloor: 1.80, minClearDelta: 0.2 },
+      alt3: { demandMul: 0.90, maxVehMul: 0.92, speedMul: 1.03, accelFloor: 1.85, minClearDelta: 0.4 },
+      alt4: { demandMul: 0.86, maxVehMul: 0.88, speedMul: 1.05, accelFloor: 1.90, minClearDelta: 0.6 },
+    };
+    function getScDyn(sc) { return SCENARIO_DYNAMICS[sc] || SCENARIO_DYNAMICS.alt0; }
+
     function reseedForContext(cfg, wRefs, targetHour, settleSteps = 72) {
       reset(targetHour);
       // Choose scenario-authentic mid-cycle timestamp so Ringkasan bottleneck queues appear immediately!
       state.simTime = cfg.scenario === "alt0" ? 54.0 : cfg.scenario === "alt1" ? 44.0 : 28.0;
 
       const intensity = getDemandIntensity(cfg);
+      const scDyn = getScDyn(cfg.scenario);
       const isFlyover = cfg.scenario === "alt4";
       const met = window.SIM3D.SSOT.getScenarioMetricsForYear
         ? window.SIM3D.SSOT.getScenarioMetricsForYear(cfg.scenario, cfg.year, cfg.period, state.dynamicHour, cfg.volScale)
         : { djEff: 0.7 };
-      const scDensityBoost = cfg.scenario === "alt0" ? 1.48 : cfg.scenario === "alt1" ? 1.24 : cfg.scenario === "alt2" ? 0.96 : cfg.scenario === "alt3" ? 0.92 : 0.86;
-      const congestionMul = Math.max(0.55, Math.min(2.10, (0.62 + (met.djEff || 0.7) * 0.62) * scDensityBoost));
-      const maxActive = Math.round(Math.max(48, Math.min(390, 225 * Math.pow(intensity, 0.92) * (cfg.scenario === "alt0" ? 1.18 : 1.0))));
-      const routeCapMul = Math.max(0.32, Math.min(1.95, Math.pow(intensity, 0.95) * (cfg.scenario === "alt0" ? 1.20 : 1.0)));
+      const scDensityBoost = cfg.scenario === "alt0" ? 1.62 : cfg.scenario === "alt1" ? 1.26 : cfg.scenario === "alt2" ? 0.94 : cfg.scenario === "alt3" ? 0.88 : 0.82;
+      const congestionMul = Math.max(0.55, Math.min(2.25, (0.64 + (met.djEff || 0.7) * 0.64) * scDensityBoost));
+      const maxActive = Math.round(Math.max(48, Math.min(420, 225 * Math.pow(intensity, 0.92) * scDyn.maxVehMul)));
+      const routeCapMul = Math.max(0.32, Math.min(2.15, Math.pow(intensity, 0.95) * scDyn.maxVehMul));
 
       // Deterministic direct spatial placement along every active route
       for (const route of routes) {
         if (route.onlyMode === "flyover" && !isFlyover) continue;
         if (route.onlyMode === "atgrade" && isFlyover) continue;
 
-        const dynMaxVeh = Math.max(3, Math.round((route.maxVeh || 24) * routeCapMul));
+        const upCapScale = route.group === "underpass" && cfg.scenario === "alt0" ? 0.78 : 1.0;
+        const dynMaxVeh = Math.max(3, Math.round((route.maxVeh || 24) * routeCapMul * upCapScale));
         const targetCount = Math.min(
           dynMaxVeh,
           Math.max(3, Math.round(dynMaxVeh * Math.min(0.95, 0.44 * Math.pow(intensity, 0.65) * congestionMul)))
@@ -1403,8 +1420,8 @@
 
         // For Alt 0 / Alt 1, also pack realistic merging congestion upstream of INTERAKSI SPACE!
         if ((cfg.scenario === "alt0" || cfg.scenario === "alt1") && route.mergeS !== null && route.group === "underpass") {
-          const mCount = cfg.scenario === "alt0" ? 7 : 4;
-          let mCursor = route.mergeS - 12.0;
+          const mCount = cfg.scenario === "alt0" ? 5 : 4;
+          let mCursor = route.mergeS - 22.0;
           for (let mq = 0; mq < mCount && mCursor > 80 && state.vehicles.length < maxActive; mq++) {
             const vType = pickVehicleType();
             const vLen = (VEH_DIMS[vType] || VEH_DIMS.mp).length;
@@ -1459,7 +1476,8 @@
       const demandSimp = window.SIM3D.SSOT.getEffectiveDemandRate(cfg.year, cfg.period, cfg.volScale, state.dynamicHour);
       const demandUp = window.SIM3D.SSOT.getUnderpassDemandRate(cfg.year, cfg.period, cfg.volScale, state.dynamicHour);
       const intensity = getDemandIntensity(cfg);
-      const maxActive = Math.round(Math.max(40, Math.min(390, 215 * Math.pow(intensity, 0.92))));
+      const scDyn = getScDyn(cfg.scenario);
+      const maxActive = Math.round(Math.max(40, Math.min(420, 215 * Math.pow(intensity, 0.92) * scDyn.maxVehMul)));
       if (state.vehicles.length >= maxActive) return;
 
       const routeCounts = {};
@@ -1469,18 +1487,20 @@
       }
 
       const isFlyover = cfg.scenario === "alt4";
-      const routeCapMul = Math.max(0.32, Math.min(1.85, Math.pow(intensity, 0.95)));
-      const minSpawnClear = Math.max(7.2, 10.6 - Math.max(0, intensity - 1.0) * 3.2);
+      const routeCapMul = Math.max(0.32, Math.min(2.10, Math.pow(intensity, 0.95) * scDyn.maxVehMul));
+      const minSpawnClear = Math.max(6.2, 10.6 - Math.max(0, intensity - 1.0) * 3.2 + scDyn.minClearDelta);
 
       for (let rIdx = 0; rIdx < routes.length; rIdx++) {
         const route = routes[rIdx];
         if (route.onlyMode === "flyover" && !isFlyover) continue;
         if (route.onlyMode === "atgrade" && isFlyover) continue;
-        const dynMaxVeh = Math.max(3, Math.round((route.maxVeh || 24) * routeCapMul));
+        const upCapScale = route.group === "underpass" && cfg.scenario === "alt0" ? 0.78 : 1.0;
+        const dynMaxVeh = Math.max(3, Math.round((route.maxVeh || 24) * routeCapMul * upCapScale));
         if ((routeCounts[route.id] || 0) >= dynMaxVeh) continue;
 
         const baseDemand = route.group === "underpass" ? demandUp : demandSimp;
-        const ratePerSec = (baseDemand * route.rateShare * 0.88) / 3600.0;
+        const upDemScale = route.group === "underpass" && cfg.scenario === "alt0" ? 0.80 : 1.0;
+        const ratePerSec = (baseDemand * route.rateShare * 0.88 * scDyn.demandMul * upDemScale) / 3600.0;
         const minGapTime = 1.0 / Math.max(0.03, ratePerSec);
         const last = state.lastSpawn[route.id] || -10;
         if (state.simTime - last >= minGapTime * (0.76 + Math.random() * 0.48)) {
@@ -1497,7 +1517,7 @@
             const dz = ov._pos.z - _spawnPos.z;
             if (dx * dx + dz * dz < minClear * minClear) { blocked = true; break; }
           }
-          if (!blocked) {
+          if (!blocked && !hasSpawnOverlap(_spawnPos, _spawnDir, vDims.length, vDims.width, route.id)) {
             const veh = createVehicleData(route, vType, 1.0, undefined);
             state.vehicles.push(veh);
             routeCounts[route.id] = (routeCounts[route.id] || 0) + 1;
@@ -2103,7 +2123,7 @@
         const v = state.vehicles[i];
         sampleRouteInto(v.route.poly, v.s, v.lateralOffset, v._pos, v._dir);
         insertSpatialGrid(v);
-        if (v.route.juncBox && v.s >= v.route.juncBox[0] && v.s <= v.route.juncBox[1]) {
+        if (v.route.juncBox && v.s >= v.route.juncBox[0] && (v.s - v.len * 0.5) <= v.route.juncBox[1] + 2.0) {
           if (v.route.phaseGroup && v.route.phaseGroup in activeInJuncBox) {
             activeInJuncBox[v.route.phaseGroup] = true;
           }
@@ -2294,8 +2314,8 @@
                         if (crossGap < 0.34) emergencyYield = true;
                       }
                     }
-                  } else if (dot > -0.65) {
-                    // Crossing conflict inside junction / merge (100% antisymmetric deadlock-free single-winner)
+                  } else if (dot > -0.65 || (inJunc && dot > -0.88 && phasesConflict(v.route.phaseGroup, ov.route.phaseGroup))) {
+                    // Crossing conflict inside junction / merge (including oblique opposing right-turn vs straight!)
                     if (fwd > -1.0 && fwd < v.len * 0.5 + ovHalfProj + 8.5 && lat < safeLat + 0.28) {
                       const fwdOv = -(dx * ovFwdX + dz * ovFwdZ);
                       const vHalfProjOnOv = v.len * 0.5 * absDot + v.width * 0.5 * sinA;
@@ -2331,7 +2351,7 @@
                 const sig = sigCache[st.leg] || getSignalState(state.simTime, cfg, st.leg);
                 let mustStop = sig.state === "RED" || (sig.state === "AMBER" && (distToLine > 2.8 || v.v < 5.5));
 
-                if (st.leg !== "midblock" && !mustStop && sig.state === "GREEN" && distToLine > 0.0 && distToLine < 14.0) {
+                if (st.leg !== "midblock" && !mustStop && sig.state === "GREEN" && distToLine > 0.0 && distToLine < 16.0) {
                   for (const pg in activeInJuncBox) {
                     if (activeInJuncBox[pg] && phasesConflict(v.route.phaseGroup, pg)) {
                       mustStop = true;
@@ -2374,14 +2394,17 @@
             }
 
             // 3. Cooperative Zipper Merge Moderation + Rain / Flood Zone Physics
+            const scDynStep = getScDyn(cfg.scenario);
             let mergeSlowFactor = 1.0;
             if (v.route.mergeS !== null) {
               const dMerge = v.route.mergeS - v.s;
-              if (dMerge > -12 && dMerge < 40) {
+              if (dMerge > -14 && dMerge < 52) {
                 nearStopOrConflict = true;
-                if (!hasZipperMerge && mergeBusyCount >= 2) mergeSlowFactor = 0.48;
+                if (!hasZipperMerge && mergeBusyCount >= 2) mergeSlowFactor = cfg.scenario === "alt0" ? 0.44 : 0.48;
                 else if (hasZipperMerge && mergeBusyCount >= 5) mergeSlowFactor = 0.88;
               }
+            } else if (cfg.scenario === "alt0" && v.route.group === "underpass" && v.s > v.route.poly.totalLen * 0.62) {
+              mergeSlowFactor = 0.68;
             }
             let weatherSlowFactor = 1.0;
             if (rainImpact.mode !== "clear" && v._pos.y < 1.5) {
@@ -2395,12 +2418,13 @@
             const aMax = (v.type === "sm" ? 3.25 : 2.65) * capacityBonus;
             const bComf = 3.0;
             const sStar = s0 + Math.max(0, v.v * T + (v.v * dv) / (2 * Math.sqrt(aMax * bComf)));
-            const vDes = v.v0 * mergeSlowFactor * weatherSlowFactor * (1.0 - 0.16 * frictionFactor * (hasLayby ? 0.35 : 1.0));
-            let acc = aMax * (1 - Math.pow(v.v / Math.max(2.5, vDes), 4) - Math.pow(sStar / Math.max(0.25, gap), 2));
+            const effScSpeedMul = inJunc ? Math.max(0.95, scDynStep.speedMul) : scDynStep.speedMul;
+            const vDes = v.v0 * effScSpeedMul * mergeSlowFactor * weatherSlowFactor * (1.0 - 0.22 * frictionFactor * (hasLayby ? 0.30 : 1.0));
+            let acc = aMax * (1 - Math.pow(v.v / Math.max(2.0, vDes), 4) - Math.pow(sStar / Math.max(0.25, gap), 2));
             if (acc < -6.8) acc = -6.8;
 
-            if (hardStopAt === null && gap > 3.8 && v.v < 2.0 && acc < 1.2) {
-              acc = Math.max(acc, 1.8);
+            if (hardStopAt === null && gap > 3.8 && v.v < 2.0 && acc < scDynStep.accelFloor) {
+              acc = Math.max(acc, scDynStep.accelFloor);
             }
 
             const prevV = v.v;
@@ -2552,7 +2576,7 @@
           if (!mesh || !mesh.geometry || !mesh.userData) return;
           const totalLen = Math.max(10, mesh.userData.totalLen || 130);
           const segCount = Math.max(12, mesh.userData.segCount || 36);
-          if (qLenM < 6) {
+          if (qLenM < 10) {
             mesh.visible = false;
             return;
           }
@@ -2560,18 +2584,18 @@
           const activeLen = Math.min(totalLen, qLenM + 6);
           const activeSegs = Math.max(2, Math.min(segCount, Math.ceil((activeLen / totalLen) * segCount)));
           mesh.geometry.setDrawRange(0, activeSegs * 6);
-          const sev = Math.min(1, qLenM / 115);
-          mesh.material.color.setHex(sev < 0.34 ? 0x10b981 : sev < 0.68 ? 0xf59e0b : 0xef4444);
-          mesh.material.opacity = 0.28 + sev * 0.34;
+          const sev = Math.min(1, qLenM / (cfg.scenario === "alt0" ? 85 : 115));
+          mesh.material.color.setHex(sev >= 0.78 ? 0x991b1b : sev >= 0.40 ? 0xdc2626 : 0xf59e0b);
+          mesh.material.opacity = 0.26 + sev * 0.36;
         };
         if (ud.qNorth) updateCorridor(ud.qNorth, qNorthM);
         if (ud.qSouth) updateCorridor(ud.qSouth, qSouthM);
         if (ud.qEast) updateCorridor(ud.qEast, qEastM);
         if (ud.hmMerge) {
-          const mergeSev = Math.min(1, Math.max(maxMergeQueueM / 100, mergeQ / 110));
-          ud.hmMerge.visible = mergeSev > 0.08;
-          ud.hmMerge.material.color.setHex(mergeSev < 0.35 ? 0x10b981 : mergeSev < 0.70 ? 0xf59e0b : 0xef4444);
-          ud.hmMerge.material.opacity = 0.16 + mergeSev * 0.36;
+          const mergeSev = Math.min(1, Math.max(maxMergeQueueM / (cfg.scenario === "alt0" ? 75 : 100), mergeQ / 100));
+          ud.hmMerge.visible = mergeSev > 0.12;
+          ud.hmMerge.material.color.setHex(mergeSev >= 0.72 ? 0x991b1b : mergeSev >= 0.38 ? 0xdc2626 : 0xf59e0b);
+          ud.hmMerge.material.opacity = 0.18 + mergeSev * 0.38;
           const sc = 0.72 + mergeSev * 0.45;
           ud.hmMerge.scale.set(sc, sc, 1);
         }

@@ -674,10 +674,11 @@
     return Math.pow(1.028, yrOffset);
   }
 
-  function getRepresentativeHour(period, dynamicHour = 17) {
+  function getRepresentativeHour(period, dynamicHour = 7) {
     if (period === "cycle24") return Math.max(0, Math.min(23, Math.floor(dynamicHour)));
     if (period === "pagi") return 7;
     if (period === "siang") return 12;
+    if (period === "malam") return 20;
     return 17;
   }
 
@@ -688,7 +689,7 @@
     return "day";
   }
 
-  function getPeriodHourlyDemand(period, dynamicHour = 17) {
+  function getPeriodHourlyDemand(period, dynamicHour = 7) {
     const h24 = store.activeBundle?.ssot?.hourly_24h;
     const peak = store.activeBundle?.ssot?.totals_24h?.peak_kend || 5460;
     if (!Array.isArray(h24) || h24.length < 24) return peak;
@@ -696,7 +697,7 @@
     return h24[h]?.total_kend || peak;
   }
 
-  function getPeriodSnapshot(year, period, volScale = 1.0, dynamicHour = 17) {
+  function getPeriodSnapshot(year, period, volScale = 1.0, dynamicHour = 7) {
     const ssot = store.activeBundle?.ssot;
     const h24 = ssot?.hourly_24h || [];
     const peakKend = ssot?.totals_24h?.peak_kend || 5460;
@@ -714,9 +715,10 @@
     const upKendHr = Math.round(upPeakKend * periodRatio * yrMul * volScale);
     const upSmpHr = Number((upPeakSmp * periodRatio * yrMul * volScale).toFixed(1));
     const periodLabelMap = {
-      pagi: "Puncak Pagi (07:00)",
-      siang: "Siang (12:00)",
-      sore: "Puncak Sore (17:00)",
+      pagi: "Pagi (06-09)",
+      siang: "Siang (11-14)",
+      sore: "Sore (16-19)",
+      malam: "Malam (19-22)",
       cycle24: `Dinamis 24J (${String(h).padStart(2, "0")}:00 · ${row.periode || "Normal"})`,
     };
     return {
