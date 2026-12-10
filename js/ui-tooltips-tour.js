@@ -64,7 +64,6 @@
     "3/1-T": { full: "3 Lajur 1 Arah Terbagi", desc: "Segmen satu arah 3 lajur bermedian pasca penyatuan (merge) Jl. Margonda Raya utara." },
     "BKi": { full: "Belok Kiri", desc: "Pergerakan belok ke arah kiri pada kaki simpang (termasuk Free Left Slip Lane Siliwangi -> Kartini)." },
     "BKa": { full: "Belok Kanan", desc: "Pergerakan belok ke arah kanan yang memerlukan fase terlindung sinyal APILL." },
-    "UP": { full: "Underpass (Lintas Bawah)", desc: "Underpass Dewi Sartika 1-arah (2 lajur aspal gelap) melintas di bawah rel ganda KRL menuju Jl. Margonda." },
     "FO": { full: "Flyover (Jalan Layang)", desc: "Alternatif jalan layang Utara-Selatan 550 m (4/2-T, elevasi +6,8 m) sebagai peta jalan jangka panjang >2036." },
     "SM": { full: "Sepeda Motor", desc: "Golongan kendaraan roda dua (EMP = 0,20 smp pada simpang bersinyal PKJI 2023; pangsa 55,0% koridor)." },
     "MP": { full: "Mobil Penumpang / Pribadi (MPV/Sedan)", desc: "Golongan kendaraan penumpang pribadi (EMP = 1,00 smp; pangsa 35,0% koridor)." },
@@ -236,7 +235,7 @@
     if (["RPPJ"].includes(t)) return "pm13_2014";
     if (["PJU"].includes(t)) return "pm47_2023";
     if (["RHK", "YBJ", "CHEVRON GORE", "WATER BARRIER"].includes(t)) return "pm34";
-    if (["PDGJ", "SLIP LANE", "FREE LEFT", "ZIPPER MERGE", "TAPER 1:15", "RUMIJA", "U-DITCH", "PARAPET", "DELINEATOR", "FLYOVER", "UNDERPASS", "UP", "FO"].includes(t)) return "pdgj2021";
+    if (["PDGJ", "SLIP LANE", "FREE LEFT", "ZIPPER MERGE", "TAPER 1:15", "RUMIJA", "U-DITCH", "PARAPET", "DELINEATOR", "FLYOVER", "UNDERPASS", "FO"].includes(t)) return "pdgj2021";
     if (["SMKK"].includes(t)) return "pupr10_2021";
     if (["NPV", "BCR", "IRR", "EIRR", "PV", "SDR", "VOT", "PD T-19-2005-B"].includes(t)) return "pdt19";
     if (["BOK", "PD T-15-2005-B"].includes(t)) return "pdt15";
@@ -314,7 +313,7 @@
     merge_vc: {
       title: "Rasio V/C Zona Merge Underpass (INTERAKSI SPACE)",
       awam: "Tingkat kepadatan pada titik pertemuan 2 lajur keluar Underpass Dewi Sartika + 2 lajur Margonda arah Utara yang menyatu menjadi 3 lajur (170,92 m utara simpang).",
-      formula: "V/C Merge = Q_merge / C_merge  |  Q_merge 2026 = 2.959,7 smp/jam (1.882,4 UP + 1.077,3 Margonda NB); C_merge = 3.450 (Alt 0) -> 4.350 smp/jam (Alt 2 Taper 60 m)",
+      formula: "V/C Merge = Q_merge / C_merge  |  Q_merge 2026 = 2.959,7 smp/jam (1.882,4 Underpass + 1.077,3 Margonda NB); C_merge = 3.450 (Alt 0) -> 4.350 smp/jam (Alt 2 Taper 60 m)",
       ssot: "Diolah dan dianalisa dari Database Kajian, Kinerja Merge Underpass & Geometri OSM (jarak merge 170,92 m).",
       refs: [
         { label: "PKJI 2023 - Pedoman No. 09/P/BM/2023: Modul Kapasitas Bagian Jalinan & Jalan Perkotaan Bab 4", url: REF_URLS.pkji2023 },

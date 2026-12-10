@@ -634,7 +634,7 @@
     return new THREE.CanvasTexture(cvs);
   }
 
-  function buildQueueCorridorMesh(ptsHeadToTail, widthM, yHeight, tex) {
+  function buildQueueCorridorMesh(ptsHeadToTail, widthM, yHeight, tex, usePointY = false) {
     if (!ptsHeadToTail || ptsHeadToTail.length < 2) return null;
     const curve = new THREE.CatmullRomCurve3(ptsHeadToTail, false, "centripetal", 0.35);
     const totalLen = Math.max(4, curve.getLength());
@@ -657,7 +657,8 @@
       const perp = new THREE.Vector3(-d.z, 0, d.x).multiplyScalar(widthM * 0.5);
       const l = samples[i].clone().add(perp);
       const r = samples[i].clone().sub(perp);
-      pos.push(l.x, yHeight, l.z, r.x, yHeight, r.z);
+      const vy = usePointY ? (samples[i].y + yHeight) : yHeight;
+      pos.push(l.x, vy, l.z, r.x, vy, r.z);
       uvs.push(0, dist * 0.09, 1, dist * 0.09);
       if (i < samples.length - 1) {
         const b = i * 2;
@@ -2758,7 +2759,7 @@
       const leftV = new THREE.Vector3(smp.dir.z, 0, -smp.dir.x);
       qNorthPts.push(smp.pos.clone().addScaledVector(leftV, -0.35));
     }
-    const qNorthMesh = buildQueueCorridorMesh(qNorthPts, 7.8, 0.096, queueTex);
+    // (qNorthMesh merged into qCombinedMesh below)
 
     // 15B. South approach (Jl. Raya Kartini NB): behind stop line upstream 135m
     const qSouthPts = [];
@@ -2768,7 +2769,7 @@
       const smp = helpers.kartiniNB.sampleAtS(s);
       qSouthPts.push(smp.pos.clone());
     }
-    const qSouthMesh = buildQueueCorridorMesh(qSouthPts, 5.8, 0.096, queueTex);
+    // (qSouthMesh merged into qCombinedMesh below)
 
     // 15C. East approach (Jl. Siliwangi WB): behind RHK East along WB lanes upstream 135m
     const qEastPts = [];
@@ -2784,7 +2785,105 @@
       const latShift = -0.35 + (-2.05 - -0.35) * Math.min(1, s / 22.0);
       qEastPts.push(smp.pos.clone().addScaledVector(leftV, latShift));
     }
-    const qEastMesh = buildQueueCorridorMesh(qEastPts, 4.4, 0.096, queueTex);
+    // (qEastMesh merged into qCombinedMesh below)
+
+    // 15C2. Underpass Dewi Sartika exit ramp queue corridor (1:1 physical queue upstream from Merge Nose!)
+    const qMergeUpPts = [];
+    const sUpHead = Math.max(4, helpers.upRamp.totalLen - 2.0);
+    const sUpTail = Math.max(4, sUpHead - 168.0);
+    for (let s = sUpHead; s >= sUpTail; s -= 4.5) {
+      const smp = helpers.upRamp.sampleAtS(s);
+      qMergeUpPts.push(smp.pos.clone());
+    }
+    // 15C3. Combine all 4 queue ribbons into ONE single draw-call vertex-color mesh (-3 draw calls on Day/Sunset/Night/Rain!)
+    function buildCombinedQueueMesh(slotDefs, tex) {
+      const posArr = [];
+      const uvArr = [];
+      const colArr = [];
+      const idxArr = [];
+      const slots = {};
+      let vCursor = 0;
+
+      for (const def of slotDefs) {
+        if (!def.pts || def.pts.length < 2) continue;
+        const curve = new THREE.CatmullRomCurve3(def.pts, false, "centripetal", 0.35);
+        const totalLen = Math.max(4, curve.getLength());
+        const segCount = Math.max(12, Math.round(totalLen / 3.5));
+        const samples = curve.getPoints(segCount);
+        const startVert = vCursor;
+        let dist = 0;
+
+        for (let i = 0; i < segCount; i++) {
+          const pA = samples[i];
+          const pB = samples[i + 1];
+          const segLen = pA.distanceTo(pB);
+          const d = new THREE.Vector3().subVectors(pB, pA);
+          d.y = 0;
+          if (d.lengthSq() < 1e-6) d.set(1, 0, 0);
+          d.normalize();
+          const perp = new THREE.Vector3(-d.z, 0, d.x).multiplyScalar(def.widthM * 0.5);
+          const yA = def.usePointY ? (pA.y + def.yHeight) : def.yHeight;
+          const yB = def.usePointY ? (pB.y + def.yHeight) : def.yHeight;
+
+          const aL = [pA.x + perp.x, yA, pA.z + perp.z];
+          const aR = [pA.x - perp.x, yA, pA.z - perp.z];
+          const bL = [pB.x + perp.x, yB, pB.z + perp.z];
+          const bR = [pB.x - perp.x, yB, pB.z - perp.z];
+
+          posArr.push(...aL, ...aR, ...bL, ...bR);
+          const v0 = dist * 0.09;
+          dist += segLen;
+          const v1 = dist * 0.09;
+          uvArr.push(0, v0, 1, v0, 0, v1, 1, v1);
+          for (let k = 0; k < 4; k++) colArr.push(0.96, 0.62, 0.04);
+          idxArr.push(vCursor, vCursor + 1, vCursor + 2, vCursor + 1, vCursor + 3, vCursor + 2);
+          vCursor += 4;
+        }
+        slots[def.key] = {
+          key: def.key,
+          startVert,
+          segCount,
+          totalLen,
+          visible: false,
+          activeSegs: 0,
+          renderOrder: 5,
+        };
+      }
+
+      const geo = new THREE.BufferGeometry();
+      const basePos = new Float32Array(posArr);
+      const livePos = new Float32Array(posArr.length); // starts hidden (collapsed to 0)
+      const colBuf = new Float32Array(colArr);
+      geo.setAttribute("position", new THREE.BufferAttribute(livePos, 3));
+      geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvArr, 2));
+      geo.setAttribute("color", new THREE.BufferAttribute(colBuf, 3));
+      geo.setIndex(idxArr);
+      geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0, 0), 600);
+
+      const mat = new THREE.MeshBasicMaterial({
+        map: tex,
+        vertexColors: true,
+        transparent: true,
+        opacity: 0.46,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -2.5,
+        polygonOffsetUnits: -5,
+        side: THREE.DoubleSide,
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.renderOrder = 5;
+      mesh.frustumCulled = false;
+      mesh.userData = { basePos, slots };
+      return mesh;
+    }
+
+    const qCombinedMesh = buildCombinedQueueMesh([
+      { key: "qNorth", pts: qNorthPts, widthM: 7.8, yHeight: 0.096, usePointY: false },
+      { key: "qSouth", pts: qSouthPts, widthM: 5.8, yHeight: 0.096, usePointY: false },
+      { key: "qEast", pts: qEastPts, widthM: 4.4, yHeight: 0.096, usePointY: false },
+      { key: "qMergeUp", pts: qMergeUpPts, widthM: 5.6, yHeight: 0.036, usePointY: true },
+    ], queueTex);
 
     // 15D. Soft Radial Gradient Halo at Merge Underpass (INTERAKSI SPACE) - ZERO hard circle edges!
     const heatMerge = new THREE.Mesh(
@@ -2805,15 +2904,16 @@
     heatMerge.position.copy(pt(mergeXY[0], mergeXY[1], 0.098));
     heatMerge.renderOrder = 5;
 
-    if (qNorthMesh) refs.heatmapGroup.add(qNorthMesh);
-    if (qSouthMesh) refs.heatmapGroup.add(qSouthMesh);
-    if (qEastMesh) refs.heatmapGroup.add(qEastMesh);
+    if (qCombinedMesh) refs.heatmapGroup.add(qCombinedMesh);
     refs.heatmapGroup.add(heatMerge);
+    const qSlots = qCombinedMesh?.userData?.slots || {};
     refs.heatmapGroup.userData = {
-      qNorth: qNorthMesh,
-      qSouth: qSouthMesh,
-      qEast: qEastMesh,
-      hmSimp: qNorthMesh,
+      qCombined: qCombinedMesh,
+      qNorth: qSlots.qNorth || null,
+      qSouth: qSlots.qSouth || null,
+      qEast: qSlots.qEast || null,
+      qMergeUp: qSlots.qMergeUp || null,
+      hmSimp: qCombinedMesh,
       hmMerge: heatMerge,
     };
 

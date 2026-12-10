@@ -544,7 +544,7 @@ abbr.abbr-term:focus-visible {
 .cam-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.44rem;
+  gap: 0.34rem;
 }
 
 .btn-cam {
@@ -552,9 +552,10 @@ abbr.abbr-term:focus-visible {
   color: var(--text-main);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
-  padding: 0.42rem 0.44rem;
-  font-size: 0.77rem;
+  padding: 0.42rem 0.16rem;
+  font-size: 0.67rem;
   font-weight: 700;
+  letter-spacing: -0.015em;
   font-family: inherit;
   cursor: pointer;
   box-shadow: var(--shadow-raised-sm);
@@ -988,7 +989,19 @@ abbr.abbr-term:focus-visible {
 }
 .kpi-head > span:first-child { min-inline-size: 0; }
 .kpi-head .info-dot { flex-shrink: 0; }
-.kpi-card strong { font-size: 1.14rem; font-weight: 800; color: var(--text-main); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.kpi-card strong { font-size: 1.14rem; font-weight: 800; color: var(--text-main); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; line-height: 1.15; }
+.kpi-sub {
+  font-size: 0.67rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+.kpi-sub.is-warn { color: var(--accent-amber); }
+.kpi-sub.is-bad { color: var(--accent-red); }
 
 .los-banner {
   display: flex;
@@ -1007,20 +1020,21 @@ abbr.abbr-term:focus-visible {
 
 #liveChart { inline-size: 100%; block-size: auto; border-radius: var(--radius-sm); background: var(--bg-inset); box-shadow: var(--shadow-inset); }
 
-.ssot-subtabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.34rem; }
+.ssot-subtabs { display: grid; grid-template-columns: 1.05fr 1.25fr 0.62fr; gap: 0.28rem; }
 
 .mini-tab {
   position: relative;
   border: 1px solid var(--border-subtle);
   border-radius: 7px;
-  padding: 0.28rem 0.32rem;
-  font-size: 0.69rem;
+  padding: 0.28rem 0.22rem;
+  font-size: 0.66rem;
   font-weight: 700;
   font-family: inherit;
   background: var(--bg-elevated);
   color: var(--text-muted);
   cursor: pointer;
   box-shadow: var(--shadow-raised-sm);
+  white-space: nowrap;
 }
 .mini-tab[aria-selected="true"] {
   background: var(--bg-inset);

@@ -818,7 +818,7 @@
         stops: [{ s: midStopS, sSm: midStopS, leg: "midblock" }],
         juncBox: null,
         frictionZone: null,
-        mergeS: uid === "UNDERPASS_L2" ? mergeS : null,
+        mergeS: mergeS,
       });
     }
 
@@ -1360,8 +1360,11 @@
         : { djEff: 0.7 };
       const scDensityBoost = cfg.scenario === "alt0" ? 1.62 : cfg.scenario === "alt1" ? 1.26 : cfg.scenario === "alt2" ? 0.94 : cfg.scenario === "alt3" ? 0.88 : 0.82;
       const congestionMul = Math.max(0.55, Math.min(2.25, (0.64 + (met.djEff || 0.7) * 0.64) * scDensityBoost));
-      const maxActive = Math.round(Math.max(48, Math.min(480, 240 * Math.pow(intensity, 0.92) * scDyn.maxVehMul)));
+      const maxActiveSimp = Math.round(Math.max(48, Math.min(410, 225 * Math.pow(intensity, 0.92) * scDyn.maxVehMul)));
+      const maxActiveUp = Math.round(Math.max(24, Math.min(115, 68 * Math.pow(intensity, 0.90) * (cfg.scenario === "alt0" ? 1.38 : cfg.scenario === "alt1" ? 1.12 : 0.92))));
       const routeCapMul = Math.max(0.32, Math.min(2.15, Math.pow(intensity, 0.95) * scDyn.maxVehMul));
+      let seededSimp = 0;
+      let seededUp = 0;
 
       // Deterministic direct spatial placement along every active route
       for (const route of routes) {
@@ -1409,6 +1412,7 @@
               veh.waitTime = (cfg.scenario === "alt0" ? 18.0 : 6.0) + q * (cfg.scenario === "alt0" ? 2.2 : 1.4);
               veh.braking = true;
               state.vehicles.push(veh);
+              if (route.group === "underpass") seededUp++; else seededSimp++;
               placedS.push(sPos);
             }
             if (isRhkHead) {
@@ -1423,12 +1427,12 @@
         if ((cfg.scenario === "alt0" || cfg.scenario === "alt1") && route.mergeS !== null) {
           const isUp = route.group === "underpass";
           const mCount = isUp
-            ? (cfg.scenario === "alt0" ? 16 : 6)
+            ? (cfg.scenario === "alt0" ? 18 : 7)
             : (cfg.scenario === "alt0" ? 8 : 3);
           const mSpacing = cfg.scenario === "alt0" ? 1.15 : 2.6;
-          let mCursor = route.mergeS - (isUp ? 6.0 : 10.0);
+          let mCursor = route.mergeS - (isUp ? 4.5 : 10.0);
           const mMinS = isUp ? 70 : (route.juncBox ? route.juncBox[1] + 12 : 90);
-          for (let mq = 0; mq < mCount && mCursor > mMinS && state.vehicles.length < maxActive; mq++) {
+          for (let mq = 0; mq < mCount && mCursor > mMinS && (isUp ? seededUp < maxActiveUp : seededSimp < maxActiveSimp); mq++) {
             const vType = pickVehicleType();
             const vLen = (VEH_DIMS[vType] || VEH_DIMS.mp).length;
             const sPos = mCursor - vLen * 0.5;
@@ -1439,6 +1443,7 @@
                 veh.waitTime = cfg.scenario === "alt0" ? (12.0 + mq * 1.4) : 4.5;
                 veh.braking = cfg.scenario === "alt0";
                 state.vehicles.push(veh);
+                if (isUp) seededUp++; else seededSimp++;
                 placedS.push(sPos);
               }
             }
@@ -1447,7 +1452,8 @@
         }
 
         // Distribute remaining cruising vehicles cleanly along the full route
-        for (let k = 0; k < targetCount && state.vehicles.length < maxActive; k++) {
+        const isUpRouteSeed = route.group === "underpass";
+        for (let k = 0; k < targetCount && (isUpRouteSeed ? seededUp < maxActiveUp : seededSimp < maxActiveSimp); k++) {
           const frac = (k + 0.35 + (k % 3) * 0.12) / Math.max(1, targetCount);
           const sPos = 14.0 + frac * (route.poly.totalLen - 32.0);
           // Skip inside junction conflict box or right across a RED stop line
@@ -1463,6 +1469,7 @@
           const veh = createVehicleData(route, vType, sPos, undefined);
           if (!hasSpawnOverlap(veh._pos, veh._dir, veh.len, veh.width, route.id)) {
             state.vehicles.push(veh);
+            if (isUpRouteSeed) seededUp++; else seededSimp++;
             placedS.push(sPos);
           }
         }
@@ -1483,13 +1490,18 @@
       const demandUp = window.SIM3D.SSOT.getUnderpassDemandRate(cfg.year, cfg.period, cfg.volScale, state.dynamicHour);
       const intensity = getDemandIntensity(cfg);
       const scDyn = getScDyn(cfg.scenario);
-      const maxActive = Math.round(Math.max(40, Math.min(480, 235 * Math.pow(intensity, 0.92) * scDyn.maxVehMul)));
-      if (state.vehicles.length >= maxActive) return;
+      // Dedicated independent quotas so Simpang 3 queues NEVER starve Underpass Dewi Sartika inflow!
+      const maxActiveSimp = Math.round(Math.max(40, Math.min(410, 225 * Math.pow(intensity, 0.92) * scDyn.maxVehMul)));
+      const maxActiveUp = Math.round(Math.max(24, Math.min(115, 68 * Math.pow(intensity, 0.90) * (cfg.scenario === "alt0" ? 1.38 : cfg.scenario === "alt1" ? 1.12 : 0.92))));
 
       const routeCounts = {};
+      let activeSimp = 0;
+      let activeUp = 0;
       for (let i = 0; i < state.vehicles.length; i++) {
-        const rid = state.vehicles[i].route.id;
-        routeCounts[rid] = (routeCounts[rid] || 0) + 1;
+        const rv = state.vehicles[i].route;
+        routeCounts[rv.id] = (routeCounts[rv.id] || 0) + 1;
+        if (rv.group === "underpass") activeUp++;
+        else activeSimp++;
       }
 
       const isFlyover = cfg.scenario === "alt4";
@@ -1500,12 +1512,14 @@
         const route = routes[rIdx];
         if (route.onlyMode === "flyover" && !isFlyover) continue;
         if (route.onlyMode === "atgrade" && isFlyover) continue;
-        const upCapScale = route.group === "underpass" && cfg.scenario === "alt0" ? 1.24 : 1.0;
+        const isUpRoute = route.group === "underpass";
+        if (isUpRoute ? activeUp >= maxActiveUp : activeSimp >= maxActiveSimp) continue;
+        const upCapScale = isUpRoute && cfg.scenario === "alt0" ? 1.32 : 1.0;
         const dynMaxVeh = Math.max(3, Math.round((route.maxVeh || 24) * routeCapMul * upCapScale));
         if ((routeCounts[route.id] || 0) >= dynMaxVeh) continue;
 
-        const baseDemand = route.group === "underpass" ? demandUp : demandSimp;
-        const upDemScale = route.group === "underpass" && cfg.scenario === "alt0" ? 1.28 : 1.0;
+        const baseDemand = isUpRoute ? demandUp : demandSimp;
+        const upDemScale = isUpRoute && cfg.scenario === "alt0" ? 1.35 : 1.0;
         const ratePerSec = (baseDemand * route.rateShare * 0.88 * scDyn.demandMul * upDemScale) / 3600.0;
         const minGapTime = 1.0 / Math.max(0.03, ratePerSec);
         const last = state.lastSpawn[route.id] || -10;
@@ -1527,6 +1541,7 @@
             const veh = createVehicleData(route, vType, 1.0, undefined);
             state.vehicles.push(veh);
             routeCounts[route.id] = (routeCounts[route.id] || 0) + 1;
+            if (isUpRoute) activeUp++; else activeSimp++;
             state.lastSpawn[route.id] = state.simTime;
           }
         }
@@ -2157,15 +2172,26 @@
         return true;
       }
 
+      function measureContiguousQueueM(items, maxCapM, maxHeadGapM = 24.0, maxChainGapM = 16.5) {
+        if (!items || items.length === 0) return 0;
+        items.sort((a, b) => a.frontDist - b.frontDist);
+        if (items[0].frontDist > maxHeadGapM) return 0;
+        let tailDist = items[0].backDist;
+        for (let i = 1; i < items.length; i++) {
+          const gap = items[i].frontDist - tailDist;
+          if (gap <= maxChainGapM) {
+            if (items[i].backDist > tailDist) tailDist = items[i].backDist;
+          } else {
+            break;
+          }
+        }
+        const q = Math.min(maxCapM, Math.max(0, tailDist));
+        return q < 4.0 ? 0 : Number(q.toFixed(1));
+      }
+
       const toRemove = [];
       let speedSum = 0;
-      let simpQ = 0;
-      let mergeQ = 0;
-      let maxApproachQueueM = 0;
-      let maxMergeQueueM = 0;
-      let qNorthM = 0;
-      let qSouthM = 0;
-      let qEastM = 0;
+      const qBuckets = { north: [], south: [], east: [], mergeUp: [], mergeMargNb: [] };
 
       for (const rid in byRoute) {
         const list = byRoute[rid];
@@ -2406,11 +2432,11 @@
             let mergeSlowFactor = 1.0;
             if (v.route.mergeS !== null) {
               const dMerge = v.route.mergeS - v.s;
-              const mergeWin = cfg.scenario === "alt0" ? 72 : 42;
-              if (dMerge > -18 && dMerge < mergeWin) {
+              const mergeWin = cfg.scenario === "alt0" ? 88 : 42;
+              if (dMerge > -14 && dMerge < mergeWin) {
                 nearStopOrConflict = true;
                 if (!hasZipperMerge && mergeBusyCount >= 1) {
-                  mergeSlowFactor = cfg.scenario === "alt0" ? 0.27 : 0.62;
+                  mergeSlowFactor = cfg.scenario === "alt0" ? 0.24 : 0.60;
                 } else if (hasZipperMerge && mergeBusyCount >= 5) {
                   mergeSlowFactor = 0.88;
                 }
@@ -2475,26 +2501,38 @@
           );
           v.turnSignal = v.hazard ? null : (inTurnWin ? v.route.turnType : pullingOver ? "left" : null);
 
-          if (v.v < 2.6) {
-            v.waitTime += dt;
-            if (Math.hypot(v._pos.x - juncXY[0], -v._pos.z - juncXY[1]) < 210) simpQ += v.len + 1.8;
-            if (Math.hypot(v._pos.x - mergeXY[0], -v._pos.z - mergeXY[1]) < 95) mergeQ += v.len + 1.8;
+          if (v.v < 3.2) {
+            if (v.v < 2.6) v.waitTime += dt;
             if (v.route.stops && v.route.stops.length > 0) {
               const stMain = v.route.stops.find((st) => st.leg !== "midblock");
-              if (stMain) {
-                const backDist = stMain.s - (v.s - v.len * 0.5);
-                if (backDist > 0 && backDist <= 260) {
-                  if (backDist > maxApproachQueueM) maxApproachQueueM = backDist;
-                  if (stMain.leg === "north" && backDist > qNorthM) qNorthM = backDist;
-                  else if (stMain.leg === "south" && backDist > qSouthM) qSouthM = backDist;
-                  else if (stMain.leg === "east" && backDist > qEastM) qEastM = backDist;
+              if (stMain && v.s <= stMain.s + 4.0) {
+                const distCenter = Math.max(0, stMain.s - v.s);
+                if (distCenter <= 265) {
+                  const item = {
+                    frontDist: Math.max(0, distCenter - v.len * 0.5),
+                    backDist: distCenter + v.len * 0.5,
+                  };
+                  if (stMain.leg === "north") qBuckets.north.push(item);
+                  else if (stMain.leg === "south" || stMain.leg === "southStraight" || stMain.leg === "southRight") qBuckets.south.push(item);
+                  else if (stMain.leg === "east") qBuckets.east.push(item);
                 }
               }
             }
-            if (v.route.mergeS !== null) {
-              const mBack = v.route.mergeS - (v.s - v.len * 0.5);
-              if (mBack > 0 && mBack <= 160 && mBack > maxMergeQueueM) {
-                maxMergeQueueM = mBack;
+            // Pure directional merge queue (ONLY Underpass exit lanes + Margonda NB post-junction; 0% opposing SB median traffic!)
+            if (v.route.mergeS !== null && v.s <= v.route.mergeS + 8.0) {
+              const isUp = v.route.group === "underpass";
+              const pastSimpang = isUp || !v.route.juncBox || v.s > v.route.juncBox[1] + 4.0;
+              if (pastSimpang) {
+                const mCenter = Math.max(0, v.route.mergeS - v.s);
+                const maxRange = isUp ? 178 : 155;
+                if (mCenter <= maxRange) {
+                  const mItem = {
+                    frontDist: Math.max(0, mCenter - v.len * 0.5),
+                    backDist: mCenter + v.len * 0.5,
+                  };
+                  if (isUp) qBuckets.mergeUp.push(mItem);
+                  else qBuckets.mergeMargNb.push(mItem);
+                }
               }
             }
           }
@@ -2591,34 +2629,93 @@
         syncVehicleInstances(cfg);
       }
 
+      const qNorthM = measureContiguousQueueM(qBuckets.north, 260, 24.0, 16.5);
+      const qSouthM = measureContiguousQueueM(qBuckets.south, 240, 24.0, 16.5);
+      const qEastM = measureContiguousQueueM(qBuckets.east, 220, 24.0, 16.5);
+      const qMergeUpM = measureContiguousQueueM(qBuckets.mergeUp, 175, 28.0, 18.0);
+      const qMergeMargM = measureContiguousQueueM(qBuckets.mergeMargNb, 150, 28.0, 18.0);
+
+      state.queueByCorridor = {
+        north: qNorthM,
+        south: qSouthM,
+        east: qEastM,
+        mergeUp: qMergeUpM,
+        mergeMargNb: qMergeMargM,
+      };
+
+      const simpLegs = [
+        { key: "north", label: "Kaki Utara", val: qNorthM },
+        { key: "south", label: "Kaki Selatan", val: qSouthM },
+        { key: "east", label: "Jl. Siliwangi", val: qEastM },
+      ];
+      simpLegs.sort((a, b) => b.val - a.val);
+      const simpangQueueM = Math.round(simpLegs[0].val);
+      const simpangQueueLeg = simpangQueueM >= 6 ? simpLegs[0].label : "Lancar";
+
+      const mergeLegs = [
+        { key: "underpass", label: "Jalur Underpass", val: qMergeUpM },
+        { key: "margondaNb", label: "Margonda Utara", val: qMergeMargM },
+      ];
+      mergeLegs.sort((a, b) => b.val - a.val);
+      const mergeQueueM = Math.round(mergeLegs[0].val);
+      const mergeQueueLeg = mergeQueueM >= 6 ? mergeLegs[0].label : "Lancar";
+
       if (cfg.showHeatmap && wRefs.heatmapGroup?.userData) {
         const ud = wRefs.heatmapGroup.userData;
-        const updateCorridor = (mesh, qLenM) => {
-          if (!mesh || !mesh.geometry || !mesh.userData) return;
-          const totalLen = Math.max(10, mesh.userData.totalLen || 130);
-          const segCount = Math.max(12, mesh.userData.segCount || 36);
-          if (qLenM < 10) {
-            mesh.visible = false;
-            return;
+        const comb = ud.qCombined;
+        if (comb && comb.geometry && comb.userData?.basePos) {
+          const posAttr = comb.geometry.getAttribute("position");
+          const colAttr = comb.geometry.getAttribute("color");
+          const basePos = comb.userData.basePos;
+          const liveArr = posAttr.array;
+          const colArr = colAttr.array;
+          let dirty = false;
+
+          const updateSlot = (slot, qLenM) => {
+            if (!slot) return;
+            const totalLen = Math.max(10, slot.totalLen || 130);
+            const segCount = Math.max(12, slot.segCount || 36);
+            const vis = qLenM >= 6;
+            const activeSegs = vis ? Math.max(1, Math.min(segCount, Math.round((Math.min(totalLen, qLenM) / totalLen) * segCount))) : 0;
+            const sev = Math.min(1, qLenM / (cfg.scenario === "alt0" ? 85 : 115));
+            const r = sev >= 0.78 ? 0.60 : sev >= 0.40 ? 0.86 : 0.96;
+            const g = sev >= 0.78 ? 0.11 : sev >= 0.40 ? 0.15 : 0.62;
+            const b = sev >= 0.78 ? 0.11 : sev >= 0.40 ? 0.15 : 0.04;
+            slot.visible = vis;
+            slot.activeSegs = activeSegs;
+            for (let s = 0; s < segCount; s++) {
+              const v0 = (slot.startVert + s * 4) * 3;
+              if (s < activeSegs) {
+                for (let k = 0; k < 12; k++) liveArr[v0 + k] = basePos[v0 + k];
+                for (let k = 0; k < 4; k++) {
+                  colArr[v0 + k * 3] = r;
+                  colArr[v0 + k * 3 + 1] = g;
+                  colArr[v0 + k * 3 + 2] = b;
+                }
+              } else {
+                for (let k = 0; k < 12; k++) liveArr[v0 + k] = 0;
+              }
+            }
+            dirty = true;
+          };
+          updateSlot(ud.qNorth, qNorthM);
+          updateSlot(ud.qSouth, qSouthM);
+          updateSlot(ud.qEast, qEastM);
+          updateSlot(ud.qMergeUp, qMergeUpM);
+          if (dirty) {
+            posAttr.needsUpdate = true;
+            colAttr.needsUpdate = true;
           }
-          mesh.visible = true;
-          const activeLen = Math.min(totalLen, qLenM + 6);
-          const activeSegs = Math.max(2, Math.min(segCount, Math.ceil((activeLen / totalLen) * segCount)));
-          mesh.geometry.setDrawRange(0, activeSegs * 6);
-          const sev = Math.min(1, qLenM / (cfg.scenario === "alt0" ? 85 : 115));
-          mesh.material.color.setHex(sev >= 0.78 ? 0x991b1b : sev >= 0.40 ? 0xdc2626 : 0xf59e0b);
-          mesh.material.opacity = 0.26 + sev * 0.36;
-        };
-        if (ud.qNorth) updateCorridor(ud.qNorth, qNorthM);
-        if (ud.qSouth) updateCorridor(ud.qSouth, qSouthM);
-        if (ud.qEast) updateCorridor(ud.qEast, qEastM);
+        }
         if (ud.hmMerge) {
-          const mergeSev = Math.min(1, Math.max(maxMergeQueueM / (cfg.scenario === "alt0" ? 75 : 100), mergeQ / 100));
-          ud.hmMerge.visible = mergeSev > 0.12;
-          ud.hmMerge.material.color.setHex(mergeSev >= 0.72 ? 0x991b1b : mergeSev >= 0.38 ? 0xdc2626 : 0xf59e0b);
-          ud.hmMerge.material.opacity = 0.18 + mergeSev * 0.38;
-          const sc = 0.72 + mergeSev * 0.45;
-          ud.hmMerge.scale.set(sc, sc, 1);
+          const mergeSev = Math.min(1, mergeQueueM / (cfg.scenario === "alt0" ? 80 : 110));
+          ud.hmMerge.visible = mergeQueueM >= 8;
+          if (ud.hmMerge.visible) {
+            ud.hmMerge.material.color.setHex(mergeSev >= 0.72 ? 0x991b1b : mergeSev >= 0.38 ? 0xdc2626 : 0xf59e0b);
+            ud.hmMerge.material.opacity = 0.18 + mergeSev * 0.36;
+            const sc = 0.72 + mergeSev * 0.45;
+            ud.hmMerge.scale.set(sc, sc, 1);
+          }
         }
       }
 
@@ -2636,12 +2733,27 @@
       const delayNumer = state.simpangDelayAccum + activeSigWait * 0.45;
       const avgDelayS = delayDenom > 0 ? delayNumer / delayDenom : (cfg.scenario === "alt4" ? 16.3 : 24.0);
 
+      const simpangQueueBreakdown = { north: Math.round(qNorthM), south: Math.round(qSouthM), east: Math.round(qEastM) };
+      const mergeQueueBreakdown = { underpass: Math.round(qMergeUpM), margondaNb: Math.round(qMergeMargM) };
+      state.liveTelemetry = {
+        simpangQueueM,
+        mergeQueueM,
+        simpangQueueLeg,
+        mergeQueueLeg,
+        simpangQueueBreakdown,
+        mergeQueueBreakdown,
+      };
+
       return {
         active: state.vehicles.length,
         avgSpeedKmh: state.vehicles.length ? (speedSum / state.vehicles.length) * 3.6 : 0,
         avgDelayS,
-        simpangQueueM: Math.min(340, Math.max(maxApproachQueueM, simpQ * 0.42)),
-        mergeQueueM: Math.min(180, Math.max(maxMergeQueueM, mergeQ * 0.5)),
+        simpangQueueM,
+        mergeQueueM,
+        simpangQueueLeg,
+        mergeQueueLeg,
+        simpangQueueBreakdown,
+        mergeQueueBreakdown,
         classCounts,
       };
     }

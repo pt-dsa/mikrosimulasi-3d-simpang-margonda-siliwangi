@@ -480,8 +480,30 @@
     setTextCached("kpiThroughput", thrHr.toLocaleString("id-ID"));
     setTextCached("kpiSpeed", `${stats.avgSpeedKmh.toFixed(1).replace(".", ",")} km/j`);
     setTextCached("kpiDelay", `${stats.avgDelayS.toFixed(1).replace(".", ",")} det`);
-    setTextCached("kpiQueueSimpang", `${Math.round(stats.simpangQueueM)} m`);
-    setTextCached("kpiQueueMerge", `${Math.round(stats.mergeQueueM)} m`);
+    const qSimpVal = Math.round(stats.simpangQueueM || 0);
+    const qMergeVal = Math.round(stats.mergeQueueM || 0);
+    setTextCached("kpiQueueSimpang", `${qSimpVal} m`);
+    setTextCached("kpiQueueMerge", `${qMergeVal} m`);
+    const elQSimp = document.getElementById("kpiQueueSimpang");
+    const elQMerge = document.getElementById("kpiQueueMerge");
+    if (elQSimp && stats.simpangQueueBreakdown) {
+      const sb = stats.simpangQueueBreakdown;
+      elQSimp.title = `Kaki Utara: ${sb.north} m | Kaki Selatan: ${sb.south} m | Jl. Siliwangi: ${sb.east} m`;
+    }
+    if (elQMerge && stats.mergeQueueBreakdown) {
+      const mb = stats.mergeQueueBreakdown;
+      elQMerge.title = `Jalur Underpass: ${mb.underpass} m | Margonda Utara: ${mb.margondaNb} m`;
+    }
+    const elQSimpSub = document.getElementById("kpiQueueSimpangSub");
+    const elQMergeSub = document.getElementById("kpiQueueMergeSub");
+    if (elQSimpSub) {
+      setTextCached("kpiQueueSimpangSub", stats.simpangQueueLeg || (qSimpVal >= 6 ? "Simpang 3" : "Lancar"));
+      elQSimpSub.className = qSimpVal >= 95 ? "kpi-sub is-bad" : qSimpVal >= 35 ? "kpi-sub is-warn" : "kpi-sub";
+    }
+    if (elQMergeSub) {
+      setTextCached("kpiQueueMergeSub", stats.mergeQueueLeg || (qMergeVal >= 6 ? "Jalur Underpass" : "Lancar"));
+      elQMergeSub.className = qMergeVal >= 65 ? "kpi-sub is-bad" : qMergeVal >= 25 ? "kpi-sub is-warn" : "kpi-sub";
+    }
     if (stats.classCounts) {
       lastClassCounts = stats.classCounts;
       updateVehicleCompositionUI(stats.classCounts);
