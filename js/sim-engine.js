@@ -1360,7 +1360,7 @@
         : { djEff: 0.7 };
       const scDensityBoost = cfg.scenario === "alt0" ? 1.62 : cfg.scenario === "alt1" ? 1.26 : cfg.scenario === "alt2" ? 0.94 : cfg.scenario === "alt3" ? 0.88 : 0.82;
       const congestionMul = Math.max(0.55, Math.min(2.25, (0.64 + (met.djEff || 0.7) * 0.64) * scDensityBoost));
-      const maxActive = Math.round(Math.max(48, Math.min(420, 225 * Math.pow(intensity, 0.92) * scDyn.maxVehMul)));
+      const maxActive = Math.round(Math.max(48, Math.min(480, 240 * Math.pow(intensity, 0.92) * scDyn.maxVehMul)));
       const routeCapMul = Math.max(0.32, Math.min(2.15, Math.pow(intensity, 0.95) * scDyn.maxVehMul));
 
       // Deterministic direct spatial placement along every active route
@@ -1368,7 +1368,7 @@
         if (route.onlyMode === "flyover" && !isFlyover) continue;
         if (route.onlyMode === "atgrade" && isFlyover) continue;
 
-        const upCapScale = route.group === "underpass" && cfg.scenario === "alt0" ? 0.78 : 1.0;
+        const upCapScale = route.group === "underpass" && cfg.scenario === "alt0" ? 1.24 : 1.0;
         const dynMaxVeh = Math.max(3, Math.round((route.maxVeh || 24) * routeCapMul * upCapScale));
         const targetCount = Math.min(
           dynMaxVeh,
@@ -1419,25 +1419,30 @@
           }
         }
 
-        // For Alt 0 / Alt 1, also pack realistic merging congestion upstream of INTERAKSI SPACE!
-        if ((cfg.scenario === "alt0" || cfg.scenario === "alt1") && route.mergeS !== null && route.group === "underpass") {
-          const mCount = cfg.scenario === "alt0" ? 5 : 4;
-          let mCursor = route.mergeS - 22.0;
-          for (let mq = 0; mq < mCount && mCursor > 80 && state.vehicles.length < maxActive; mq++) {
+        // For Alt 0 / Alt 1, pack dense bumper-to-bumper merging congestion upstream of INTERAKSI SPACE & Underpass exit!
+        if ((cfg.scenario === "alt0" || cfg.scenario === "alt1") && route.mergeS !== null) {
+          const isUp = route.group === "underpass";
+          const mCount = isUp
+            ? (cfg.scenario === "alt0" ? 16 : 6)
+            : (cfg.scenario === "alt0" ? 8 : 3);
+          const mSpacing = cfg.scenario === "alt0" ? 1.15 : 2.6;
+          let mCursor = route.mergeS - (isUp ? 6.0 : 10.0);
+          const mMinS = isUp ? 70 : (route.juncBox ? route.juncBox[1] + 12 : 90);
+          for (let mq = 0; mq < mCount && mCursor > mMinS && state.vehicles.length < maxActive; mq++) {
             const vType = pickVehicleType();
             const vLen = (VEH_DIMS[vType] || VEH_DIMS.mp).length;
-            if (placedS.every((ps) => Math.abs(ps - mCursor) > vLen + 2.8)) {
-              const veh = createVehicleData(route, vType, mCursor, cfg.scenario === "alt0" ? 1.8 : 3.2);
+            const sPos = mCursor - vLen * 0.5;
+            if (sPos <= mMinS) break;
+            if (placedS.every((ps) => Math.abs(ps - sPos) > vLen * 0.5 + 1.35)) {
+              const veh = createVehicleData(route, vType, sPos, cfg.scenario === "alt0" ? 1.2 : 3.2);
               if (!hasSpawnOverlap(veh._pos, veh._dir, veh.len, veh.width, route.id)) {
-                veh.waitTime = cfg.scenario === "alt0" ? 10.0 : 4.5;
+                veh.waitTime = cfg.scenario === "alt0" ? (12.0 + mq * 1.4) : 4.5;
                 veh.braking = cfg.scenario === "alt0";
                 state.vehicles.push(veh);
-                placedS.push(mCursor);
-                mCursor -= vLen + 3.4;
-              } else {
-                mCursor -= vLen + 3.4;
+                placedS.push(sPos);
               }
             }
+            mCursor = sPos - vLen * 0.5 - mSpacing;
           }
         }
 
@@ -1478,7 +1483,7 @@
       const demandUp = window.SIM3D.SSOT.getUnderpassDemandRate(cfg.year, cfg.period, cfg.volScale, state.dynamicHour);
       const intensity = getDemandIntensity(cfg);
       const scDyn = getScDyn(cfg.scenario);
-      const maxActive = Math.round(Math.max(40, Math.min(420, 215 * Math.pow(intensity, 0.92) * scDyn.maxVehMul)));
+      const maxActive = Math.round(Math.max(40, Math.min(480, 235 * Math.pow(intensity, 0.92) * scDyn.maxVehMul)));
       if (state.vehicles.length >= maxActive) return;
 
       const routeCounts = {};
@@ -1488,19 +1493,19 @@
       }
 
       const isFlyover = cfg.scenario === "alt4";
-      const routeCapMul = Math.max(0.32, Math.min(2.10, Math.pow(intensity, 0.95) * scDyn.maxVehMul));
-      const minSpawnClear = Math.max(6.2, 10.6 - Math.max(0, intensity - 1.0) * 3.2 + scDyn.minClearDelta);
+      const routeCapMul = Math.max(0.32, Math.min(2.15, Math.pow(intensity, 0.95) * scDyn.maxVehMul));
+      const minSpawnClear = Math.max(5.8, 10.4 - Math.max(0, intensity - 1.0) * 3.2 + scDyn.minClearDelta);
 
       for (let rIdx = 0; rIdx < routes.length; rIdx++) {
         const route = routes[rIdx];
         if (route.onlyMode === "flyover" && !isFlyover) continue;
         if (route.onlyMode === "atgrade" && isFlyover) continue;
-        const upCapScale = route.group === "underpass" && cfg.scenario === "alt0" ? 0.78 : 1.0;
+        const upCapScale = route.group === "underpass" && cfg.scenario === "alt0" ? 1.24 : 1.0;
         const dynMaxVeh = Math.max(3, Math.round((route.maxVeh || 24) * routeCapMul * upCapScale));
         if ((routeCounts[route.id] || 0) >= dynMaxVeh) continue;
 
         const baseDemand = route.group === "underpass" ? demandUp : demandSimp;
-        const upDemScale = route.group === "underpass" && cfg.scenario === "alt0" ? 0.80 : 1.0;
+        const upDemScale = route.group === "underpass" && cfg.scenario === "alt0" ? 1.28 : 1.0;
         const ratePerSec = (baseDemand * route.rateShare * 0.88 * scDyn.demandMul * upDemScale) / 3600.0;
         const minGapTime = 1.0 / Math.max(0.03, ratePerSec);
         const last = state.lastSpawn[route.id] || -10;
@@ -2401,10 +2406,14 @@
             let mergeSlowFactor = 1.0;
             if (v.route.mergeS !== null) {
               const dMerge = v.route.mergeS - v.s;
-              if (dMerge > -10 && dMerge < 38) {
+              const mergeWin = cfg.scenario === "alt0" ? 72 : 42;
+              if (dMerge > -18 && dMerge < mergeWin) {
                 nearStopOrConflict = true;
-                if (!hasZipperMerge && mergeBusyCount >= 2) mergeSlowFactor = cfg.scenario === "alt0" ? 0.56 : 0.68;
-                else if (hasZipperMerge && mergeBusyCount >= 5) mergeSlowFactor = 0.88;
+                if (!hasZipperMerge && mergeBusyCount >= 1) {
+                  mergeSlowFactor = cfg.scenario === "alt0" ? 0.27 : 0.62;
+                } else if (hasZipperMerge && mergeBusyCount >= 5) {
+                  mergeSlowFactor = 0.88;
+                }
               }
             }
             let weatherSlowFactor = 1.0;
@@ -2491,19 +2500,19 @@
           }
           speedSum += v.v;
 
-          // Anti-deadlock stall watchdog (VISSIM-style junction knot diffusion for 90-min 8x endurance)
+          // Anti-deadlock stall watchdog: NEVER vanish vehicles waiting in normal queues!
           const inStrictJuncBox = Boolean(v.route.juncBox && v.s >= v.route.juncBox[0] && v.s <= v.route.juncBox[1]);
           let forceDissolve = false;
           if (v.v < 0.4) {
             if (inStrictJuncBox) {
               v.juncTotalStallSec = (v.juncTotalStallSec || 0) + dt;
               if (v.juncTotalStallSec > state.maxJuncStallSec) state.maxJuncStallSec = v.juncTotalStallSec;
-              if (v.juncTotalStallSec >= 12.0) forceDissolve = true;
+              if (v.juncTotalStallSec >= 24.0) forceDissolve = true;
             } else {
               v.juncTotalStallSec = 0;
               v.stopStallSec = (v.stopStallSec || 0) + dt;
-              // Exceeds longest possible APILL red phase (ALT-0 ~85s) so normal red queues stay authentic
-              if (v.stopStallSec >= 115.0) forceDissolve = true;
+              // Exceeds 2 full APILL cycles (240s) so queued vehicles never vanish mid-jam
+              if (v.stopStallSec >= 240.0) forceDissolve = true;
             }
           } else {
             v.juncTotalStallSec = 0;
